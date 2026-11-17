@@ -9,6 +9,8 @@ import { ToastProvider } from './components/ui/Toast';
 import { StoreLayout } from './components/layout/StoreLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { AdminRoute } from './components/layout/AdminRoute';
+import { SellerLayout } from './components/layout/SellerLayout';
+import { SellerRoute } from './components/layout/SellerRoute';
 
 // Storefront Pages
 import { HomePage } from './features/home/HomePage';
@@ -26,6 +28,13 @@ import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
 import { AdminProductsPage } from './features/admin/AdminProductsPage';
 import { AdminProductLogsPage } from './features/admin/AdminProductLogsPage';
 import { AdminOrdersPage } from './features/admin/AdminOrdersPage';
+
+// Seller Pages
+import { SellerDashboardPage } from './features/seller/SellerDashboardPage';
+import { SellerAiAssistantPage } from './features/seller/SellerAiAssistantPage';
+import { SellerProductsPage } from './features/seller/SellerProductsPage';
+import { SellerInventoryPage } from './features/seller/SellerInventoryPage';
+import { SellerOrdersPage } from './features/seller/SellerOrdersPage';
 
 // System
 import { NotFoundPage } from './features/system/NotFoundPage';
@@ -59,6 +68,18 @@ export const App = () => {
                     <Route path="/admin/products" element={<AdminProductsPage />} />
                     <Route path="/admin/product-logs" element={<AdminProductLogsPage />} />
                     <Route path="/admin/orders" element={<AdminOrdersPage />} />
+                  </Route>
+                </Route>
+
+                {/* Seller Merchant Portal Routes */}
+                <Route element={<SellerRoute />}>
+                  <Route element={<SellerLayout />}>
+                    <Route path="/seller" element={<Navigate to="/seller/dashboard" replace />} />
+                    <Route path="/seller/dashboard" element={<SellerDashboardPage />} />
+                    <Route path="/seller/ai-assistant" element={<SellerAiAssistantPage />} />
+                    <Route path="/seller/products" element={<SellerProductsPage />} />
+                    <Route path="/seller/inventory" element={<SellerInventoryPage />} />
+                    <Route path="/seller/orders" element={<SellerOrdersPage />} />
                   </Route>
                 </Route>
 

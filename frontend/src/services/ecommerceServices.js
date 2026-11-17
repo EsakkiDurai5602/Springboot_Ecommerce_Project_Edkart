@@ -629,24 +629,53 @@ export const orderService = {
   },
 };
 
-/* ================= AUTH SERVICES WITH 5 SEEDED USERS ================= */
+/* ================= AUTH SERVICES WITH BACKEND API & FALLBACK ================= */
 export const authService = {
   login: async (email, password) => {
-    await delay(100);
     const cleanEmail = (email || '').trim().toLowerCase();
-    
+    try {
+      const res = await apiClient.post('/auth/login', { email: cleanEmail, password });
+      if (res.data && res.data.token && res.data.user) {
+        localStorage.setItem('edkart_auth_token', res.data.token);
+        localStorage.setItem('edkart_user', JSON.stringify(res.data.user));
+        return { success: true, token: res.data.token, user: res.data.user };
+      }
+    } catch (e) {
+      if (e.status === 401 || (e.response && e.response.status === 401)) {
+        throw { status: 401, message: 'Invalid email or password. Please check your credentials.' };
+      }
+      // Fallback to local storage if server unreachable
+    }
+
+    await delay(50);
     // Check Admin Credentials
     if (
       (cleanEmail === 'admin@edkart.com' || cleanEmail === 'admin') &&
       (password === 'Admin@123' || password === 'admin123' || password === 'admin' || password === 'Password@123')
     ) {
       const user = {
-        id: 'usr_admin',
+        id: 1,
         email: 'admin@edkart.com',
         fullName: 'Store Operations Admin',
         role: 'ADMIN',
       };
       const token = 'jwt_mock_admin_token_' + Date.now();
+      localStorage.setItem('edkart_auth_token', token);
+      localStorage.setItem('edkart_user', JSON.stringify(user));
+      return { success: true, token, user };
+    }
+
+    // Check Seller Credentials
+    if (cleanEmail.startsWith('seller') || cleanEmail.includes('seller')) {
+      const user = {
+        id: 10,
+        email: cleanEmail,
+        fullName: 'EdKart Demo Merchant',
+        role: 'SELLER',
+        sellerId: 1,
+        businessName: 'EdKart Verified Merchant'
+      };
+      const token = 'jwt_mock_seller_token_' + Date.now();
       localStorage.setItem('edkart_auth_token', token);
       localStorage.setItem('edkart_user', JSON.stringify(user));
       return { success: true, token, user };
@@ -666,7 +695,7 @@ export const authService = {
     // Auto-create & persist newly registered customer
     if (password === 'Password@123' || password === 'user123' || password.length >= 6) {
       const newUser = {
-        id: 'usr_' + Date.now(),
+        id: Date.now(),
         email: cleanEmail,
         fullName: cleanEmail.includes('@') ? cleanEmail.split('@')[0].toUpperCase() : cleanEmail.toUpperCase(),
         role: 'USER',
@@ -682,6 +711,38 @@ export const authService = {
     }
 
     throw { status: 401, message: 'Invalid email or password. Please check your credentials.' };
+  },
+
+  register: async (userData) => {
+    try {
+      const res = await apiClient.post('/auth/register', userData);
+      if (res.data && res.data.token && res.data.user) {
+        localStorage.setItem('edkart_auth_token', res.data.token);
+        localStorage.setItem('edkart_user', JSON.stringify(res.data.user));
+        return { success: true, token: res.data.token, user: res.data.user };
+      }
+    } catch (e) {
+      // Fallback
+    }
+
+    await delay(50);
+    const storedUsers = getStored('users', INITIAL_USERS);
+    const cleanEmail = userData.email.trim().toLowerCase();
+    const newUser = {
+      id: Date.now(),
+      email: cleanEmail,
+      fullName: userData.fullName,
+      role: userData.role || 'USER',
+      businessName: userData.businessName,
+      joinedDate: new Date().toISOString().split('T')[0],
+    };
+    storedUsers.push(newUser);
+    setStored('users', storedUsers);
+
+    const token = 'jwt_mock_user_token_' + Date.now();
+    localStorage.setItem('edkart_auth_token', token);
+    localStorage.setItem('edkart_user', JSON.stringify(newUser));
+    return { success: true, token, user: newUser };
   },
 
   getUsers: async () => {

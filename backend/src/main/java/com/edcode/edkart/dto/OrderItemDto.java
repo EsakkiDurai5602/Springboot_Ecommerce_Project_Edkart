@@ -48,6 +48,28 @@ public class OrderItemDto {
     }
 
     private Long publicId;
+    private Long productId;
+    private String imageUrl;
+
+    public Long getProductId() {
+        return productId != null ? productId : publicId;
+    }
+
+    public void setProductId(Long productId) {
+        this.productId = productId;
+    }
+
+    public String getImageUrl() {
+        return imageUrl != null ? imageUrl : image;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
+    public Long getResolvedProductId() {
+        return publicId != null ? publicId : productId;
+    }
 
 
 }

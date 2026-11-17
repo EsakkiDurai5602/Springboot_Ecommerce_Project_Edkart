@@ -1,7 +1,10 @@
 package com.edcode.edkart.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -37,6 +40,17 @@ public class Product {
     @Column(nullable = false)
     private Integer stock;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "seller_id")
+    @JsonIgnore
+    private SellerProfile sellerProfile;
+
+    @Column(nullable = false)
+    private String status = "ACTIVE"; // ACTIVE, INACTIVE, OUT_OF_STOCK
+
+    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime updatedAt = LocalDateTime.now();
+
     private Double rating = 0.0;
 
     private Integer numOfReviews = 0;
@@ -69,7 +83,11 @@ public class Product {
         this.category = category;
         this.stock = stock;
         this.rating = rating;
-        this.images=images.stream().map(url -> new ProductImage(url,this)).collect(Collectors.toList());
+        if (images != null) {
+            this.images = images.stream().map(url -> new ProductImage(url, this)).collect(Collectors.toList());
+        } else {
+            this.images = new ArrayList<>();
+        }
     }
 
     public Long getId() {
@@ -157,5 +175,42 @@ public class Product {
 
     public void setReviews(List<ProductReview> reviews) {
         this.reviews = reviews;
+    }
+
+    public SellerProfile getSellerProfile() {
+        return sellerProfile;
+    }
+
+    public void setSellerProfile(SellerProfile sellerProfile) {
+        this.sellerProfile = sellerProfile;
+    }
+
+    @JsonProperty("sellerId")
+    public Long getSellerId() {
+        return sellerProfile != null ? sellerProfile.getId() : null;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

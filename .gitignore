@@ -52,3 +52,16 @@ logs/
 /uploads/*
 !/uploads/products/
 !/backend/uploads/products/
+
+# Python & AI Microservice
+venv/
+**/venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+ai-service/data/
+ai-service/*.db
+*.sqlite3

@@ -1,0 +1,55 @@
+import re
+
+class IntentClassifier:
+    def classify(self, message: str, role: str) -> str:
+        text = message.lower().strip()
+
+        # 1. Customer Cart Operations - ADD has higher priority than VIEW
+        if re.search(r"\b(add|put|buy|insert)\b.*\b(cart|basket)\b", text) or any(w in text for w in ["add to cart", "add it to my cart", "add to my cart", "put in cart", "buy this"]):
+            return "CART_ADD"
+
+        if re.search(r"\b(remove|delete|drop|clear|empty)\b.*\b(cart|item)\b", text) or any(w in text for w in ["remove from cart", "delete from cart", "remove item", "empty cart"]):
+            return "CART_REMOVE"
+
+        if re.search(r"\b(update|change|increase|decrease)\b.*\b(quantity|cart|item)\b", text):
+            return "CART_UPDATE"
+
+        if any(w in text for w in ["view cart", "my cart", "items in my cart", "show cart", "cart total", "what is in my cart", "check cart"]):
+            return "CART_VIEW"
+
+        # 2. Customer Order Tracking & History
+        if any(w in text for w in ["track order", "track my order", "where is my order", "order status", "delivery status", "has my order been shipped"]):
+            return "ORDER_TRACKING"
+        if re.search(r"\b(track|status of|where is)\b.*(edk-|\d{4,}|order)", text):
+            return "ORDER_TRACKING"
+        if any(w in text for w in ["my orders", "past orders", "order history", "recent orders", "what did i buy", "previous orders"]):
+            return "ORDER_HISTORY"
+
+        # 3. Seller Specific Intents
+        if role in ["SELLER", "ADMIN"]:
+            if any(w in text for w in ["revenue", "sales summary", "how much did i make", "sales performance", "highest revenue", "earnings"]):
+                return "SELLER_ANALYTICS"
+            if re.search(r"\b(low|out of|running low|depleted)\s*(in\s*)?stock\b", text) or any(w in text for w in ["low stock", "out of stock", "stock alert"]):
+                return "SELLER_INVENTORY"
+            if any(w in text for w in ["update stock", "change stock", "set stock", "restock"]):
+                return "SELLER_INVENTORY_UPDATE"
+            if any(w in text for w in ["seller profile", "my business details", "my store profile"]):
+                return "SELLER_PROFILE"
+            if any(w in text for w in ["seller orders", "pending orders", "orders received", "who bought my product"]):
+                return "SELLER_ORDER_MANAGEMENT"
+            if any(w in text for w in ["my products", "list my products", "active products", "add product", "create product"]):
+                return "SELLER_PRODUCT_MANAGEMENT"
+
+        # 4. Product Discovery & Comparison
+        if any(w in text for w in ["compare", "difference between", "which is better"]):
+            return "PRODUCT_COMPARISON"
+        if any(w in text for w in ["specifications", "specs", "features of", "details of", "tell me about"]):
+            return "PRODUCT_DETAILS"
+        if any(w in text for w in ["return policy", "shipping policy", "refund policy", "customer care", "help center", "how to buy"]):
+            return "GENERAL_EDKART_FAQ"
+        if any(w in text for w in ["find", "show", "search", "recommend", "laptop", "phone", "mouse", "watch", "tv", "audio", "under", "budget", "price"]):
+            return "PRODUCT_SEARCH"
+
+        return "GENERAL_EDKART_FAQ"
+
+intent_classifier = IntentClassifier()

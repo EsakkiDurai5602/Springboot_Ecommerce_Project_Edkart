@@ -1,6 +1,7 @@
 package com.edcode.edkart.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -69,6 +70,16 @@ public class OrderItem {
 
     public void setProduct(Product product) {
         this.product = product;
+    }
+
+    @JsonProperty("productId")
+    public Long getProductId() {
+        return product != null ? product.getId() : null;
+    }
+
+    @JsonProperty("sellerId")
+    public Long getSellerId() {
+        return (product != null && product.getSellerProfile() != null) ? product.getSellerProfile().getId() : null;
     }
 
     public OrderItem(Double price, String name, Integer quantity, String image, Product product) {

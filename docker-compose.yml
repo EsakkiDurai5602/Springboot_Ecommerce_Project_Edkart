@@ -1,5 +1,5 @@
 services:
-  # MySQL Database Container
+  # 1. MySQL 8 Database Container
   mysql:
     image: mysql:8.0
     container_name: edkart-mysql
@@ -21,7 +21,24 @@ services:
       timeout: 5s
       retries: 5
 
-  # Spring Boot Backend API
+  # 2. Ollama Local LLM & Embeddings Server
+  ollama:
+    image: ollama/ollama:latest
+    container_name: edkart-ollama
+    restart: always
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - edkart-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:11434/api/tags || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # 3. Spring Boot Main Backend API
   backend:
     build:
       context: ./backend
@@ -29,20 +46,53 @@ services:
     container_name: edkart-backend
     restart: always
     ports:
-      - "8080:8080"
+      - "8085:8085"
     environment:
+      SERVER_PORT: 8085
+      SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/edkart_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: edkart_user
       SPRING_DATASOURCE_PASSWORD: edkart_password
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       EDKART_SECURITY_CORS_ALLOWED_ORIGINS: "*"
+      EDKART_INTERNAL_SECRET: ${EDKART_INTERNAL_SECRET:-edkart-internal-ai-service-token-secret-xyz-987654321}
+      JWT_SECRET: ${JWT_SECRET:-9a3f2c4e6b8a1d0f5e7c3b9a2d4f6e8b0a1c3e5d7f9b2a4c6e8d0f1a3b5c7e9f}
+      JWT_EXPIRATION_MS: 86400000
     depends_on:
       mysql:
         condition: service_healthy
     networks:
       - edkart-network
 
-  # React + Vite Frontend (Nginx SPA)
+  # 4. Python FastAPI AI Microservice (RAG + ChromaDB + Ollama)
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: edkart-ai-service
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: production
+      EDKART_BACKEND_URL: http://backend:8085
+      INTERNAL_API_TOKEN: ${EDKART_INTERNAL_SECRET:-edkart-internal-ai-service-token-secret-xyz-987654321}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      CHROMA_PERSIST_DIR: /app/data/chroma_db
+      CONVERSATION_DB_PATH: /app/data/conversations/conversations.db
+      JWT_SECRET_KEY: ${JWT_SECRET:-9a3f2c4e6b8a1d0f5e7c3b9a2d4f6e8b0a1c3e5d7f9b2a4c6e8d0f1a3b5c7e9f}
+      RATE_LIMIT_PER_MINUTE: 30
+    volumes:
+      - ai_data:/app/data
+    depends_on:
+      - backend
+      - ollama
+    networks:
+      - edkart-network
+
+  # 5. React 18 + Vite Storefront & Seller Portal (Nginx Reverse Proxy)
   frontend:
     build:
       context: ./frontend
@@ -54,11 +104,14 @@ services:
       - "3000:80"
     depends_on:
       - backend
+      - ai-service
     networks:
       - edkart-network
 
 volumes:
   mysql_data:
+  ollama_data:
+  ai_data:
 
 networks:
   edkart-network:

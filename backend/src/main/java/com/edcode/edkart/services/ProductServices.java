@@ -122,6 +122,8 @@ public class ProductServices {
         dto.setRating(product.getRating());
         dto.setCategory(product.getCategory());
         dto.setSeller(product.getSeller());
+        dto.setSellerId(product.getSellerId());
+        dto.setStatus(product.getStatus());
         dto.setStock(product.getStock());
         dto.setNumOfReviews(product.getNumOfReviews());
 

@@ -1,0 +1,120 @@
+package com.edcode.edkart.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "seller_profiles")
+public class SellerProfile {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", unique = true, nullable = false)
+    @JsonIgnore
+    private User user;
+
+    @Column(nullable = false)
+    private String businessName;
+
+    @Column(columnDefinition = "TEXT")
+    private String businessDescription;
+
+    private String businessEmail;
+    private String businessPhone;
+    private String businessAddress;
+
+    @Column(nullable = false)
+    private String verificationStatus = "VERIFIED"; // VERIFIED, PENDING, SUSPENDED
+
+    private LocalDateTime createdAt = LocalDateTime.now();
+
+    public SellerProfile() {
+    }
+
+    public SellerProfile(User user, String businessName, String businessDescription, String businessEmail, String businessPhone, String businessAddress) {
+        this.user = user;
+        this.businessName = businessName;
+        this.businessDescription = businessDescription;
+        this.businessEmail = businessEmail;
+        this.businessPhone = businessPhone;
+        this.businessAddress = businessAddress;
+        this.verificationStatus = "VERIFIED";
+        this.createdAt = LocalDateTime.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+
+    public String getBusinessName() {
+        return businessName;
+    }
+
+    public void setBusinessName(String businessName) {
+        this.businessName = businessName;
+    }
+
+    public String getBusinessDescription() {
+        return businessDescription;
+    }
+
+    public void setBusinessDescription(String businessDescription) {
+        this.businessDescription = businessDescription;
+    }
+
+    public String getBusinessEmail() {
+        return businessEmail;
+    }
+
+    public void setBusinessEmail(String businessEmail) {
+        this.businessEmail = businessEmail;
+    }
+
+    public String getBusinessPhone() {
+        return businessPhone;
+    }
+
+    public void setBusinessPhone(String businessPhone) {
+        this.businessPhone = businessPhone;
+    }
+
+    public String getBusinessAddress() {
+        return businessAddress;
+    }
+
+    public void setBusinessAddress(String businessAddress) {
+        this.businessAddress = businessAddress;
+    }
+
+    public String getVerificationStatus() {
+        return verificationStatus;
+    }
+
+    public void setVerificationStatus(String verificationStatus) {
+        this.verificationStatus = verificationStatus;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+}

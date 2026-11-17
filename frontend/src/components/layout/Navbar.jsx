@@ -16,6 +16,7 @@ import {
   LogOut,
   Tag,
   ArrowRight,
+  Store,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
@@ -26,7 +27,7 @@ import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCatego
 
 export const Navbar = () => {
   const { totalItems, setIsCartDrawerOpen } = useCart();
-  const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, isSeller, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   const [keyword, setKeyword] = useState('');
@@ -315,6 +316,17 @@ export const Navbar = () => {
                       </Link>
                     )}
 
+                    {(isSeller || isAdmin) && (
+                      <Link
+                        to="/seller/dashboard"
+                        onClick={() => setIsUserMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
+                      >
+                        <Store className="w-4 h-4" />
+                        <span>Seller Portal</span>
+                      </Link>
+                    )}
+
                     <Link
                       to="/orders"
                       onClick={() => setIsUserMenuOpen(false)}
@@ -403,6 +415,68 @@ export const Navbar = () => {
             </div>
           )}
         </div>
+
+        {/* Mobile Navigation Drawer */}
+        {isMobileMenuOpen && (
+          <div className="md:hidden py-3 border-t border-slate-200 dark:border-slate-800 space-y-2 animate-scale-in">
+            <Link
+              to="/shop"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Layers className="w-4 h-4 text-brand-600" />
+              <span>Explore Catalog</span>
+            </Link>
+            <Link
+              to="/orders"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Package className="w-4 h-4 text-slate-500" />
+              <span>My Orders</span>
+            </Link>
+            {(isSeller || isAdmin) && (
+              <Link
+                to="/seller/dashboard"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
+              >
+                <Store className="w-4 h-4" />
+                <span>Seller Portal</span>
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                to="/admin/dashboard"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Admin Console</span>
+              </Link>
+            )}
+            {isAuthenticated ? (
+              <button
+                onClick={() => {
+                  logout();
+                  setIsMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-left"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out ({user?.fullName})</span>
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-brand-600 text-white"
+              >
+                <span>Sign In</span>
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

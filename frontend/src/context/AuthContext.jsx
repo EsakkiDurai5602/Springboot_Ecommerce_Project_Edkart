@@ -36,6 +36,18 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  const register = useCallback(async (registerData) => {
+    setLoading(true);
+    try {
+      const res = await authService.register(registerData);
+      setUser(res.user);
+      setToken(res.token);
+      return res;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     await authService.logout();
     setUser(null);
@@ -47,8 +59,11 @@ export const AuthProvider = ({ children }) => {
     token,
     isAuthenticated: !!token && !!user,
     isAdmin: user?.role === 'ADMIN',
+    isSeller: user?.role === 'SELLER',
+    role: user?.role || 'GUEST',
     loading,
     login,
+    register,
     logout,
   };
 

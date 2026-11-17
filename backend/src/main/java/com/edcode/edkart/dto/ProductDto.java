@@ -12,6 +12,8 @@ public class ProductDto {
     private Double price;
 
     private String seller;
+    private Long sellerId;
+    private String status = "ACTIVE";
 
     private String description;
 
@@ -145,5 +147,21 @@ public class ProductDto {
 
     public void setReviews(List<ProductReviewDto> reviews) {
         this.reviews = reviews;
+    }
+
+    public Long getSellerId() {
+        return sellerId;
+    }
+
+    public void setSellerId(Long sellerId) {
+        this.sellerId = sellerId;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }

@@ -39,11 +39,13 @@ public class GlobalExceptionHandler {
         public String getPath() { return path; }
     }
 
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     // Handles validation exceptions thrown by @Valid inputs
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidationExceptions(
             MethodArgumentNotValidException ex, WebRequest request) {
-        
+        logger.warn("Validation error on request: {}", ex.getMessage());
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now());
         body.put("status", HttpStatus.BAD_REQUEST.value());
@@ -62,18 +64,47 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
+    // Handles Spring 6/Boot 3/4 resource not found exceptions
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(
+            org.springframework.web.servlet.resource.NoResourceFoundException ex, WebRequest request) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.NOT_FOUND,
+                "Resource not found: " + ex.getResourcePath(),
+                request.getDescription(false).replace("uri=", "")
+        );
+        return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+    }
+
+    // Handles Spring Security Access Denied exceptions
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException ex, WebRequest request) {
+        logger.warn("Access denied on request {}: {}", request.getDescription(false), ex.getMessage());
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.FORBIDDEN,
+                "Access Denied: " + ex.getMessage(),
+                request.getDescription(false).replace("uri=", "")
+        );
+        return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
+    }
+
     // Handles generic RuntimeExceptions thrown in service layer
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleRuntimeExceptions(
             RuntimeException ex, WebRequest request) {
-        
+        logger.error("RuntimeException handled on request {}: {}", request.getDescription(false), ex.getMessage(), ex);
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         String message = ex.getMessage();
         
         // Dynamically map common error messages to HTTP statuses
         if (message != null && (message.contains("not found") || message.contains("Not Found"))) {
             status = HttpStatus.NOT_FOUND;
-        } else if (message != null && (message.contains("invalid") || message.contains("bad request"))) {
+        } else if (message != null && (message.contains("Forbidden") || message.contains("does not belong to this seller") || message.contains("Access Denied"))) {
+            status = HttpStatus.FORBIDDEN;
+        } else if (message != null && (message.contains("Unauthorized") || message.contains("Invalid email or password") || message.contains("Invalid internal service token"))) {
+            status = HttpStatus.UNAUTHORIZED;
+        } else if (message != null && (message.contains("invalid") || message.contains("bad request") || message.contains("already registered"))) {
             status = HttpStatus.BAD_REQUEST;
         }
 
@@ -89,10 +120,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleAllExceptions(
             Exception ex, WebRequest request) {
-        
+        logger.error("Unhandled Exception on request {}: {}", request.getDescription(false), ex.getMessage(), ex);
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "An unexpected error occurred. Please try again later.",
+                "An unexpected error occurred: " + ex.getMessage(),
                 request.getDescription(false).replace("uri=", "")
         );
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
