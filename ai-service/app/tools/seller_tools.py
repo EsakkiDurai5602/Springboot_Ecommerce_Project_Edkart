@@ -31,8 +31,10 @@ class SellerTools:
             return {
                 "status": "SUCCESS",
                 "total_products": len(products),
+                "total_stock_units": sum(p.get("stock", 0) or 0 for p in products),
                 "low_stock_count": len(low_stock),
                 "out_of_stock_count": len(out_of_stock),
+                "products": products,
                 "low_stock_items": low_stock,
                 "out_of_stock_items": out_of_stock
             }

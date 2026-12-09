@@ -39,7 +39,11 @@ async def test_cart_question_lists_exact_products_and_does_not_use_llm(monkeypat
     monkeypatch.setattr(conversation_manager, "get_or_create", lambda **kwargs: "conv_test")
     monkeypatch.setattr(conversation_manager, "add_message", lambda *args, **kwargs: None)
     monkeypatch.setattr(conversation_manager, "get_recent_history", lambda *args, **kwargs: [])
-    monkeypatch.setattr(customer_tools, "get_my_cart", AsyncMock(return_value={"cart": cart}))
+    monkeypatch.setattr(
+        customer_tools,
+        "get_my_cart",
+        AsyncMock(return_value={"status": "SUCCESS", "cart": cart}),
+    )
     monkeypatch.setattr(
         rag_service,
         "_call_ollama_or_fallback",
@@ -68,7 +72,10 @@ async def test_empty_cart_response_is_explicit(monkeypatch):
     monkeypatch.setattr(
         customer_tools,
         "get_my_cart",
-        AsyncMock(return_value={"cart": {"items": [], "totalItems": 0, "subtotal": 0.0}}),
+        AsyncMock(return_value={
+            "status": "SUCCESS",
+            "cart": {"items": [], "totalItems": 0, "subtotal": 0.0},
+        }),
     )
 
     response = await rag_service.process_chat(

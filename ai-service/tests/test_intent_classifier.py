@@ -9,12 +9,18 @@ def test_customer_intents():
     assert intent_classifier.classify("In my shoppinh cart", "USER") == "CART_VIEW"
     assert intent_classifier.classify("Where is my order EDK-987654?", "USER") == "ORDER_TRACKING"
     assert intent_classifier.classify("Show my recent orders", "USER") == "ORDER_HISTORY"
+    assert intent_classifier.classify(
+        "What are the products I ordered and what products were delivered?",
+        "USER",
+    ) == "ORDER_DELIVERED"
     assert intent_classifier.classify("Find wireless noise cancelling headphones", "USER") == "PRODUCT_SEARCH"
     assert intent_classifier.classify("Compare Apple Watch and Galaxy Watch", "USER") == "PRODUCT_COMPARISON"
 
 def test_seller_intents():
     assert intent_classifier.classify("Show my revenue summary for this month", "SELLER") == "SELLER_ANALYTICS"
     assert intent_classifier.classify("Which products are low in stock?", "SELLER") == "SELLER_INVENTORY"
+    assert intent_classifier.classify("How many products are in my store?", "SELLER") == "SELLER_INVENTORY"
+    assert intent_classifier.classify("Show the stock count for my products", "SELLER") == "SELLER_INVENTORY"
     assert intent_classifier.classify("Update stock to 50 units", "SELLER") == "SELLER_INVENTORY_UPDATE"
     assert intent_classifier.classify("Show my seller orders", "SELLER") == "SELLER_ORDER_MANAGEMENT"
     assert intent_classifier.classify("View my seller profile", "SELLER") == "SELLER_PROFILE"

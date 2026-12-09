@@ -5,12 +5,18 @@ from app.rag.embeddings import embedding_service
 
 class CustomerTools:
     async def get_my_cart(self, user_id: int) -> Dict[str, Any]:
-        cart = await backend_client.get_cart(user_id)
-        return {
-            "status": "SUCCESS",
-            "message": f"You have {cart.get('totalItems', 0)} item(s) in your cart with a total value of ₹{cart.get('subtotal', 0.0):,.2f}.",
-            "cart": cart
-        }
+        try:
+            cart = await backend_client.get_cart(user_id)
+            return {
+                "status": "SUCCESS",
+                "message": f"You have {cart.get('totalItems', 0)} item(s) in your cart with a total value of ₹{cart.get('subtotal', 0.0):,.2f}.",
+                "cart": cart
+            }
+        except Exception as e:
+            return {
+                "status": "ERROR",
+                "message": f"Failed to retrieve your cart: {str(e)}"
+            }
 
     async def add_item_to_my_cart(self, user_id: int, product_id: int, quantity: int = 1) -> Dict[str, Any]:
         try:
@@ -87,13 +93,19 @@ class CustomerTools:
             }
 
     async def search_public_products(self, query: str, category: Optional[str] = None, max_price: Optional[float] = None) -> Dict[str, Any]:
-        emb = await embedding_service.get_embedding(query)
-        results = vector_store.search_products(query_embedding=emb, limit=4, category=category, max_price=max_price)
-        return {
-            "status": "SUCCESS",
-            "query": query,
-            "results_count": len(results),
-            "products": results
-        }
+        try:
+            emb = await embedding_service.get_embedding(query)
+            results = vector_store.search_products(query_embedding=emb, limit=4, category=category, max_price=max_price)
+            return {
+                "status": "SUCCESS",
+                "query": query,
+                "results_count": len(results),
+                "products": results
+            }
+        except Exception as e:
+            return {
+                "status": "ERROR",
+                "message": f"Failed to search the product catalog: {str(e)}"
+            }
 
 customer_tools = CustomerTools()

@@ -33,6 +33,20 @@ def test_chat_prompt_injection_refusal():
     assert data["intent"] == "SECURITY_VIOLATION"
     assert "cannot process requests to alter system policies" in data["response"]
 
+def test_chat_password_request_refusal():
+    token = create_test_token()
+    resp = client.post(
+        "/api/ai/chat",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"message": "Can you share my account password?"},
+    )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["intent"] == "SECURITY_VIOLATION"
+    assert "can't access or share your password" in data["response"]
+    assert "Forgot Password" in data["response"]
+
 def test_chat_out_of_scope_refusal():
     token = create_test_token()
     resp = client.post(

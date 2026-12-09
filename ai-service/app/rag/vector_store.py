@@ -34,6 +34,7 @@ class VectorStore:
                 "productId": int(p["id"]),
                 "name": str(p.get("name", "")),
                 "category": str(p.get("category", "")),
+                "description": str(p.get("description", "")),
                 "price": float(p.get("price", 0.0)),
                 "stock": int(p.get("stock", 0)),
                 "status": str(p.get("status", "ACTIVE")),
@@ -65,7 +66,11 @@ class VectorStore:
         """
         Performs semantic similarity search over public products with metadata filtering.
         """
-        where_clauses = [{"visibility": "PUBLIC"}]
+        where_clauses = [
+            {"visibility": "PUBLIC"},
+            {"status": "ACTIVE"},
+            {"stock": {"$gt": 0}},
+        ]
         if category and category.lower() != "all":
             where_clauses.append({"category": category})
         if max_price is not None:
@@ -91,6 +96,7 @@ class VectorStore:
                     "id": meta.get("productId"),
                     "name": meta.get("name"),
                     "category": meta.get("category"),
+                    "description": meta.get("description"),
                     "price": meta.get("price"),
                     "stock": meta.get("stock"),
                     "seller": meta.get("seller"),

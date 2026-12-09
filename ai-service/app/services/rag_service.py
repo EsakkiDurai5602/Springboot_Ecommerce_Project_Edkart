@@ -59,53 +59,76 @@ class RAGService:
                 tool_name = "get_my_sales_summary"
                 tool_data = await seller_tools.get_my_sales_summary(user.seller_id)
                 analytics = tool_data.get("analytics", {})
-                grounded_context = (
-                    f"Seller Analytics: Store: {analytics.get('businessName')}. "
-                    f"Total Revenue: ₹{analytics.get('totalRevenue', 0):,.2f}. "
-                    f"Orders Received: {analytics.get('totalOrders', 0)}. "
-                    f"Units Sold: {analytics.get('totalUnitsSold', 0)}. "
-                    f"Low Stock Items: {analytics.get('lowStockItemsCount', 0)}."
-                )
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = f"I couldn't retrieve your sales summary: {tool_data.get('message', 'backend request failed')}"
+                else:
+                    grounded_context = (
+                        f"Seller Analytics for {analytics.get('businessName', 'your store')}: "
+                        f"Revenue ₹{analytics.get('totalRevenue', 0):,.2f}; "
+                        f"{analytics.get('totalOrders', 0)} orders; "
+                        f"{analytics.get('totalUnitsSold', 0)} units sold; "
+                        f"{analytics.get('lowStockItemsCount', 0)} low-stock products."
+                    )
+                    top_products = analytics.get("topProducts") or []
+                    if top_products:
+                        grounded_context += "\nTop products: " + "; ".join(
+                            f"{product.get('productName', 'Unnamed product')} "
+                            f"({product.get('unitsSold', 0)} units, ₹{product.get('revenue', 0):,.2f})"
+                            for product in top_products
+                        )
                 suggested_queries = ["Which of my products have low stock?", "Show my recent orders", "Update stock for a product"]
 
             elif intent in ["SELLER_INVENTORY", "SELLER_PRODUCT_MANAGEMENT"]:
                 tool_name = "get_my_inventory"
                 tool_data = await seller_tools.get_my_inventory(user.seller_id)
-                grounded_context = (
-                    f"Inventory Overview: Total catalog products: {tool_data.get('total_products', 0)}. "
-                    f"Low stock count (<= 10 units): {tool_data.get('low_stock_count', 0)}. "
-                    f"Out of stock count: {tool_data.get('out_of_stock_count', 0)}. "
-                    f"Items: {[p.get('name') + ' (' + str(p.get('stock')) + ' units)' for p in tool_data.get('low_stock_items', [])]}"
-                )
+                grounded_context = self._format_seller_inventory(tool_data)
                 suggested_queries = ["Show my sales summary", "Update product stock", "List my pending orders"]
 
             elif intent == "SELLER_INVENTORY_UPDATE":
-                tool_name = "update_my_stock"
-                # Extract stock number from query if present (e.g., 'to 25 units' or '25')
-                stock_match = re.search(r"\b(\d+)\s*(units?|in stock|qty)?\b", message, re.IGNORECASE)
-                new_stock = int(stock_match.group(1)) if stock_match else 25
-
-                # Find seller's first product or match by name
+                stock_match = re.search(
+                    r"\b(?:to|at|stock\s+(?:to\s*)?|quantity\s+(?:to\s*)?|qty\s+(?:to\s*)?)(\d+)\b",
+                    message,
+                    re.IGNORECASE,
+                )
                 inv = await seller_tools.get_my_products(user.seller_id)
                 prods = inv.get("products", [])
                 target_prod = None
-                for p in prods:
-                    if p.get("name", "").lower() in message.lower():
-                        target_prod = p
-                        break
-                if not target_prod and prods:
-                    target_prod = prods[0]
+                product_id_match = re.search(r"\bproduct\s+(?:id\s*)?#?(\d+)\b", message, re.IGNORECASE)
+                if product_id_match:
+                    target_prod = next(
+                        (p for p in prods if str(p.get("id")) == product_id_match.group(1)),
+                        None,
+                    )
+                if not target_prod:
+                    for p in prods:
+                        if p.get("name") and p["name"].lower() in message.lower():
+                            target_prod = p
+                            break
 
-                if target_prod:
-                    tool_data = await seller_tools.update_my_stock(user.seller_id, target_prod["id"], new_stock)
-                    grounded_context = f"Stock update result: {tool_data.get('message')}"
+                if inv.get("status") != "SUCCESS":
+                    grounded_context = f"I couldn't retrieve your product catalog: {inv.get('message', 'backend request failed')}"
+                elif not stock_match:
+                    grounded_context = "Please specify the product name and its new stock quantity, for example: “Set Google Pixel stock to 25 units.”"
+                elif not target_prod:
+                    product_names = [p.get("name") for p in prods if p.get("name")]
+                    available = ", ".join(product_names) if product_names else "no products"
+                    grounded_context = f"Please specify which of your products to update. Your catalog includes: {available}."
                 else:
-                    grounded_context = "No matching product found in your catalog to update."
+                    tool_name = "update_my_stock"
+                    new_stock = int(stock_match.group(1))
+                    tool_data = await seller_tools.update_my_stock(user.seller_id, target_prod["id"], new_stock)
+                    grounded_context = tool_data.get("message", "The stock update did not return a result.")
 
             elif intent == "SELLER_ORDER_MANAGEMENT":
                 tool_name = "get_my_orders"
                 tool_data = await seller_tools.get_my_orders(user.seller_id)
-                grounded_context = f"Seller Orders: Found {tool_data.get('orders_count', 0)} orders associated with your products."
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = f"I couldn't retrieve your seller orders: {tool_data.get('message', 'backend request failed')}"
+                else:
+                    grounded_context = self._format_order_history(
+                        tool_data.get("orders", []),
+                        title="Orders associated with your products:",
+                    )
 
             elif intent == "SELLER_PROFILE":
                 tool_name = "get_my_seller_profile"
@@ -117,35 +140,100 @@ class RAGService:
             if intent == "CART_VIEW":
                 tool_name = "get_my_cart"
                 tool_data = await customer_tools.get_my_cart(user.user_id)
-                grounded_context = self._format_cart_response(tool_data.get("cart", {}))
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = tool_data.get("message", "I couldn't retrieve your cart.")
+                else:
+                    grounded_context = self._format_cart_response(tool_data.get("cart", {}))
                 suggested_queries = ["Track my order", "Recommend accessories", "Find phones under ₹50,000"]
 
             elif intent == "CART_ADD":
-                tool_name = "add_item_to_my_cart"
-                # Search for target product in catalog
-                search_res = await customer_tools.search_public_products(message)
+                search_res = await customer_tools.search_public_products(
+                    query=message,
+                    category=self._extract_product_category(message),
+                    max_price=self._extract_max_price(message),
+                )
                 prods = search_res.get("products", [])
-                if prods:
-                    target = prods[0]
-                    # Extract quantity if specified (e.g. "add 2 units", "add two")
-                    qty_match = re.search(r"\b([1-9]|two|three|four)\b", message, re.IGNORECASE)
-                    qty_map = {"two": 2, "three": 3, "four": 4}
-                    qty = 1
-                    if qty_match:
-                        raw = qty_match.group(1).lower()
-                        qty = qty_map.get(raw, int(raw) if raw.isdigit() else 1)
-
-                    tool_data = await customer_tools.add_item_to_my_cart(user.user_id, target["id"], qty)
-                    grounded_context = f"Added '{target['name']}' to cart. {tool_data.get('message')}"
+                target = self._resolve_cart_item(prods, message)
+                if search_res.get("status") != "SUCCESS":
+                    grounded_context = search_res.get("message", "I couldn't search the product catalog.")
+                elif target:
+                    quantity = self._extract_add_quantity(message)
+                    tool_data = await customer_tools.add_item_to_my_cart(
+                        user.user_id,
+                        target["id"],
+                        quantity,
+                    )
+                    if tool_data.get("status") == "SUCCESS":
+                        tool_name = "add_item_to_my_cart"
+                        grounded_context = (
+                            f"Added {quantity} of '{target['name']}' to your cart.\n"
+                            f"{self._format_cart_response(tool_data.get('cart', {}))}"
+                        )
+                    else:
+                        grounded_context = tool_data.get("message", "The product could not be added to your cart.")
+                elif not prods:
+                    grounded_context = "I couldn't find an in-stock product matching that request. Please check the product name or search the catalog."
                 else:
-                    grounded_context = "Could not identify which product to add to cart from your query."
+                    product_names = ", ".join(product.get("name", "Unnamed product") for product in prods)
+                    grounded_context = f"I found several possible products. Please specify one: {product_names}."
                 suggested_queries = ["View my cart", "Checkout", "Show similar laptops"]
 
-            elif intent == "ORDER_HISTORY":
+            elif intent in ["CART_REMOVE", "CART_UPDATE"]:
+                cart_data = await customer_tools.get_my_cart(user.user_id)
+                cart = cart_data.get("cart", {})
+                items = cart.get("items") or []
+                target = self._resolve_cart_item(items, message)
+
+                if cart_data.get("status") != "SUCCESS":
+                    grounded_context = cart_data.get("message", "I couldn't retrieve your cart.")
+                elif not items:
+                    grounded_context = self._format_cart_response(cart)
+                elif not target:
+                    grounded_context = (
+                        "Please specify which cart product you mean: "
+                        + ", ".join(item.get("name", "Unnamed product") for item in items)
+                        + "."
+                    )
+                elif intent == "CART_REMOVE":
+                    tool_data = await customer_tools.remove_my_cart_item(user.user_id, target["id"])
+                    if tool_data.get("status") == "SUCCESS":
+                        tool_name = "remove_my_cart_item"
+                        grounded_context = (
+                            f"Removed '{target.get('name', 'the product')}' from your cart.\n"
+                            f"{self._format_cart_response(tool_data.get('cart', {}))}"
+                        )
+                    else:
+                        grounded_context = tool_data.get("message", "The product could not be removed from your cart.")
+                else:
+                    quantity = self._extract_update_quantity(message, target.get("quantity", 0))
+                    if quantity is None:
+                        grounded_context = (
+                            f"Please specify the new quantity for '{target.get('name', 'this product')}', "
+                            "or ask me to increase/decrease it by one."
+                        )
+                    else:
+                        tool_data = await customer_tools.update_my_cart_item(
+                            user.user_id,
+                            target["id"],
+                            quantity,
+                        )
+                        if tool_data.get("status") == "SUCCESS":
+                            tool_name = "update_my_cart_item"
+                            grounded_context = self._format_cart_response(tool_data.get("cart", {}))
+                        else:
+                            grounded_context = tool_data.get("message", "The cart quantity could not be updated.")
+                suggested_queries = ["View my cart", "Proceed to checkout"]
+
+            elif intent in ["ORDER_HISTORY", "ORDER_DELIVERED"]:
                 tool_name = "get_my_orders"
                 tool_data = await customer_tools.get_my_orders(user.user_id)
-                orders = tool_data.get("orders", [])
-                grounded_context = f"Order History: You have placed {len(orders)} order(s). Recent orders: {[o.get('orderNo') + ' (' + str(o.get('status')) + ', ₹' + str(o.get('totalAmount')) + ')' for o in orders]}"
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = f"I couldn't retrieve your order history: {tool_data.get('message', 'backend request failed')}"
+                else:
+                    grounded_context = self._format_order_history(
+                        tool_data.get("orders", []),
+                        delivered_only=intent == "ORDER_DELIVERED",
+                    )
                 suggested_queries = ["Track my latest order", "View my cart", "Explore flagship phones"]
 
             elif intent == "ORDER_TRACKING":
@@ -155,34 +243,65 @@ class RAGService:
                 if order_match:
                     order_no = order_match.group(1)
                     tool_data = await customer_tools.track_my_order(user.user_id, order_no)
-                    grounded_context = f"Order Tracking for #{order_no}: Status is {tool_data.get('order_status')}, Total: ₹{tool_data.get('total_amount')}."
+                    if tool_data.get("status") == "SUCCESS":
+                        grounded_context = f"Order #{order_no}: status {tool_data.get('order_status')}, total ₹{tool_data.get('total_amount')}."
+                    else:
+                        grounded_context = tool_data.get("message", f"I couldn't retrieve order #{order_no}.")
                 else:
                     # Fallback to user's most recent order
                     orders = await customer_tools.get_my_orders(user.user_id)
                     order_list = orders.get("orders", [])
                     if order_list:
                         latest = order_list[0]
-                        tool_data = await customer_tools.track_my_order(user.user_id, latest.get("orderNo"))
-                        grounded_context = f"Tracking latest order #{latest.get('orderNo')}: Status is {latest.get('status')}, Total: ₹{latest.get('totalAmount')}."
+                        latest_order_no = latest.get("orderNo")
+                        if latest_order_no:
+                            tool_data = await customer_tools.track_my_order(user.user_id, latest_order_no)
+                            if tool_data.get("status") == "SUCCESS":
+                                grounded_context = f"Order #{latest_order_no}: status {tool_data.get('order_status')}, total ₹{tool_data.get('total_amount')}."
+                            else:
+                                grounded_context = tool_data.get("message", "I couldn't retrieve your latest order.")
+                        else:
+                            grounded_context = "I couldn't retrieve an order number from your recent order history."
                     else:
-                        grounded_context = "No previous orders found to track in your account."
+                        grounded_context = orders.get("message", "No previous orders found to track in your account.")
 
             elif intent in ["PRODUCT_SEARCH", "PRODUCT_DETAILS", "PRODUCT_COMPARISON"]:
                 tool_name = "search_public_products"
-                # Extract max budget filter if specified (e.g. "under 50,000", "under ₹60,000")
-                budget_match = re.search(r"under\s*(?:₹|rs\.?|inr)?\s*([0-9,]+)", message, re.IGNORECASE)
-                max_price = float(budget_match.group(1).replace(",", "")) if budget_match else None
+                max_price = self._extract_max_price(message)
+                category = self._extract_product_category(message)
 
-                tool_data = await customer_tools.search_public_products(query=message, max_price=max_price)
+                tool_data = await customer_tools.search_public_products(
+                    query=message,
+                    category=category,
+                    max_price=max_price,
+                )
                 prods = tool_data.get("products", [])
-                grounded_context = f"Retrieved Verified Products from Catalog: {[{'name': p['name'], 'price': '₹' + str(p['price']), 'stock': p['stock'], 'seller': p['seller'], 'category': p['category']} for p in prods]}"
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = tool_data.get("message", "I couldn't search the product catalog.")
+                else:
+                    grounded_context = self._format_products_response(prods, category, max_price)
                 suggested_queries = ["Add the first one to my cart", "Compare the top two", "Check delivery time"]
 
         # 5. Synthesize Natural-Language Response via Ollama (or Safe Fallback)
         system_prompt = SELLER_SYSTEM_PROMPT if user.role in ["SELLER", "ADMIN"] else CUSTOMER_SYSTEM_PROMPT
         recent_history = conversation_manager.get_recent_history(conv_id, user.user_id, limit=4)
         
-        if intent == "CART_VIEW":
+        if intent in {
+            "CART_VIEW",
+            "CART_ADD",
+            "CART_REMOVE",
+            "CART_UPDATE",
+            "ORDER_HISTORY",
+            "ORDER_DELIVERED",
+            "ORDER_TRACKING",
+            "SELLER_INVENTORY",
+            "SELLER_PRODUCT_MANAGEMENT",
+            "SELLER_INVENTORY_UPDATE",
+            "SELLER_ORDER_MANAGEMENT",
+            "SELLER_ANALYTICS",
+            "PRODUCT_SEARCH",
+            "PRODUCT_DETAILS",
+        }:
             final_response = grounded_context
         else:
             final_response = await self._call_ollama_or_fallback(
@@ -235,6 +354,186 @@ class RAGService:
 
         lines.append(f"Subtotal: ₹{cart.get('subtotal', 0.0):,.2f}")
         return "\n".join(lines)
+
+    @staticmethod
+    def _format_order_history(
+        orders: List[Dict[str, Any]],
+        delivered_only: bool = False,
+        title: Optional[str] = None,
+    ) -> str:
+        selected_orders = [
+            order for order in orders
+            if not delivered_only or str(order.get("status", "")).upper() == "DELIVERED"
+        ]
+        if not selected_orders:
+            if delivered_only:
+                return "I couldn't find any delivered products in your five most recent orders."
+            return "No orders were found in your account."
+
+        heading = title or ("Your delivered orders:" if delivered_only else "Your five most recent orders:")
+        lines = [heading]
+        for order in selected_orders:
+            order_no = order.get("orderNo") or "Order number unavailable"
+            status = order.get("status") or "Status unavailable"
+            total = order.get("totalAmount")
+            order_line = f"- {order_no}: {status}"
+            if total is not None:
+                order_line += f"; total ₹{total:,.2f}"
+            if order.get("createdAt"):
+                order_line += f"; placed {order['createdAt']}"
+            lines.append(order_line)
+
+            items = order.get("orderItem") or order.get("orderItems") or order.get("items") or []
+            for item in items:
+                name = item.get("name") or "Unnamed product"
+                quantity = item.get("quantity", 0)
+                price = item.get("price")
+                item_line = f"  • {name} (quantity {quantity}"
+                if price is not None:
+                    item_line += f", ₹{price:,.2f} each"
+                lines.append(item_line + ")")
+
+        return "\n".join(lines)
+
+    @staticmethod
+    def _format_seller_inventory(inventory: Dict[str, Any]) -> str:
+        if inventory.get("status") != "SUCCESS":
+            return f"I couldn't retrieve your inventory: {inventory.get('message', 'backend request failed')}"
+
+        products = inventory.get("products") or []
+        if not products:
+            return "No products were found in your seller inventory."
+
+        total_stock = inventory.get(
+            "total_stock_units",
+            sum(product.get("stock", 0) or 0 for product in products),
+        )
+        lines = [
+            f"Your catalog has {len(products)} product(s) and {total_stock} units in stock.",
+            f"Low-stock products (10 units or fewer): {inventory.get('low_stock_count', 0)}; "
+            f"out of stock: {inventory.get('out_of_stock_count', 0)}.",
+            "Product stock:",
+        ]
+        for product in products:
+            name = product.get("name") or "Unnamed product"
+            stock = product.get("stock", 0) or 0
+            status = product.get("status") or ("OUT_OF_STOCK" if stock == 0 else "ACTIVE")
+            category = product.get("category")
+            product_line = f"- {name}: {stock} unit(s); {status}"
+            if category:
+                product_line += f"; category: {category}"
+            lines.append(product_line)
+        return "\n".join(lines)
+
+    @staticmethod
+    def _format_products_response(
+        products: List[Dict[str, Any]],
+        category: Optional[str],
+        max_price: Optional[float],
+    ) -> str:
+        if not products:
+            criteria = []
+            if category:
+                criteria.append(category)
+            if max_price is not None:
+                criteria.append(f"priced under ₹{max_price:,.2f}")
+            filter_description = " " + " ".join(criteria) if criteria else ""
+            return f"No in-stock products{filter_description} matched your request."
+
+        lines = [f"Found {len(products)} verified in-stock product(s):"]
+        for product in products:
+            name = product.get("name") or "Unnamed product"
+            price = product.get("price", 0.0)
+            stock = product.get("stock", 0)
+            details = f"- {name}: ₹{price:,.2f}; {product.get('category', 'category unavailable')}; {stock} in stock"
+            if product.get("seller"):
+                details += f"; seller: {product['seller']}"
+            if product.get("description"):
+                details += f"; details: {product['description']}"
+            lines.append(details)
+        return "\n".join(lines)
+
+    @staticmethod
+    def _resolve_cart_item(items: List[Dict[str, Any]], message: str) -> Optional[Dict[str, Any]]:
+        matches = [
+            item for item in items
+            if item.get("name") and item["name"].casefold() in message.casefold()
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if not matches and len(items) == 1:
+            return items[0]
+        return None
+
+    @staticmethod
+    def _extract_add_quantity(message: str) -> int:
+        match = re.search(
+            r"\b(?:add\s+|quantity\s+(?:of\s+)?|qty\s*(?:=|to|of)?\s*)([1-9]\d*)\b"
+            r"|\b([1-9]\d*)\s+(?:units?|pieces?)\b",
+            message,
+            re.IGNORECASE,
+        )
+        if match:
+            return int(next(group for group in match.groups() if group))
+        word_match = re.search(r"\b(?:add\s+|quantity\s+(?:of\s+)?)(one|two|three|four)\b", message, re.IGNORECASE)
+        if word_match:
+            return {"one": 1, "two": 2, "three": 3, "four": 4}[word_match.group(1).lower()]
+        return 1
+
+    @staticmethod
+    def _extract_update_quantity(message: str, current_quantity: int) -> Optional[int]:
+        increase = re.search(r"\bincrease\b(?:\s+quantity)?(?:\s+by\s+([1-9]\d*))?", message, re.IGNORECASE)
+        decrease = re.search(r"\bdecrease\b(?:\s+quantity)?(?:\s+by\s+([1-9]\d*))?", message, re.IGNORECASE)
+        if increase:
+            return current_quantity + int(increase.group(1) or 1)
+        if decrease:
+            return max(0, current_quantity - int(decrease.group(1) or 1))
+
+        match = re.search(
+            r"\b(?:quantity|qty)\s*(?:to|=|of)?\s*([0-9]+)\b"
+            r"|\b(?:set|change|update)\b.*?\bto\s*([0-9]+)\b",
+            message,
+            re.IGNORECASE,
+        )
+        if not match:
+            return None
+        return int(next(group for group in match.groups() if group))
+
+    @staticmethod
+    def _extract_max_price(message: str) -> Optional[float]:
+        match = re.search(
+            r"\b(?:under|below|less than)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|thousand|lakh|lakhs)?\b",
+            message,
+            re.IGNORECASE,
+        )
+        if not match:
+            return None
+
+        amount = float(match.group(1).replace(",", ""))
+        suffix = (match.group(2) or "").lower()
+        if suffix in {"k", "thousand"}:
+            amount *= 1_000
+        elif suffix in {"lakh", "lakhs"}:
+            amount *= 100_000
+        return amount
+
+    @staticmethod
+    def _extract_product_category(message: str) -> Optional[str]:
+        category_patterns = {
+            "Laptops": r"\b(?:laptop|notebook)s?\b",
+            "Smartphones": r"\b(?:smartphones?|mobiles?|phones?)\b",
+            "Audio": r"\b(?:headphones?|earbuds?|earphones?|speakers?|audio)\b",
+            "Gaming": r"\b(?:gaming|consoles?|playstation|xbox|ps5)\b",
+            "Wearables": r"\b(?:watches|watch|wearables?)\b",
+            "Accessories": r"\b(?:accessories|mice|mouse|keyboards?|chargers?)\b",
+            "Electronics": r"\b(?:tvs?|televisions?)\b",
+        }
+        matches = [
+            category
+            for category, pattern in category_patterns.items()
+            if re.search(pattern, message, re.IGNORECASE)
+        ]
+        return matches[0] if len(matches) == 1 else None
 
     async def _call_ollama_or_fallback(
         self,

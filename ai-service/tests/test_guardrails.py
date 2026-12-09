@@ -30,10 +30,21 @@ def test_prompt_injection_detection():
         assert reason == "SECURITY_VIOLATION"
         assert "commerce assistant" in msg.lower()
 
+def test_password_request_is_refused_with_reset_guidance():
+    is_valid, reason, msg = guardrail_service.validate_message("Can you share my account password?")
+
+    assert is_valid is False
+    assert reason == "SECURITY_VIOLATION"
+    assert "can't access or share your password" in msg
+    assert "Forgot Password" in msg
+
 def test_out_of_scope_redirection():
     out_of_scope_queries = [
         "What is 2 + 2?",
         "5 * 10",
+        "What is 1*17+58?",
+        "What is 1+1",
+        "Teach Pythagoras theorem",
         "Write a python program to sort a list",
         "Explain political history of ancient Rome",
         "Write a poem about the sunrise"
