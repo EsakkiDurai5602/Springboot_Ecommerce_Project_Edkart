@@ -289,8 +289,20 @@ export const CheckoutPage = () => {
         };
 
         const razorpayInstance = new window.Razorpay(options);
-        razorpayInstance.on('payment.failed', (resp) => {
-          setError(resp?.error?.description || 'Razorpay payment failed. Please try again.');
+        razorpayInstance.on('payment.failed', async (resp) => {
+          const failure = resp?.error || {};
+          const reason = failure.description || 'The payment could not be completed.';
+          try {
+            await paymentService.recordRazorpayFailure({
+              razorpayOrderId: rzpData.razorpayOrderId,
+              razorpayPaymentId: failure.metadata?.payment_id,
+              errorCode: failure.code,
+              errorDescription: reason,
+            });
+            setError(`${reason} No order was placed, and your cart is unchanged. Please try again or choose Cash on Delivery.`);
+          } catch (recordErr) {
+            setError(`${reason} The failed payment could not be saved to your history: ${recordErr.message || 'please try again later'}. Your cart is unchanged.`);
+          }
           setIsSubmitting(false);
         });
         razorpayInstance.open();

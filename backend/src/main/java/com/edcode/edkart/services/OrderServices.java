@@ -37,6 +37,15 @@ public class OrderServices {
 
     @Transactional
     public OrderCreated processOrder(User user, OrderRequestDto request) {
+        return processOrder(user, request, false);
+    }
+
+    @Transactional
+    OrderCreated processVerifiedPayment(User user, OrderRequestDto request) {
+        return processOrder(user, request, true);
+    }
+
+    private OrderCreated processOrder(User user, OrderRequestDto request, boolean paymentVerified) {
         List<OrderItemDto> items = request.getResolvedItems();
         if (items.isEmpty()) {
             throw new RuntimeException("Cannot place order with empty items");
@@ -49,10 +58,18 @@ public class OrderServices {
         order.setPaymentMethod(method);
         order.setRazorpayOrderId(request.getRazorpayOrderId());
         order.setRazorpayPaymentId(request.getRazorpayPaymentId());
-        if (method.toUpperCase().contains("COD") || method.toLowerCase().contains("cash on delivery")) {
+        boolean cashOnDelivery = method.toUpperCase().contains("COD")
+                || method.toLowerCase().contains("cash on delivery");
+        if (cashOnDelivery) {
             order.setPaymentStatus("PENDING");
-        } else {
+        } else if (paymentVerified
+                && request.getRazorpayOrderId() != null
+                && !request.getRazorpayOrderId().isBlank()
+                && request.getRazorpayPaymentId() != null
+                && !request.getRazorpayPaymentId().isBlank()) {
             order.setPaymentStatus("PAID");
+        } else {
+            throw new RuntimeException("Invalid payment: online payment must be verified before an order is placed");
         }
         order.setCreatedAt(LocalDateTime.now());
 
@@ -143,6 +160,7 @@ public class OrderServices {
     public OrderCreated createOrder(CreateOrderList orderList) {
         OrderRequestDto dto = new OrderRequestDto();
         dto.setOrderItemDto(orderList.getOrderItemDto());
+        dto.setPaymentMethod("Cash on Delivery (COD)");
         return processOrder(null, dto);
     }
 

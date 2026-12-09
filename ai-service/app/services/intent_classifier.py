@@ -24,6 +24,21 @@ class IntentClassifier:
         # 2. Customer Order Tracking & History
         if any(w in text for w in ["track order", "track my order", "where is my order", "order status", "delivery status", "has my order been shipped"]):
             return "ORDER_TRACKING"
+        if re.search(r"\b(payments?|transactions?)\b", text) and re.search(
+            r"\b(failed|failure|success|successful|succeed|paid|pending|status|history|orders?|products?|items?)\b",
+            text,
+        ):
+            return "ORDER_PAYMENT"
+        asks_order_and_delivery = (
+            re.search(r"\b(ordered|bought|purchased)\b", text)
+            and re.search(r"\b(delivered|received)\b", text)
+            and (
+                re.search(r"\b(and|also|as well)\b", text)
+                or len(re.findall(r"\b(what|which)\b", text)) > 1
+            )
+        )
+        if asks_order_and_delivery:
+            return "ORDER_HISTORY"
         if re.search(r"\b(delivered|received)\b", text) and re.search(
             r"\b(orders?|products?|items?|packages?|purchases?|what|which)\b",
             text,
@@ -37,6 +52,8 @@ class IntentClassifier:
             r"\b(ordered|bought|purchased)\b",
             text,
         ) and re.search(r"\b(my|what|which|products?|items?)\b", text):
+            return "ORDER_HISTORY"
+        if re.search(r"\b(?:products?|items?).{0,30}\b(?:i|we)\s+(?:have\s+)?orders?\b", text):
             return "ORDER_HISTORY"
 
         # 3. Seller Specific Intents

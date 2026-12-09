@@ -32,7 +32,9 @@ async def test_delivered_order_question_lists_ordered_products(monkeypatch):
                 {
                     "orderNo": "EDK-1234ABCD",
                     "status": "DELIVERED",
+                    "paymentStatus": "PAID",
                     "totalAmount": 59990.0,
+                    "createdAt": "2026-12-09T14:06:45.563947",
                     "orderItem": [
                         {"name": "Sony Headphones", "quantity": 1, "price": 59990.0}
                     ],
@@ -47,8 +49,62 @@ async def test_delivered_order_question_lists_ordered_products(monkeypatch):
     )
 
     assert response.intent == "ORDER_DELIVERED"
-    assert "EDK-1234ABCD: DELIVERED" in response.response
-    assert "Sony Headphones (quantity 1, ₹59,990.00 each)" in response.response
+    assert "Order EDK-1234ABCD · Delivered · Payment: Paid" in response.response
+    assert "Sony Headphones × 1 (₹59,990.00 each)" in response.response
+    assert "9 Dec 2026" in response.response
+
+
+@pytest.mark.asyncio
+async def test_payment_question_lists_paid_and_failed_order_products(monkeypatch):
+    stub_conversation(monkeypatch)
+    monkeypatch.setattr(
+        customer_tools,
+        "get_my_orders",
+        AsyncMock(return_value={
+            "status": "SUCCESS",
+            "orders": [
+                {
+                    "orderNo": "EDK-PAID",
+                    "status": "PROCESSING",
+                    "paymentStatus": "PAID",
+                    "totalAmount": 115498.95,
+                    "orderItem": [{"name": "Google Pixel 9 Pro", "quantity": 1, "price": 109999.0}],
+                },
+                {
+                    "orderNo": "EDK-FAILED",
+                    "status": "CANCELLED",
+                    "paymentStatus": "FAILED",
+                    "totalAmount": 54990.0,
+                    "orderItem": [{"name": "PlayStation 5 Slim", "quantity": 1, "price": 54990.0}],
+                },
+            ],
+            "payment_attempts": [
+                {
+                    "razorpayOrderId": "order_failed",
+                    "status": "FAILED",
+                    "amountInr": 54990.0,
+                    "createdAt": "2026-12-10T10:00:00",
+                    "failureDescription": "Payment declined",
+                    "items": [
+                        {"productId": 9, "name": "Sony PlayStation 5 Slim", "quantity": 1, "unitPrice": 54990.0}
+                    ],
+                }
+            ],
+        }),
+    )
+
+    response = await rag_service.process_chat(
+        AuthenticatedUser(user_id=101, email="user@edkart.com", role="USER"),
+        "What are the products I ordered with successful and failed payment?",
+    )
+
+    assert response.intent == "ORDER_PAYMENT"
+    assert "Google Pixel 9 Pro × 1" in response.response
+    assert "Payment: Paid" in response.response
+    assert "PlayStation 5 Slim × 1" in response.response
+    assert "Payment: Failed" in response.response
+    assert "Payment failed · Amount ₹54,990.00" in response.response
+    assert "Payment declined" in response.response
 
 
 @pytest.mark.asyncio

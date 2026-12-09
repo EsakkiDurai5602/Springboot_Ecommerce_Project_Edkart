@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { authService, productService, orderService } from '../services/ecommerceServices';
+import apiClient from '../services/apiClient';
 
 describe('Admin Portal E-Commerce Operations', () => {
   it('authenticates admin credentials and grants ADMIN role', async () => {
@@ -34,10 +35,26 @@ describe('Admin Portal E-Commerce Operations', () => {
   });
 
   it('manages and updates customer order fulfillment status', async () => {
+    localStorage.setItem('edkart_auth_token', 'admin-token');
+    localStorage.setItem('edkart_user', JSON.stringify({ role: 'ADMIN' }));
+    const orderFixture = {
+      id: 5,
+      orderNo: 'EDK-TEST-ORDER',
+      status: 'PROCESSING',
+      paymentStatus: 'PAID',
+      orderItem: [],
+    };
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: [orderFixture] });
+    vi.spyOn(apiClient, 'put').mockResolvedValueOnce({
+      data: { ...orderFixture, status: 'SHIPPED' },
+    });
+
     const orders = await orderService.getOrders();
     const order = orders[0];
 
-    const updatedOrder = await orderService.updateOrderStatus(order.id, 'SHIPPED');
+    const updatedOrder = await orderService.updateOrderStatus(order.orderNumber, 'SHIPPED');
+    expect(apiClient.get).toHaveBeenCalledWith('/orders');
+    expect(apiClient.put).toHaveBeenCalledWith('/orders/EDK-TEST-ORDER/status', { status: 'SHIPPED' });
     expect(updatedOrder.orderStatus).toBe('SHIPPED');
   });
 });

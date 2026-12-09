@@ -31,10 +31,10 @@ export const AdminOrdersPage = () => {
     loadOrders();
   }, []);
 
-  const handleStatusChange = async (orderId, newStatus) => {
-    await orderService.updateOrderStatus(orderId, newStatus);
+  const handleStatusChange = async (orderNo, newStatus) => {
+    await orderService.updateOrderStatus(orderNo, newStatus);
     await loadOrders();
-    if (selectedOrder && selectedOrder.id === orderId) {
+    if (selectedOrder && selectedOrder.orderNumber === orderNo) {
       setSelectedOrder((prev) => ({ ...prev, orderStatus: newStatus }));
     }
   };
@@ -118,7 +118,7 @@ export const AdminOrdersPage = () => {
               <TableCell>
                 <select
                   value={ord.orderStatus}
-                  onChange={(e) => handleStatusChange(ord.id, e.target.value)}
+                  onChange={(e) => handleStatusChange(ord.orderNumber, e.target.value)}
                   className="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none"
                 >
                   <option value="PROCESSING">PROCESSING</option>

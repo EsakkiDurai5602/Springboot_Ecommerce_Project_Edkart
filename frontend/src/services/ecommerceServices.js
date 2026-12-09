@@ -475,16 +475,25 @@ const normalizeOrder = (o) => {
     id: o.id || o.orderNo || 'ord_' + Date.now(),
     orderNumber: o.orderNumber || o.orderNo || `EDK-ORD-${o.id}`,
     customerName: o.customerName || o.shippingAddress?.fullName || 'Valued Customer',
-    email: o.email || 'customer@edkart.com',
-    phone: o.phone || o.shippingAddress?.phone || '+91 98765 43210',
-    shippingAddress: o.shippingAddress || {
-      fullName: o.customerName || 'Valued Customer',
-      phone: o.phone || '+91 98765 43210',
-      street: '42 Silicon Boulevard',
-      city: 'Bangalore',
-      state: 'Karnataka',
-      pincode: '560100',
-    },
+    email: o.customerEmail || o.email || 'customer@edkart.com',
+    phone: o.customerPhone || o.phone || o.shippingAddress?.phone || '+91 98765 43210',
+    shippingAddress: typeof o.shippingAddress === 'string'
+      ? {
+          fullName: o.customerName || 'Valued Customer',
+          phone: o.customerPhone || o.phone || '',
+          street: o.shippingAddress,
+          city: '',
+          state: '',
+          pincode: '',
+        }
+      : o.shippingAddress || {
+          fullName: o.customerName || 'Valued Customer',
+          phone: o.customerPhone || o.phone || '+91 98765 43210',
+          street: '42 Silicon Boulevard',
+          city: 'Bangalore',
+          state: 'Karnataka',
+          pincode: '560100',
+        },
     items,
     subtotal,
     tax: Number(o.tax || 0),
@@ -492,7 +501,7 @@ const normalizeOrder = (o) => {
     discount: Number(o.discount || 0),
     totalAmount,
     paymentMethod: o.paymentMethod || 'Online Payment (UPI/Card)',
-    paymentStatus: o.paymentStatus || 'PAID',
+    paymentStatus: o.paymentStatus || 'UNKNOWN',
     orderStatus: o.orderStatus || o.status || 'PROCESSING',
     orderDate: o.orderDate || o.createdAt || new Date().toISOString(),
   };
@@ -501,6 +510,7 @@ const normalizeOrder = (o) => {
 /* ================= ORDER SERVICES ================= */
 export const orderService = {
   createOrder: async (orderPayload) => {
+    const hasToken = !!localStorage.getItem('edkart_auth_token');
     try {
       const res = await apiClient.post('/orders', orderPayload);
       if (res.data) {
@@ -533,7 +543,11 @@ export const orderService = {
         return { orderNo, order: normalized };
       }
     } catch (e) {
-      // fallback
+      if (hasToken) throw e;
+    }
+
+    if (hasToken) {
+      throw new Error('The order service returned no order confirmation. Please check your orders before trying again.');
     }
 
     await delay(100);
@@ -579,19 +593,18 @@ export const orderService = {
     if (!hasToken) {
       return [];
     }
+    let user;
     try {
-      const res = await apiClient.get('/orders');
-      if (res.data && Array.isArray(res.data)) {
-        return res.data.map(normalizeOrder);
-      }
-    } catch (e) {
-      if (e?.status === 401 || e?.status === 403) {
-        return [];
-      }
+      user = JSON.parse(localStorage.getItem('edkart_user') || '{}');
+    } catch {
+      user = {};
     }
-
-    await delay(60);
-    return getStored('orders', INITIAL_ORDERS).map(normalizeOrder);
+    const endpoint = user.role === 'ADMIN' ? '/orders' : '/orders/my-orders';
+    const res = await apiClient.get(endpoint);
+    if (!Array.isArray(res.data)) {
+      throw new Error('The order service returned an invalid order list.');
+    }
+    return res.data.map(normalizeOrder);
   },
 
   getOrderById: async (orderNo) => {
@@ -599,7 +612,7 @@ export const orderService = {
       const res = await apiClient.get(`/orders/${orderNo}`);
       if (res.data) return normalizeOrder(res.data);
     } catch (e) {
-      // fallback
+      if (localStorage.getItem('edkart_auth_token')) throw e;
     }
 
     await delay(50);
@@ -609,24 +622,30 @@ export const orderService = {
     return found;
   },
 
-  updateOrderStatus: async (orderId, newStatus) => {
+  updateOrderStatus: async (orderNo, newStatus) => {
+    const hasToken = !!localStorage.getItem('edkart_auth_token');
     try {
-      await apiClient.put(`/orders/${orderId}/status`, { status: newStatus });
+      const res = await apiClient.put(`/orders/${orderNo}/status`, { status: newStatus });
+      if (res.data) return normalizeOrder(res.data);
     } catch (e) {
-      // fallback
+      if (hasToken) throw e;
+    }
+
+    if (hasToken) {
+      throw new Error('The order status could not be updated. Please try again.');
     }
 
     await delay(60);
     const orders = getStored('orders', INITIAL_ORDERS).map(normalizeOrder);
-    const order = orders.find((o) => o.id === orderId || o.orderNumber === orderId);
+    const order = orders.find((o) => o.id === orderNo || o.orderNumber === orderNo);
     if (order) {
       order.orderStatus = newStatus;
       setStored('orders', orders);
       return order;
     }
     const fallbackOrder = normalizeOrder({
-      id: orderId,
-      orderNumber: orderId,
+      id: orderNo,
+      orderNumber: orderNo,
       orderStatus: newStatus,
     });
     orders.unshift(fallbackOrder);
@@ -801,6 +820,11 @@ export const paymentService = {
     return res.data;
   },
 
+  getMyAttempts: async () => {
+    const res = await apiClient.get('/payments/my-attempts');
+    return res.data || [];
+  },
+
   createRazorpayOrder: async (orderPayload) => {
     const res = await apiClient.post('/payments/razorpay/create-order', orderPayload);
     return res.data;
@@ -808,6 +832,11 @@ export const paymentService = {
 
   verifyRazorpayPayment: async (verifyPayload) => {
     const res = await apiClient.post('/payments/razorpay/verify', verifyPayload);
+    return res.data;
+  },
+
+  recordRazorpayFailure: async (failurePayload) => {
+    const res = await apiClient.post('/payments/razorpay/failure', failurePayload);
     return res.data;
   },
 };

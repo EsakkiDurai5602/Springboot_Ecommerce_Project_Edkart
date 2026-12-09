@@ -76,6 +76,15 @@ class BackendClient:
             resp.raise_for_status()
             return resp.json()
 
+    async def get_payment_attempts(self, user_id: int) -> List[Dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/users/{user_id}/payment-attempts",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
     async def get_order_detail(self, user_id: int, order_no: str) -> Dict[str, Any]:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(

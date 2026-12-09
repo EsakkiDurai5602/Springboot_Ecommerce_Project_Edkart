@@ -1,5 +1,6 @@
 import re
 import httpx
+from datetime import datetime
 from typing import Dict, Any, List, Optional
 from app.config.settings import settings
 from app.core.security import AuthenticatedUser
@@ -224,7 +225,7 @@ class RAGService:
                             grounded_context = tool_data.get("message", "The cart quantity could not be updated.")
                 suggested_queries = ["View my cart", "Proceed to checkout"]
 
-            elif intent in ["ORDER_HISTORY", "ORDER_DELIVERED"]:
+            elif intent in ["ORDER_HISTORY", "ORDER_DELIVERED", "ORDER_PAYMENT"]:
                 tool_name = "get_my_orders"
                 tool_data = await customer_tools.get_my_orders(user.user_id)
                 if tool_data.get("status") != "SUCCESS":
@@ -233,6 +234,8 @@ class RAGService:
                     grounded_context = self._format_order_history(
                         tool_data.get("orders", []),
                         delivered_only=intent == "ORDER_DELIVERED",
+                        payment_only=intent == "ORDER_PAYMENT",
+                        payment_attempts=tool_data.get("payment_attempts", []),
                     )
                 suggested_queries = ["Track my latest order", "View my cart", "Explore flagship phones"]
 
@@ -293,6 +296,7 @@ class RAGService:
             "CART_UPDATE",
             "ORDER_HISTORY",
             "ORDER_DELIVERED",
+            "ORDER_PAYMENT",
             "ORDER_TRACKING",
             "SELLER_INVENTORY",
             "SELLER_PRODUCT_MANAGEMENT",
@@ -359,41 +363,103 @@ class RAGService:
     def _format_order_history(
         orders: List[Dict[str, Any]],
         delivered_only: bool = False,
+        payment_only: bool = False,
         title: Optional[str] = None,
+        payment_attempts: Optional[List[Dict[str, Any]]] = None,
     ) -> str:
+        payment_attempts = payment_attempts or []
         selected_orders = [
             order for order in orders
             if not delivered_only or str(order.get("status", "")).upper() == "DELIVERED"
         ]
-        if not selected_orders:
+        visible_attempts = [
+            attempt for attempt in payment_attempts
+            if str(attempt.get("status", "")).upper() != "PAID" or not attempt.get("orderNo")
+        ] if payment_only else []
+        if not selected_orders and not visible_attempts:
             if delivered_only:
-                return "I couldn't find any delivered products in your five most recent orders."
-            return "No orders were found in your account."
+                return "I couldn't find a delivered order in your recent order history."
+            if payment_only:
+                return "I couldn't find any recent orders or payment attempts in your account."
+            return "I couldn't find any orders in your account yet."
 
-        heading = title or ("Your delivered orders:" if delivered_only else "Your five most recent orders:")
+        heading = title or (
+            "Payment status for your recent orders:"
+            if payment_only
+            else "Your delivered orders:"
+            if delivered_only
+            else "Your recent orders:"
+        )
         lines = [heading]
         for order in selected_orders:
             order_no = order.get("orderNo") or "Order number unavailable"
-            status = order.get("status") or "Status unavailable"
+            status = str(order.get("status") or "Status unavailable").upper()
+            status_label = {
+                "PROCESSING": "Processing",
+                "SHIPPED": "On the way",
+                "DELIVERED": "Delivered",
+                "CANCELLED": "Cancelled",
+            }.get(status, status.title())
+            payment_status = str(order.get("paymentStatus") or "UNKNOWN").upper()
+            payment_label = {
+                "PAID": "Paid",
+                "PENDING": "Pending",
+                "FAILED": "Failed",
+            }.get(payment_status, "Unavailable")
             total = order.get("totalAmount")
-            order_line = f"- {order_no}: {status}"
-            if total is not None:
-                order_line += f"; total ₹{total:,.2f}"
-            if order.get("createdAt"):
-                order_line += f"; placed {order['createdAt']}"
-            lines.append(order_line)
-
             items = order.get("orderItem") or order.get("orderItems") or order.get("items") or []
+            item_descriptions = []
             for item in items:
                 name = item.get("name") or "Unnamed product"
                 quantity = item.get("quantity", 0)
                 price = item.get("price")
-                item_line = f"  • {name} (quantity {quantity}"
+                item_line = f"{name} × {quantity}"
                 if price is not None:
-                    item_line += f", ₹{price:,.2f} each"
-                lines.append(item_line + ")")
+                    item_line += f" (₹{price:,.2f} each)"
+                item_descriptions.append(item_line)
+
+            lines.append(f"- {', '.join(item_descriptions) or 'Items unavailable'}")
+            details = [f"Order {order_no}", status_label, f"Payment: {payment_label}"]
+            if total is not None:
+                details.append(f"Total ₹{total:,.2f}")
+            order_date = order.get("createdAt")
+            if order_date:
+                details.append(f"Placed {RAGService._format_order_date(order_date)}")
+            lines.append("  " + " · ".join(details))
+
+        for attempt in visible_attempts:
+            status = str(attempt.get("status") or "UNKNOWN").upper()
+            status_label = {
+                "PENDING": "Payment not completed",
+                "FAILED": "Payment failed",
+            }.get(status, status.title())
+            item_descriptions = [
+                f"{item.get('name') or 'Unnamed product'} × {item.get('quantity', 0)}"
+                for item in attempt.get("items") or []
+            ]
+            amount = attempt.get("amountInr")
+            details = [status_label]
+            if amount is not None:
+                details.append(f"Amount ₹{amount:,.2f}")
+            attempt_date = attempt.get("createdAt")
+            if attempt_date:
+                details.append(f"Started {RAGService._format_order_date(attempt_date)}")
+            if attempt.get("failureDescription"):
+                details.append(str(attempt["failureDescription"]))
+            lines.append(f"- {', '.join(item_descriptions) or 'Products unavailable'}")
+            lines.append("  " + " · ".join(details))
 
         return "\n".join(lines)
+
+    @staticmethod
+    def _format_order_date(value: Any) -> str:
+        if isinstance(value, datetime):
+            return f"{value.day} {value.strftime('%b %Y')}"
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return f"{parsed.day} {parsed.strftime('%b %Y')}"
+        except ValueError:
+            return str(value)
 
     @staticmethod
     def _format_seller_inventory(inventory: Dict[str, Any]) -> str:

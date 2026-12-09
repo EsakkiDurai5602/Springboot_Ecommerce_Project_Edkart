@@ -6,6 +6,7 @@ import com.edcode.edkart.entity.Order;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.OrderServices;
+import com.edcode.edkart.services.SellerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +22,9 @@ public class OrderController {
 
     @Autowired
     public OrderServices orderServices;
+
+    @Autowired
+    private SellerService sellerService;
 
     @PostMapping
     public ResponseEntity<?> createOrder(
@@ -62,9 +66,21 @@ public class OrderController {
 
     @PutMapping("/{orderNo}/status")
     @PreAuthorize("hasAnyRole('SELLER', 'ADMIN')")
-    public ResponseEntity<?> updateOrderStatus(@PathVariable String orderNo, @RequestBody Map<String, String> body) {
+    public ResponseEntity<?> updateOrderStatus(
+            @PathVariable String orderNo,
+            @RequestBody Map<String, String> body,
+            @AuthenticationPrincipal CustomUserPrincipal principal) {
         String status = body.getOrDefault("status", "PROCESSING");
-        Order order = orderServices.updateOrderStatus(orderNo, status);
+        if ("ADMIN".equalsIgnoreCase(principal.getRole())) {
+            Order order = orderServices.updateOrderStatus(orderNo, status);
+            return ResponseEntity.ok().body(order);
+        }
+
+        Long sellerId = principal.getSellerId();
+        if (sellerId == null) {
+            sellerId = sellerService.getProfileByUserId(principal.getId()).getId();
+        }
+        Order order = sellerService.updateSellerOrderStatus(sellerId, orderNo, status);
         return ResponseEntity.ok().body(order);
     }
 }

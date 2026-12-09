@@ -3,6 +3,7 @@ package com.edcode.edkart.services;
 import com.edcode.edkart.dto.OrderCreated;
 import com.edcode.edkart.dto.OrderItemDto;
 import com.edcode.edkart.dto.OrderRequestDto;
+import com.edcode.edkart.entity.PaymentAttempt;
 import com.edcode.edkart.entity.Product;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.repository.ProductRepository;
@@ -42,6 +43,9 @@ public class RazorpayService {
 
     @Autowired
     private OrderServices orderServices;
+
+    @Autowired
+    private PaymentAttemptService paymentAttemptService;
 
     public boolean isConfigured() {
         return razorpayEnabled
@@ -93,7 +97,10 @@ public class RazorpayService {
         return Math.max(1.0, Math.round((subtotal + tax + shipping - discount) * 100.0) / 100.0);
     }
 
-    public Map<String, Object> createRazorpayOrder(OrderRequestDto request) {
+    public Map<String, Object> createRazorpayOrder(User user, OrderRequestDto request) {
+        if (user == null || user.getId() == null) {
+            throw new RuntimeException("An authenticated account is required to start checkout.");
+        }
         if (!isConfigured()) {
             throw new RuntimeException("Razorpay credentials are not configured in .env (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).");
         }
@@ -124,9 +131,11 @@ public class RazorpayService {
             if (rzpOrder == null || rzpOrder.get("id") == null) {
                 throw new RuntimeException("Razorpay did not return an order ID.");
             }
+            String razorpayOrderId = rzpOrder.get("id").toString();
+            paymentAttemptService.createPendingAttempt(user, razorpayOrderId, amountPaise, request);
 
             Map<String, Object> response = new HashMap<>();
-            response.put("razorpayOrderId", rzpOrder.get("id"));
+            response.put("razorpayOrderId", razorpayOrderId);
             response.put("amountPaise", amountPaise);
             response.put("amountInr", verifiedTotalInr);
             response.put("currency", "INR");
@@ -158,11 +167,33 @@ public class RazorpayService {
             throw new RuntimeException("Signature verification failed: Razorpay payment is not authentic.");
         }
 
+        PaymentAttempt attempt = paymentAttemptService.findOwnedAttempt(razorpayOrderId, user.getId());
+        if ("PAID".equals(attempt.getStatus()) && attempt.getOrderNo() != null) {
+            return new OrderCreated(attempt.getOrderNo());
+        }
+        if (orderRequest == null) {
+            throw new RuntimeException("Checkout details are required to complete the order.");
+        }
+        long verifiedAmountPaise = Math.round(calculateVerifiedTotalInr(orderRequest) * 100);
+        paymentAttemptService.validateCheckoutMatches(attempt, orderRequest, verifiedAmountPaise);
+
         orderRequest.setRazorpayOrderId(razorpayOrderId);
         orderRequest.setRazorpayPaymentId(razorpayPaymentId);
         orderRequest.setPaymentMethod(isTestMode() ? "Razorpay (Test Mode)" : "Razorpay Online");
 
-        return orderServices.processOrder(user, orderRequest);
+        OrderCreated created = orderServices.processVerifiedPayment(user, orderRequest);
+        paymentAttemptService.markPaid(attempt, razorpayPaymentId, created.getOrderNo());
+        return created;
+    }
+
+    public void recordFailedPayment(
+            User user,
+            String razorpayOrderId,
+            String razorpayPaymentId,
+            String failureCode,
+            String failureDescription) {
+        paymentAttemptService.markFailed(
+                user, razorpayOrderId, razorpayPaymentId, failureCode, failureDescription);
     }
 
     public boolean verifyHmacSignature(String orderId, String paymentId, String providedSignature, String secret) {

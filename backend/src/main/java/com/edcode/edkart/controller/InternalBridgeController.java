@@ -9,6 +9,7 @@ import com.edcode.edkart.repository.ProductRepository;
 import com.edcode.edkart.repository.UserRepository;
 import com.edcode.edkart.services.CartService;
 import com.edcode.edkart.services.OrderServices;
+import com.edcode.edkart.services.PaymentAttemptService;
 import com.edcode.edkart.services.ProductServices;
 import com.edcode.edkart.services.SellerService;
 import jakarta.validation.Valid;
@@ -35,6 +36,9 @@ public class InternalBridgeController {
 
     @Autowired
     private OrderServices orderServices;
+
+    @Autowired
+    private PaymentAttemptService paymentAttemptService;
 
     @Autowired
     private SellerService sellerService;
@@ -127,6 +131,14 @@ public class InternalBridgeController {
             @PathVariable Long userId) {
         validateInternalToken(token);
         return ResponseEntity.ok(orderServices.getUserOrders(userId));
+    }
+
+    @GetMapping("/users/{userId}/payment-attempts")
+    public ResponseEntity<List<PaymentAttemptDto>> getUserPaymentAttempts(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(paymentAttemptService.getAttemptsForUser(userId));
     }
 
     @GetMapping("/users/{userId}/orders/{orderNo}")

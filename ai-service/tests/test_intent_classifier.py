@@ -12,7 +12,12 @@ def test_customer_intents():
     assert intent_classifier.classify(
         "What are the products I ordered and what products were delivered?",
         "USER",
-    ) == "ORDER_DELIVERED"
+    ) == "ORDER_HISTORY"
+    assert intent_classifier.classify("What the products I orders", "USER") == "ORDER_HISTORY"
+    assert intent_classifier.classify(
+        "What are the products I ordered with successful and failed payment?",
+        "USER",
+    ) == "ORDER_PAYMENT"
     assert intent_classifier.classify("Find wireless noise cancelling headphones", "USER") == "PRODUCT_SEARCH"
     assert intent_classifier.classify("Compare Apple Watch and Galaxy Watch", "USER") == "PRODUCT_COMPARISON"
 

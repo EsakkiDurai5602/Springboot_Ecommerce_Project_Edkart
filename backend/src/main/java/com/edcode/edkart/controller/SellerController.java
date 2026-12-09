@@ -107,6 +107,16 @@ public class SellerController {
         return ResponseEntity.ok(orders);
     }
 
+    @PutMapping("/orders/{orderNo}/status")
+    public ResponseEntity<Order> updateMyOrderStatus(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable String orderNo,
+            @RequestBody Map<String, String> body) {
+        Long sellerId = resolveSellerId(principal);
+        Order order = sellerService.updateSellerOrderStatus(sellerId, orderNo, body.get("status"));
+        return ResponseEntity.ok(order);
+    }
+
     @GetMapping("/analytics")
     public ResponseEntity<SellerAnalyticsDto> getAnalytics(
             @AuthenticationPrincipal CustomUserPrincipal principal,

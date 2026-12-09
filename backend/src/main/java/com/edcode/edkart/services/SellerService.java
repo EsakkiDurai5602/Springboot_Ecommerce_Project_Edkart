@@ -9,6 +9,7 @@ import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.repository.OrderRepository;
 import com.edcode.edkart.repository.ProductRepository;
 import com.edcode.edkart.repository.SellerProfileRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,6 +126,39 @@ public class SellerService {
 
     public List<Order> getSellerOrders(Long sellerId) {
         return orderRepository.findOrdersBySellerProfileId(sellerId);
+    }
+
+    @Transactional
+    public Order updateSellerOrderStatus(Long sellerId, String orderNo, String requestedStatus) {
+        Order order = orderRepository.findByOrderNo(orderNo)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+        boolean ownsAllItems = order.getOrderItem() != null
+                && !order.getOrderItem().isEmpty()
+                && order.getOrderItem().stream().allMatch(item ->
+                        item.getProduct() != null
+                                && item.getProduct().getSellerProfile() != null
+                                && sellerId.equals(item.getProduct().getSellerProfile().getId()));
+        if (!ownsAllItems) {
+            throw new AccessDeniedException("This order contains products that are not all owned by your store.");
+        }
+
+        String currentStatus = order.getStatus() == null ? "" : order.getStatus().toUpperCase(Locale.ROOT);
+        String nextStatus = requestedStatus == null ? "" : requestedStatus.trim().toUpperCase(Locale.ROOT);
+        if (!"SHIPPED".equals(nextStatus) && !"DELIVERED".equals(nextStatus)) {
+            throw new IllegalArgumentException("Invalid seller order status. Choose shipped or delivered.");
+        }
+        if (nextStatus.equals(currentStatus)) {
+            return order;
+        }
+        boolean validTransition = ("PROCESSING".equals(currentStatus) && "SHIPPED".equals(nextStatus))
+                || ("SHIPPED".equals(currentStatus) && "DELIVERED".equals(nextStatus));
+        if (!validTransition) {
+            throw new IllegalArgumentException(
+                    "Invalid order status transition. Move from Processing to Shipped, then from Shipped to Delivered.");
+        }
+
+        order.setStatus(nextStatus);
+        return orderRepository.save(order);
     }
 
     public SellerAnalyticsDto getSellerAnalytics(Long sellerId, String period) {

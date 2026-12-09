@@ -2,14 +2,17 @@ package com.edcode.edkart.controller;
 
 import com.edcode.edkart.dto.OrderCreated;
 import com.edcode.edkart.dto.OrderRequestDto;
+import com.edcode.edkart.dto.PaymentAttemptDto;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.security.CustomUserPrincipal;
+import com.edcode.edkart.services.PaymentAttemptService;
 import com.edcode.edkart.services.RazorpayService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -18,6 +21,25 @@ public class PaymentController {
 
     @Autowired
     private RazorpayService razorpayService;
+
+    @Autowired
+    private PaymentAttemptService paymentAttemptService;
+
+    public static class RazorpayFailureRequest {
+        private String razorpayOrderId;
+        private String razorpayPaymentId;
+        private String errorCode;
+        private String errorDescription;
+
+        public String getRazorpayOrderId() { return razorpayOrderId; }
+        public void setRazorpayOrderId(String razorpayOrderId) { this.razorpayOrderId = razorpayOrderId; }
+        public String getRazorpayPaymentId() { return razorpayPaymentId; }
+        public void setRazorpayPaymentId(String razorpayPaymentId) { this.razorpayPaymentId = razorpayPaymentId; }
+        public String getErrorCode() { return errorCode; }
+        public void setErrorCode(String errorCode) { this.errorCode = errorCode; }
+        public String getErrorDescription() { return errorDescription; }
+        public void setErrorDescription(String errorDescription) { this.errorDescription = errorDescription; }
+    }
 
     public static class RazorpayVerifyRequest {
         private String razorpayOrderId;
@@ -70,7 +92,23 @@ public class PaymentController {
         if (principal == null) {
             return ResponseEntity.status(401).build();
         }
-        return ResponseEntity.ok(razorpayService.createRazorpayOrder(request));
+        return ResponseEntity.ok(razorpayService.createRazorpayOrder(principal.getUser(), request));
+    }
+
+    @PostMapping("/razorpay/failure")
+    public ResponseEntity<Void> recordPaymentFailure(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @RequestBody RazorpayFailureRequest failureRequest) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        razorpayService.recordFailedPayment(
+                principal.getUser(),
+                failureRequest.getRazorpayOrderId(),
+                failureRequest.getRazorpayPaymentId(),
+                failureRequest.getErrorCode(),
+                failureRequest.getErrorDescription());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/razorpay/verify")
@@ -89,5 +127,14 @@ public class PaymentController {
                 verifyRequest.getOrderRequest()
         );
         return ResponseEntity.ok(created);
+    }
+
+    @GetMapping("/my-attempts")
+    public ResponseEntity<List<PaymentAttemptDto>> getMyPaymentAttempts(
+            @AuthenticationPrincipal CustomUserPrincipal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(paymentAttemptService.getAttemptsForUser(principal.getId()));
     }
 }

@@ -63,10 +63,12 @@ class CustomerTools:
     async def get_my_orders(self, user_id: int) -> Dict[str, Any]:
         try:
             orders = await backend_client.get_orders(user_id)
+            payment_attempts = await backend_client.get_payment_attempts(user_id)
             return {
                 "status": "SUCCESS",
                 "orders_count": len(orders),
-                "orders": orders[:5]
+                "orders": orders[:5],
+                "payment_attempts": payment_attempts[:5],
             }
         except Exception as e:
             return {

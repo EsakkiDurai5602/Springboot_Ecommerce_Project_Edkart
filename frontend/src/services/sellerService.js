@@ -36,6 +36,11 @@ export const sellerService = {
     return res.data || [];
   },
 
+  updateOrderStatus: async (orderNo, status) => {
+    const res = await apiClient.put(`/seller/orders/${orderNo}/status`, { status });
+    return res.data;
+  },
+
   getAnalytics: async (period = 'ALL_TIME') => {
     const res = await apiClient.get(`/seller/analytics?period=${period}`);
     return res.data;

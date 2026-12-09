@@ -1,18 +1,46 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingBag, CheckCircle2, Clock, Truck } from 'lucide-react';
+import { Truck } from 'lucide-react';
 import { sellerService } from '../../services/sellerService';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
+import { Button } from '../../components/ui/Button';
 
 export const SellerOrdersPage = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [updatingOrder, setUpdatingOrder] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    sellerService.getOrders().then((res) => {
-      setOrders(res || []);
-      setLoading(false);
-    });
+    let active = true;
+    sellerService.getOrders()
+      .then((res) => {
+        if (active) setOrders(res || []);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Could not load customer orders.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const updateStatus = async (orderNo, status) => {
+    setError('');
+    setUpdatingOrder(orderNo);
+    try {
+      const updated = await sellerService.updateOrderStatus(orderNo, status);
+      setOrders((current) => current.map((order) => (
+        order.orderNo === orderNo ? { ...order, ...updated } : order
+      )));
+    } catch (err) {
+      setError(err.message || 'Could not update this order. Please try again.');
+    } finally {
+      setUpdatingOrder(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -20,6 +48,12 @@ export const SellerOrdersPage = () => {
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">Customer Orders</h1>
         <p className="text-xs text-slate-500">Orders placed for your merchant products</p>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">Loading orders...</div>
@@ -39,7 +73,7 @@ export const SellerOrdersPage = () => {
                   <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                     <span>Order #{order.orderNo}</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                      {order.status || 'PROCESSING'}
+                      {order.status === 'SHIPPED' ? 'On the way' : order.status === 'DELIVERED' ? 'Delivered' : order.status === 'CANCELLED' ? 'Cancelled' : 'Processing'}
                     </span>
                   </h3>
                   <p className="text-[11px] text-slate-400">{formatDateTime(order.createdAt)}</p>
@@ -66,6 +100,29 @@ export const SellerOrdersPage = () => {
                     ))}
                   </div>
                 </div>
+              )}
+
+              {order.status === 'PROCESSING' && (
+                <Button
+                  onClick={() => updateStatus(order.orderNo, 'SHIPPED')}
+                  variant="secondary"
+                  size="sm"
+                  disabled={updatingOrder === order.orderNo}
+                  leftIcon={<Truck className="w-3.5 h-3.5" />}
+                >
+                  {updatingOrder === order.orderNo ? 'Updating...' : 'Mark as shipped'}
+                </Button>
+              )}
+              {order.status === 'SHIPPED' && (
+                <Button
+                  onClick={() => updateStatus(order.orderNo, 'DELIVERED')}
+                  variant="primary"
+                  size="sm"
+                  disabled={updatingOrder === order.orderNo}
+                  leftIcon={<Truck className="w-3.5 h-3.5" />}
+                >
+                  {updatingOrder === order.orderNo ? 'Updating...' : 'Mark delivered'}
+                </Button>
               )}
             </div>
           ))}

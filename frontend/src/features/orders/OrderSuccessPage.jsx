@@ -50,9 +50,18 @@ export const OrderSuccessPage = () => {
               <span className="text-xs text-slate-400">Order Placed On:</span>
               <p className="text-xs font-bold text-slate-900 dark:text-white">{formatDateTime(order.orderDate)}</p>
             </div>
-            <Badge variant="success" size="md" dot>
-              {order.orderStatus}
-            </Badge>
+            <div className="flex flex-col items-end gap-1">
+              <Badge
+                variant={order.orderStatus === 'DELIVERED' ? 'success' : order.orderStatus === 'SHIPPED' ? 'brand' : 'warning'}
+                size="md"
+                dot
+              >
+                {order.orderStatus === 'PROCESSING' ? 'Processing' : order.orderStatus === 'SHIPPED' ? 'On the way' : order.orderStatus}
+              </Badge>
+              <span className="text-[11px] text-slate-500">
+                Payment: {order.paymentStatus === 'PAID' ? 'Paid' : order.paymentStatus === 'PENDING' ? 'Pending' : order.paymentStatus === 'FAILED' ? 'Failed' : 'Status unavailable'}
+              </span>
+            </div>
           </div>
 
           {/* Items */}
@@ -104,7 +113,7 @@ export const OrderSuccessPage = () => {
                 </div>
               )}
               <div className="flex justify-between text-base font-black text-slate-900 dark:text-white pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span>Total Paid:</span>
+                <span>{order.paymentStatus === 'PAID' ? 'Total Paid:' : 'Order Total:'}</span>
                 <span className="text-brand-600 dark:text-amber-400">{formatCurrency(order.totalAmount)}</span>
               </div>
             </div>
