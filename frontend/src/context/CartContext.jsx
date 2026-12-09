@@ -3,32 +3,67 @@ import { COUPONS } from '../utils/constants';
 
 const CartContext = createContext(null);
 
-export const CartProvider = ({ children }) => {
-  const [cartItems, setCartItems] = useState(() => {
-    try {
-      const saved = localStorage.getItem('edkart_cart');
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
+const getActiveCartKey = () => {
+  try {
+    const token = localStorage.getItem('edkart_auth_token');
+    const rawUser = localStorage.getItem('edkart_user');
+    if (!token || !rawUser) return null;
+    const parsed = JSON.parse(rawUser);
+    const identity = parsed?.id ?? parsed?.email;
+    return identity ? `edkart_cart_user_${identity}` : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+const readCartForActiveUser = () => {
+  try {
+    const key = getActiveCartKey();
+    if (!key) {
+      localStorage.removeItem('edkart_cart');
       return [];
     }
-  });
+    const saved = localStorage.getItem(key) || localStorage.getItem('edkart_cart');
+    return saved ? JSON.parse(saved) : [];
+  } catch (e) {
+    return [];
+  }
+};
+
+export const CartProvider = ({ children }) => {
+  const [cartItems, setCartItems] = useState(() => readCartForActiveUser());
 
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('edkart_cart', JSON.stringify(cartItems));
+    const key = getActiveCartKey();
+    if (key) {
+      localStorage.setItem(key, JSON.stringify(cartItems));
+    } else {
+      localStorage.removeItem('edkart_cart');
+    }
   }, [cartItems]);
 
   useEffect(() => {
+    const handleLoginSync = () => {
+      setCartItems(readCartForActiveUser());
+      setAppliedCoupon(null);
+    };
     const handleLogoutReset = () => {
+      const key = getActiveCartKey();
+      if (key) localStorage.removeItem(key);
+      localStorage.removeItem('edkart_cart');
       setCartItems([]);
       setAppliedCoupon(null);
       setIsCartDrawerOpen(false);
-      localStorage.removeItem('edkart_cart');
     };
+    window.addEventListener('edkart:login', handleLoginSync);
     window.addEventListener('edkart:logout', handleLogoutReset);
-    return () => window.removeEventListener('edkart:logout', handleLogoutReset);
+    return () => {
+      window.removeEventListener('edkart:login', handleLoginSync);
+      window.removeEventListener('edkart:logout', handleLogoutReset);
+    };
   }, []);
 
   const addToCart = useCallback((product, quantity = 1) => {

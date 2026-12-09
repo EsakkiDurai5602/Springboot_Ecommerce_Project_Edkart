@@ -87,7 +87,10 @@ export const SellerLayout = () => {
             <span>Storefront View</span>
           </Link>
           <button
-            onClick={logout}
+            onClick={async () => {
+              await logout();
+              navigate('/signed-out', { replace: true });
+            }}
             className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors"
           >
             <LogOut className="w-4 h-4" />

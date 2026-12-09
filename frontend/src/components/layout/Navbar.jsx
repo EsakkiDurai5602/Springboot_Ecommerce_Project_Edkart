@@ -50,10 +50,7 @@ export const Navbar = () => {
     await logout();
     setIsUserMenuOpen(false);
     setIsMobileMenuOpen(false);
-    const privatePrefixes = ['/orders', '/addresses', '/checkout', '/seller', '/admin'];
-    if (privatePrefixes.some((p) => location.pathname.startsWith(p))) {
-      navigate('/login', { replace: true });
-    }
+    navigate('/signed-out', { replace: true });
   };
 
   // Load products for instant suggestion matching

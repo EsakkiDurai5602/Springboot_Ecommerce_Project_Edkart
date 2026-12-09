@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { Drawer } from '../ui/Drawer';
 import { Button } from '../ui/Button';
@@ -19,6 +20,7 @@ export const CartDrawer = () => {
     shippingFee,
     totalItems,
   } = useCart();
+  const { isAuthenticated } = useAuth();
 
   const freeShippingThreshold = 1000;
   const progressPercent = Math.min(100, (subtotal / freeShippingThreshold) * 100);
@@ -41,11 +43,26 @@ export const CartDrawer = () => {
               <h3 className="font-bold text-base text-slate-900 dark:text-white">Your cart is empty</h3>
               <p className="text-xs text-slate-500 mt-1">Discover trending tech products and flagship deals.</p>
             </div>
-            <Link to="/shop" onClick={() => setIsCartDrawerOpen(false)}>
-              <Button variant="primary" size="sm">
-                Start Shopping
-              </Button>
-            </Link>
+            {isAuthenticated ? (
+              <Link to="/shop" onClick={() => setIsCartDrawerOpen(false)}>
+                <Button variant="primary" size="sm">
+                  Start Shopping
+                </Button>
+              </Link>
+            ) : (
+              <div className="flex flex-col gap-2 w-full max-w-xs">
+                <Link to="/login" onClick={() => setIsCartDrawerOpen(false)}>
+                  <Button variant="primary" size="sm" fullWidth>
+                    Sign In to Buy
+                  </Button>
+                </Link>
+                <Link to="/register" onClick={() => setIsCartDrawerOpen(false)}>
+                  <Button variant="secondary" size="sm" fullWidth>
+                    Create Account
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -156,12 +173,12 @@ export const CartDrawer = () => {
                 </Link>
 
                 <Link
-                  to="/checkout"
+                  to={isAuthenticated ? '/checkout' : '/login'}
                   onClick={() => setIsCartDrawerOpen(false)}
                   className="w-full"
                 >
                   <Button variant="primary" fullWidth size="md" rightIcon={<ArrowRight className="w-4 h-4" />}>
-                    Checkout
+                    {isAuthenticated ? 'Checkout' : 'Sign In to Buy'}
                   </Button>
                 </Link>
               </div>

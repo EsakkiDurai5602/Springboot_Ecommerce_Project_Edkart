@@ -92,9 +92,9 @@ export const AdminLayout = () => {
               <p className="text-[10px] text-amber-400">ROLE_STORE_ADMIN</p>
             </div>
             <button
-              onClick={() => {
-                logout();
-                navigate('/login');
+              onClick={async () => {
+                await logout();
+                navigate('/signed-out', { replace: true });
               }}
               className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800"
               title="Sign Out"

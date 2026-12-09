@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -36,6 +37,7 @@ export const CartPage = () => {
 
   const [couponInput, setCouponInput] = useState('');
   const [couponMsg, setCouponMsg] = useState(null);
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const handleApplyCoupon = (e) => {
@@ -60,11 +62,26 @@ export const CartPage = () => {
         <p className="text-xs text-slate-500 max-w-sm mx-auto">
           Explore our latest flagship smartphones, M3 MacBooks, Sony audio, and gaming gear.
         </p>
-        <Link to="/shop">
-          <Button variant="primary" size="lg">
-            Explore Electronics Catalog
-          </Button>
-        </Link>
+        {isAuthenticated ? (
+          <Link to="/shop">
+            <Button variant="primary" size="lg">
+              Explore Electronics Catalog
+            </Button>
+          </Link>
+        ) : (
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link to="/login">
+              <Button variant="primary" size="lg">
+                Sign In to Buy
+              </Button>
+            </Link>
+            <Link to="/register">
+              <Button variant="secondary" size="lg">
+                Create Account
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
     );
   }
@@ -266,9 +283,9 @@ export const CartPage = () => {
               </div>
             </div>
 
-            <Link to="/checkout" className="block">
+            <Link to={isAuthenticated ? '/checkout' : '/login'} className="block">
               <Button variant="primary" fullWidth size="lg" rightIcon={<ArrowRight className="w-4 h-4" />}>
-                Proceed to Checkout
+                {isAuthenticated ? 'Proceed to Checkout' : 'Sign In to Buy'}
               </Button>
             </Link>
 

@@ -9,6 +9,8 @@ import { CartProvider, useCart } from '../context/CartContext';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
+import { CheckoutPage } from '../features/checkout/CheckoutPage';
+import { SignedOutPage } from '../features/auth/SignedOutPage';
 import { SAMPLE_EMAIL_PLACEHOLDERS, getRandomEmailPlaceholder } from '../utils/constants';
 
 vi.mock('../services/apiClient', () => ({
@@ -186,5 +188,32 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     expect(screen.getByTestId('cart-count').textContent).toBe('0');
     expect(screen.queryByText('ORD-USER1-701')).not.toBeInTheDocument();
     expect(screen.getByText(/sign in to view your orders/i)).toBeInTheDocument();
+  });
+
+  it('blocks checkout when signed out and shows Sign In / Sign Up options on SignedOutPage', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <AuthProvider>
+          <CartProvider>
+            <CheckoutPage />
+          </CartProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/sign in required to buy/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+    expect(screen.queryByText(/place order/i)).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <SignedOutPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/you have signed out/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign up/i })).toBeInTheDocument();
   });
 });

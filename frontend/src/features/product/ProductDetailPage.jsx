@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { productService } from '../../services/ecommerceServices';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, formatDate, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { StarRating } from '../../components/ui/StarRating';
 import { Button } from '../../components/ui/Button';
@@ -26,7 +27,9 @@ import {
 export const ProductDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { addToCart, setIsCartDrawerOpen } = useCart();
+  const { isAuthenticated } = useAuth();
 
   const [product, setProduct] = useState(null);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -58,14 +61,31 @@ export const ProductDetailPage = () => {
     loadProduct();
   }, [id]);
 
+  const requireLoginForPurchase = () => {
+    navigate('/login', {
+      state: {
+        from: location,
+        authNotice: 'Please sign in or create an account to add items to your cart and buy.',
+      },
+    });
+  };
+
   const handleAddToCart = () => {
     if (!product) return;
+    if (!isAuthenticated) {
+      requireLoginForPurchase();
+      return;
+    }
     addToCart(product, quantity);
     setIsCartDrawerOpen(true);
   };
 
   const handleBuyNow = () => {
     if (!product) return;
+    if (!isAuthenticated) {
+      requireLoginForPurchase();
+      return;
+    }
     addToCart(product, quantity);
     navigate('/checkout');
   };

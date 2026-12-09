@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { productService } from '../../services/ecommerceServices';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { CATEGORIES } from '../../utils/constants';
 import { StarRating } from '../../components/ui/StarRating';
@@ -25,6 +26,9 @@ export const ShopPage = () => {
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
 
   const { addToCart, setIsCartDrawerOpen } = useCart();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   // Filters state
   const currentCategory = searchParams.get('category') || 'all';
@@ -81,6 +85,15 @@ export const ShopPage = () => {
 
   const handleQuickAdd = (e, product) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      navigate('/login', {
+        state: {
+          from: location,
+          authNotice: 'Please sign in or create an account to add items to your cart and place orders.',
+        },
+      });
+      return;
+    }
     addToCart(product, 1);
     setIsCartDrawerOpen(true);
   };

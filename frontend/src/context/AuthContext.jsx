@@ -30,6 +30,9 @@ export const AuthProvider = ({ children }) => {
       const res = await authService.login(email, password);
       setUser(res.user);
       setToken(res.token);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('edkart:login', { detail: { user: res.user } }));
+      }
       return res;
     } finally {
       setLoading(false);
@@ -42,6 +45,9 @@ export const AuthProvider = ({ children }) => {
       const res = await authService.register(registerData);
       setUser(res.user);
       setToken(res.token);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('edkart:login', { detail: { user: res.user } }));
+      }
       return res;
     } finally {
       setLoading(false);

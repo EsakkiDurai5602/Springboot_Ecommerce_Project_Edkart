@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { orderService, addressService, paymentService } from '../../services/ecommerceServices';
@@ -38,6 +38,7 @@ export const CheckoutPage = () => {
   const { cartItems, subtotal, discountAmount, shippingFee, totalAmount, clearCart } = useCart();
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
@@ -117,6 +118,38 @@ export const CheckoutPage = () => {
       setShowAddressForm(true);
     }
   }, [isAuthenticated, user?.id]);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
+        <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
+          <Lock className="w-8 h-8" />
+        </div>
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">Sign In Required to Buy</h2>
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          Please sign in or create an account before selecting a delivery address and placing an order.
+        </p>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login"
+            state={{
+              from: location,
+              authNotice: 'Please sign in or create an account to complete your purchase.',
+            }}
+          >
+            <Button variant="primary" size="lg">
+              Sign In
+            </Button>
+          </Link>
+          <Link to="/register">
+            <Button variant="secondary" size="lg">
+              Create Account (Sign Up)
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (cartItems.length === 0) {
     return (

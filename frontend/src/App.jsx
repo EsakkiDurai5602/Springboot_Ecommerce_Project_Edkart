@@ -23,6 +23,7 @@ import { OrdersPage } from './features/orders/OrdersPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
+import { SignedOutPage } from './features/auth/SignedOutPage';
 import { AddressesPage } from './features/addresses/AddressesPage';
 
 // Admin Pages
@@ -61,6 +62,7 @@ export const App = () => {
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/signed-out" element={<SignedOutPage />} />
                   <Route path="/addresses" element={<AddressesPage />} />
                 </Route>
 

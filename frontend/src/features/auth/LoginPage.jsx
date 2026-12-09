@@ -19,6 +19,7 @@ export const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const resetSuccess = location.state?.resetSuccess;
+  const authNotice = location.state?.authNotice;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -65,6 +66,7 @@ export const LoginPage = () => {
           </div>
 
           {resetSuccess && <Alert variant="success">{resetSuccess}</Alert>}
+          {authNotice && <Alert variant="info">{authNotice}</Alert>}
 
           {error && (
             <Alert variant="error" onClose={() => setError(null)}>
