@@ -117,12 +117,7 @@ class RAGService:
             if intent == "CART_VIEW":
                 tool_name = "get_my_cart"
                 tool_data = await customer_tools.get_my_cart(user.user_id)
-                cart = tool_data.get("cart", {})
-                grounded_context = (
-                    f"Cart Content: {cart.get('totalItems', 0)} item(s). "
-                    f"Subtotal: ₹{cart.get('subtotal', 0.0):,.2f}. "
-                    f"Items: {[item.get('name') + ' (qty: ' + str(item.get('quantity')) + ' @ ₹' + str(item.get('price')) + ')' for item in cart.get('items', [])]}"
-                )
+                grounded_context = self._format_cart_response(tool_data.get("cart", {}))
                 suggested_queries = ["Track my order", "Recommend accessories", "Find phones under ₹50,000"]
 
             elif intent == "CART_ADD":
@@ -187,12 +182,15 @@ class RAGService:
         system_prompt = SELLER_SYSTEM_PROMPT if user.role in ["SELLER", "ADMIN"] else CUSTOMER_SYSTEM_PROMPT
         recent_history = conversation_manager.get_recent_history(conv_id, user.user_id, limit=4)
         
-        final_response = await self._call_ollama_or_fallback(
-            system_prompt=system_prompt,
-            history=recent_history,
-            user_message=message,
-            grounded_context=grounded_context
-        )
+        if intent == "CART_VIEW":
+            final_response = grounded_context
+        else:
+            final_response = await self._call_ollama_or_fallback(
+                system_prompt=system_prompt,
+                history=recent_history,
+                user_message=message,
+                grounded_context=grounded_context
+            )
 
         # 6. Save Assistant Response in Conversation Memory
         conversation_manager.add_message(
@@ -208,6 +206,35 @@ class RAGService:
             data=tool_data,
             suggested_queries=suggested_queries
         )
+
+    @staticmethod
+    def _format_cart_response(cart: Dict[str, Any]) -> str:
+        items = cart.get("items") or []
+        if not items:
+            return "Your shopping cart is currently empty. Add products to your cart and I can help you review them."
+
+        total_items = cart.get("totalItems", sum(item.get("quantity", 0) for item in items))
+        lines = [
+            f"Your cart contains {len(items)} product(s), {total_items} item(s) total:"
+        ]
+        for item in items:
+            name = item.get("name") or "Unnamed product"
+            quantity = item.get("quantity", 0)
+            price = item.get("price", 0.0)
+            item_total = item.get("itemTotal", price * quantity)
+            line = f"- {name}: quantity {quantity} × ₹{price:,.2f} = ₹{item_total:,.2f}"
+            if item.get("category"):
+                line += f"; category: {item['category']}"
+            if item.get("description"):
+                line += f"; details: {item['description']}"
+            if item.get("seller"):
+                line += f"; seller: {item['seller']}"
+            if item.get("stock") is not None:
+                line += f"; {item['stock']} in stock"
+            lines.append(line)
+
+        lines.append(f"Subtotal: ₹{cart.get('subtotal', 0.0):,.2f}")
+        return "\n".join(lines)
 
     async def _call_ollama_or_fallback(
         self,

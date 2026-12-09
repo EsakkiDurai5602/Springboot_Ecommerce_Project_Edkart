@@ -22,6 +22,8 @@ import {
 export const CartPage = () => {
   const {
     cartItems,
+    cartError,
+    clearCartError,
     updateQuantity,
     removeFromCart,
     clearCart,
@@ -55,6 +57,11 @@ export const CartPage = () => {
   if (cartItems.length === 0) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-6">
+        {cartError && (
+          <Alert variant="error" onClose={clearCartError}>
+            {cartError}
+          </Alert>
+        )}
         <div className="w-20 h-20 rounded-3xl bg-brand-50 dark:bg-slate-800 text-brand-600 dark:text-amber-400 flex items-center justify-center mx-auto shadow-lg">
           <ShoppingBag className="w-10 h-10" />
         </div>
@@ -112,6 +119,11 @@ export const CartPage = () => {
           onClose={() => setCouponMsg(null)}
         >
           {couponMsg.message}
+        </Alert>
+      )}
+      {cartError && (
+        <Alert variant="error" onClose={clearCartError}>
+          {cartError}
         </Alert>
       )}
 

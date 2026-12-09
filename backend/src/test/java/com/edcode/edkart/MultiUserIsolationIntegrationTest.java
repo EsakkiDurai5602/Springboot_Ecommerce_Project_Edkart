@@ -93,7 +93,9 @@ public class MultiUserIsolationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(addReq)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", not(empty())));
+                .andExpect(jsonPath("$.items", not(empty())))
+                .andExpect(jsonPath("$.items[0].category", not(blankOrNullString())))
+                .andExpect(jsonPath("$.items[0].description", not(blankOrNullString())));
 
         // Customer 2 checks cart -> Must be empty, zero items from Customer 1
         mockMvc.perform(get("/api/cart")

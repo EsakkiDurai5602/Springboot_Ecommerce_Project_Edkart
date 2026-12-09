@@ -15,7 +15,10 @@ class IntentClassifier:
         if re.search(r"\b(update|change|increase|decrease)\b.*\b(quantity|cart|item)\b", text):
             return "CART_UPDATE"
 
-        if any(w in text for w in ["view cart", "my cart", "items in my cart", "show cart", "cart total", "what is in my cart", "check cart"]):
+        if re.search(r"\b(cart|basket)\b", text) and re.search(
+            r"\b(my|shopping|items?|products?|contents?|what|which|details?|in|show|view|list)\b",
+            text,
+        ):
             return "CART_VIEW"
 
         # 2. Customer Order Tracking & History

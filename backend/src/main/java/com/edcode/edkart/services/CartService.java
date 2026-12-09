@@ -159,6 +159,8 @@ public class CartService {
                         item.getId(),
                         p.getId(),
                         p.getName(),
+                        p.getCategory(),
+                        p.getDescription(),
                         item.getUnitPrice(),
                         item.getQuantity(),
                         imageUrl,

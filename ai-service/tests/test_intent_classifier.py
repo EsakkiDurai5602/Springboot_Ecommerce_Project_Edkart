@@ -5,6 +5,8 @@ def test_customer_intents():
     assert intent_classifier.classify("Add this laptop to my cart", "USER") == "CART_ADD"
     assert intent_classifier.classify("Show my cart items", "USER") == "CART_VIEW"
     assert intent_classifier.classify("Give details about the product in my kart", "USER") == "CART_VIEW"
+    assert intent_classifier.classify("What are the products in my shopping cart?", "USER") == "CART_VIEW"
+    assert intent_classifier.classify("In my shoppinh cart", "USER") == "CART_VIEW"
     assert intent_classifier.classify("Where is my order EDK-987654?", "USER") == "ORDER_TRACKING"
     assert intent_classifier.classify("Show my recent orders", "USER") == "ORDER_HISTORY"
     assert intent_classifier.classify("Find wireless noise cancelling headphones", "USER") == "PRODUCT_SEARCH"

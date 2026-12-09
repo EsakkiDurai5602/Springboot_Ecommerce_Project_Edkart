@@ -4,6 +4,8 @@ public class CartItemResponseDto {
     private Long id;
     private Long productId;
     private String name;
+    private String category;
+    private String description;
     private Double price;
     private Integer quantity;
     private String imageUrl;
@@ -14,10 +16,12 @@ public class CartItemResponseDto {
     public CartItemResponseDto() {
     }
 
-    public CartItemResponseDto(Long id, Long productId, String name, Double price, Integer quantity, String imageUrl, Integer stock, String seller, Double itemTotal) {
+    public CartItemResponseDto(Long id, Long productId, String name, String category, String description, Double price, Integer quantity, String imageUrl, Integer stock, String seller, Double itemTotal) {
         this.id = id;
         this.productId = productId;
         this.name = name;
+        this.category = category;
+        this.description = description;
         this.price = price;
         this.quantity = quantity;
         this.imageUrl = imageUrl;
@@ -48,6 +52,22 @@ public class CartItemResponseDto {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Double getPrice() {

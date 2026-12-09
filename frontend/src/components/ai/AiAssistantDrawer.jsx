@@ -22,10 +22,11 @@ import { aiService } from '../../services/aiService';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { formatCurrency, getProductImageUrl } from '../../utils/formatters';
+import { Alert } from '../ui/Alert';
 
 export const AiAssistantDrawer = ({ isOpen, onClose }) => {
   const { isAuthenticated, user } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, cartError, clearCartError } = useCart();
 
   const [messages, setMessages] = useState([
     {
@@ -295,6 +296,13 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
       </div>
 
       {/* Suggested Quick Prompt Chips */}
+      {cartError && (
+        <div className="px-4 pt-2">
+          <Alert variant="error" onClose={clearCartError}>
+            {cartError}
+          </Alert>
+        </div>
+      )}
       <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
           {defaultSuggestions.map((s, idx) => (

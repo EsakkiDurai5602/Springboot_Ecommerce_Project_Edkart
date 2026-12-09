@@ -139,17 +139,50 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     localStorage.setItem('edkart_user', JSON.stringify({ id: 101, fullName: 'User 1', email: 'user1@example.com', role: 'USER' }));
     localStorage.setItem('edkart_cart', JSON.stringify([{ productId: 1, name: 'Laptop', price: 50000, quantity: 1 }]));
 
-    apiClient.get.mockResolvedValueOnce({
-      data: [
-        {
-          id: 701,
-          orderNumber: 'ORD-USER1-701',
-          totalAmount: 50000,
-          orderStatus: 'PROCESSING',
-          orderDate: '2026-12-09T10:00:00Z',
-          orderItems: [],
-        },
-      ],
+    apiClient.get.mockImplementation((path) => Promise.resolve({
+      data: path === '/cart'
+        ? {
+          items: [
+            {
+              id: 801,
+              productId: 1,
+              name: 'Laptop',
+              price: 50000,
+              quantity: 1,
+              stock: 10,
+              seller: 'EdKart Verified',
+            },
+          ],
+          totalItems: 1,
+          subtotal: 50000,
+        }
+        : [
+          {
+            id: 701,
+            orderNumber: 'ORD-USER1-701',
+            totalAmount: 50000,
+            orderStatus: 'PROCESSING',
+            orderDate: '2026-12-09T10:00:00Z',
+            orderItems: [],
+          },
+        ],
+    }));
+    apiClient.post.mockResolvedValue({
+      data: {
+        items: [
+          {
+            id: 801,
+            productId: 1,
+            name: 'Laptop',
+            price: 50000,
+            quantity: 1,
+            stock: 10,
+            seller: 'EdKart Verified',
+          },
+        ],
+        totalItems: 1,
+        subtotal: 50000,
+      },
     });
 
     const LogoutTester = () => {
