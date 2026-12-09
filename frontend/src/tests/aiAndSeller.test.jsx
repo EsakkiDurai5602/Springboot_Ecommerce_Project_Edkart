@@ -36,7 +36,7 @@ describe('AI Assistant & Seller Portal Services', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/ai/chat', {
       message: 'Find laptops under 60000',
       conversation_id: 'conv_abc',
-    });
+    }, { timeout: 45000 });
     expect(response.message).toContain('Here are the best laptops');
     expect(response.products.length).toBe(1);
     expect(response.intent).toBe('PRODUCT_SEARCH');

@@ -3,6 +3,7 @@ import re
 class IntentClassifier:
     def classify(self, message: str, role: str) -> str:
         text = message.lower().strip()
+        text = re.sub(r"\bkart\b", "cart", text)
 
         # 1. Customer Cart Operations - ADD has higher priority than VIEW
         if re.search(r"\b(add|put|buy|insert)\b.*\b(cart|basket)\b", text) or any(w in text for w in ["add to cart", "add it to my cart", "add to my cart", "put in cart", "buy this"]):

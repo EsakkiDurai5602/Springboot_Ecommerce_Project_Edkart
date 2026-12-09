@@ -6,7 +6,7 @@ export const aiService = {
     if (conversationId) {
       payload.conversation_id = conversationId;
     }
-    const res = await apiClient.post('/ai/chat', payload);
+    const res = await apiClient.post('/ai/chat', payload, { timeout: 45000 });
     return res.data;
   },
 
