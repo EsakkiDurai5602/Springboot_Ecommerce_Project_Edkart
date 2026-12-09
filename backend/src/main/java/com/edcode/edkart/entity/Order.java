@@ -42,6 +42,8 @@ public class Order {
 
     private String paymentMethod = "Online Payment";
     private String paymentStatus = "PAID"; // PENDING, PAID, FAILED
+    private String razorpayOrderId;
+    private String razorpayPaymentId;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -179,6 +181,22 @@ public class Order {
 
     public void setPaymentStatus(String paymentStatus) {
         this.paymentStatus = paymentStatus;
+    }
+
+    public String getRazorpayOrderId() {
+        return razorpayOrderId;
+    }
+
+    public void setRazorpayOrderId(String razorpayOrderId) {
+        this.razorpayOrderId = razorpayOrderId;
+    }
+
+    public String getRazorpayPaymentId() {
+        return razorpayPaymentId;
+    }
+
+    public void setRazorpayPaymentId(String razorpayPaymentId) {
+        this.razorpayPaymentId = razorpayPaymentId;
     }
 
     public LocalDateTime getCreatedAt() {

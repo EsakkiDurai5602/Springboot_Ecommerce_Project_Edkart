@@ -23,7 +23,9 @@ public class User {
     private String password;
 
     @Column(nullable = false)
-    private String role; // "ADMIN" or "USER"
+    private String role; // "ADMIN", "SELLER", or "USER"
+
+    private Boolean emailVerified = true;
 
     private String phone;
     private String street;
@@ -165,5 +167,13 @@ public class User {
     @JsonProperty("sellerId")
     public Long getSellerId() {
         return sellerProfile != null ? sellerProfile.getId() : null;
+    }
+
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(Boolean emailVerified) {
+        this.emailVerified = emailVerified;
     }
 }

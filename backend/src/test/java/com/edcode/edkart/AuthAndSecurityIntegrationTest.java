@@ -65,7 +65,7 @@ public class AuthAndSecurityIntegrationTest {
     @Test
     void testLoginWithValidCredentialsReturnsJwtToken() throws Exception {
         Map<String, String> loginRequest = Map.of(
-                "email", "esakki@gmail.com",
+                "email", "esakkidurai5600+user1@gmail.com",
                 "password", "Password@123"
         );
 
@@ -74,14 +74,14 @@ public class AuthAndSecurityIntegrationTest {
                         .content(objectMapper.writeValueAsString(loginRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token", not(emptyOrNullString())))
-                .andExpect(jsonPath("$.user.email", is("esakki@gmail.com")))
+                .andExpect(jsonPath("$.user.email", is("esakkidurai5600+user1@gmail.com")))
                 .andExpect(jsonPath("$.user.role", is("USER")));
     }
 
     @Test
     void testLoginWithInvalidPasswordFails() throws Exception {
         Map<String, String> loginRequest = Map.of(
-                "email", "esakki@gmail.com",
+                "email", "esakkidurai5600+user1@gmail.com",
                 "password", "WrongPassword123!"
         );
 
@@ -97,7 +97,7 @@ public class AuthAndSecurityIntegrationTest {
         String response = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "email", "esakki@gmail.com",
+                                "email", "esakkidurai5600+user1@gmail.com",
                                 "password", "Password@123"
                         ))))
                 .andExpect(status().isOk())

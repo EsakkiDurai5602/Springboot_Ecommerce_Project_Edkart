@@ -8,28 +8,29 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Modern Royal Indigo Primary Palette
         brand: {
-          50: '#F0F7FF',
-          100: '#E0EFFE',
-          200: '#BAE0FD',
-          300: '#7DC4FC',
-          400: '#38A4F8',
-          500: '#0E85EB',
-          600: '#0267C9',
-          700: '#0352A2',
-          800: '#074685',
-          900: '#0B3C6F',
-          950: '#08264A',
+          50: '#EEF2FF',
+          100: '#E0E7FF',
+          200: '#C7D2FE',
+          300: '#A5B4FC',
+          400: '#818CF8',
+          500: '#6366F1',
+          600: '#4F46E5',
+          700: '#4338CA',
+          800: '#3730A3',
+          900: '#312E81',
+          950: '#1E1B4B',
         },
         fintech: {
-          navy: '#0A192F',
-          navyDark: '#07101E',
-          navyCard: '#112240',
+          navy: '#090D16',
+          navyDark: '#05080F',
+          navyCard: '#111827',
           navyLight: '#1E293B',
-          cyan: '#06B6D4',
-          cyanLight: '#67E8F9',
-          cyanDark: '#0891B2',
-          gold: '#D97706',
+          cyan: '#10B981',
+          cyanLight: '#34D399',
+          cyanDark: '#059669',
+          gold: '#F59E0B',
           goldLight: '#FBBF24',
           emerald: '#10B981',
           rose: '#F43F5E',
@@ -40,15 +41,16 @@ export default {
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
       },
       boxShadow: {
-        'fintech': '0 4px 20px -2px rgba(10, 25, 47, 0.08), 0 2px 6px -1px rgba(10, 25, 47, 0.04)',
-        'fintech-lg': '0 10px 30px -4px rgba(10, 25, 47, 0.12), 0 4px 10px -2px rgba(10, 25, 47, 0.06)',
-        'fintech-glow': '0 0 25px -5px rgba(6, 182, 212, 0.3)',
-        'card-hover': '0 12px 32px -4px rgba(14, 133, 235, 0.15)',
+        'fintech': '0 4px 20px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04)',
+        'fintech-lg': '0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06)',
+        'fintech-glow': '0 0 28px -5px rgba(79, 70, 229, 0.35)',
+        'card-hover': '0 16px 36px -6px rgba(79, 70, 229, 0.18)',
       },
       animation: {
         'pulse-subtle': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
         'fade-in': 'fadeIn 0.25s ease-out',
         'slide-up': 'slideUp 0.3s ease-out',
+        'scale-in': 'scaleIn 0.2s ease-out',
       },
       keyframes: {
         fadeIn: {
@@ -59,8 +61,12 @@ export default {
           '0%': { opacity: '0', transform: 'translateY(10px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        scaleIn: {
+          '0%': { opacity: '0', transform: 'scale(0.96)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
       }
     },
   },
   plugins: [],
-}
+};

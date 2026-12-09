@@ -5,9 +5,11 @@ import com.edcode.edkart.dto.LoginRequest;
 import com.edcode.edkart.dto.RegisterRequest;
 import com.edcode.edkart.dto.UserDto;
 import com.edcode.edkart.entity.Cart;
+import com.edcode.edkart.entity.DeliveryAddress;
 import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.repository.CartRepository;
+import com.edcode.edkart.repository.DeliveryAddressRepository;
 import com.edcode.edkart.repository.SellerProfileRepository;
 import com.edcode.edkart.repository.UserRepository;
 import com.edcode.edkart.security.JwtUtil;
@@ -31,6 +33,12 @@ public class AuthService {
     private CartRepository cartRepository;
 
     @Autowired
+    private DeliveryAddressRepository deliveryAddressRepository;
+
+    @Autowired
+    private OtpService otpService;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -49,12 +57,23 @@ public class AuthService {
         return new AuthResponse(true, token, convertToDto(user));
     }
 
+    public void sendSignupOtp(String rawEmail) {
+        String email = rawEmail.trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new RuntimeException("Email is already registered");
+        }
+        otpService.generateAndSendOtp(email, "SIGNUP");
+    }
+
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         String email = request.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmail(email)) {
             throw new RuntimeException("Email is already registered");
         }
+
+        // Verify and consume Amazon SES Email OTP before creating account
+        otpService.verifyAndConsumeOtp(email, request.getOtp(), "SIGNUP");
 
         String role = request.getRole() != null ? request.getRole().trim().toUpperCase() : "USER";
         if (!role.equals("USER") && !role.equals("SELLER")) {
@@ -66,6 +85,7 @@ public class AuthService {
         user.setFullName(request.getFullName().trim());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(role);
+        user.setEmailVerified(true);
         user.setPhone(request.getPhone());
         user.setStreet(request.getStreet());
         user.setCity(request.getCity());
@@ -93,10 +113,46 @@ public class AuthService {
             Cart cart = new Cart(savedUser);
             cartRepository.save(cart);
             savedUser.setCart(cart);
+
+            if (request.getStreet() != null && !request.getStreet().isBlank()
+                    && request.getCity() != null && !request.getCity().isBlank()) {
+                DeliveryAddress addr = new DeliveryAddress();
+                addr.setUser(savedUser);
+                addr.setLabel("Home");
+                addr.setFullName(savedUser.getFullName());
+                addr.setPhone(savedUser.getPhone() != null ? savedUser.getPhone() : "");
+                addr.setStreet(request.getStreet());
+                addr.setCity(request.getCity());
+                addr.setState(request.getState() != null ? request.getState() : "");
+                addr.setPincode(request.getPincode() != null ? request.getPincode() : "");
+                addr.setDefault(true);
+                deliveryAddressRepository.save(addr);
+            }
         }
 
         String token = jwtUtil.generateToken(savedUser);
         return new AuthResponse(true, token, convertToDto(savedUser));
+    }
+
+    public void sendForgotPasswordOtp(String rawEmail) {
+        String email = rawEmail.trim().toLowerCase();
+        // Do not disclose whether email exists; only send OTP if user exists
+        userRepository.findByEmail(email).ifPresent(user -> otpService.generateAndSendOtp(email, "FORGOT_PASSWORD"));
+    }
+
+    public void verifyForgotPasswordOtp(String rawEmail, String otp) {
+        otpService.validateOtpWithoutConsuming(rawEmail, otp, "FORGOT_PASSWORD");
+    }
+
+    @Transactional
+    public void resetPassword(String rawEmail, String otp, String newPassword) {
+        String email = rawEmail.trim().toLowerCase();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Invalid verification code. Please check your email and try again."));
+
+        otpService.verifyAndConsumeOtp(email, otp, "FORGOT_PASSWORD");
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
     }
 
     public UserDto getCurrentUser(String email) {
@@ -109,7 +165,7 @@ public class AuthService {
         Long sellerId = user.getSellerProfile() != null ? user.getSellerProfile().getId() : null;
         String businessName = user.getSellerProfile() != null ? user.getSellerProfile().getBusinessName() : null;
 
-        return new UserDto(
+        UserDto dto = new UserDto(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
@@ -122,5 +178,7 @@ public class AuthService {
                 sellerId,
                 businessName
         );
+        dto.setEmailVerified(user.getEmailVerified() != null ? user.getEmailVerified() : true);
+        return dto;
     }
 }

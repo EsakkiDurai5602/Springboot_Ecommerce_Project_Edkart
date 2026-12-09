@@ -45,8 +45,15 @@ public class OrderServices {
         Order order = new Order();
         order.setUser(user);
         order.setStatus("PROCESSING");
-        order.setPaymentStatus("PAID");
-        order.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "Online Payment");
+        String method = request.getPaymentMethod() != null ? request.getPaymentMethod() : "Online Payment";
+        order.setPaymentMethod(method);
+        order.setRazorpayOrderId(request.getRazorpayOrderId());
+        order.setRazorpayPaymentId(request.getRazorpayPaymentId());
+        if (method.toUpperCase().contains("COD") || method.toLowerCase().contains("cash on delivery")) {
+            order.setPaymentStatus("PENDING");
+        } else {
+            order.setPaymentStatus("PAID");
+        }
         order.setCreatedAt(LocalDateTime.now());
 
         if (user != null) {

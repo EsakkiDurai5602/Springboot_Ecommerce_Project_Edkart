@@ -22,6 +22,8 @@ import { OrderSuccessPage } from './features/orders/OrderSuccessPage';
 import { OrdersPage } from './features/orders/OrdersPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
+import { AddressesPage } from './features/addresses/AddressesPage';
 
 // Admin Pages
 import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
@@ -58,6 +60,8 @@ export const App = () => {
                   <Route path="/orders" element={<OrdersPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/addresses" element={<AddressesPage />} />
                 </Route>
 
                 {/* Operations Admin Portal Routes */}

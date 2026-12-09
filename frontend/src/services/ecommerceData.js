@@ -6,7 +6,7 @@
 export const INITIAL_USERS = [
   {
     "id": "usr_admin",
-    "email": "admin@edkart.com",
+    "email": "esakkidurai5600+admin@gmail.com",
     "fullName": "Store Operations Admin",
     "role": "ADMIN",
     "phone": "+91 98765 00001",
@@ -17,9 +17,9 @@ export const INITIAL_USERS = [
     "joinedDate": "2026-01-10"
   },
   {
-    "id": "usr_esakki",
-    "email": "esakki@gmail.com",
-    "fullName": "Esakki Durai",
+    "id": "usr_user1",
+    "email": "esakkidurai5600+user1@gmail.com",
+    "fullName": "User 1",
     "role": "USER",
     "phone": "+91 98765 43210",
     "street": "42 Silicon Boulevard, Tech Zone",

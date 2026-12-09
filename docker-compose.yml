@@ -54,12 +54,12 @@ services:
     environment:
       SERVER_PORT: 8085
       SPRING_PROFILES_ACTIVE: prod
-      DB_HOST: mysql
-      DB_PORT: 3306
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
       DB_NAME: ${DB_NAME:-edkart_db}
       DB_USERNAME: ${DB_USERNAME:-edkart_user}
       DB_PASSWORD: ${DB_PASSWORD:-edkart_password}
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-edkart_db}?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_URL: jdbc:mysql://${DB_HOST:-mysql}:${DB_PORT:-3306}/${DB_NAME:-edkart_db}?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-edkart_user}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-edkart_password}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
@@ -68,6 +68,14 @@ services:
       EDKART_INTERNAL_SECRET: ${EDKART_INTERNAL_SECRET:-edkart-ai-internal-secret-key-2026}
       JWT_SECRET: ${JWT_SECRET:-9a4f2c5e7b8a1c3d9e0f2a4b6c8d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      AWS_SES_ENABLED: ${AWS_SES_ENABLED:-false}
+      AWS_SES_REGION: ${AWS_SES_REGION:-ap-south-1}
+      AWS_SES_FROM_EMAIL: ${AWS_SES_FROM_EMAIL:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-true}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
     volumes:
       - backend_uploads:/app/uploads
     depends_on:

@@ -104,7 +104,13 @@ public class GlobalExceptionHandler {
             status = HttpStatus.FORBIDDEN;
         } else if (message != null && (message.contains("Unauthorized") || message.contains("Invalid email or password") || message.contains("Invalid internal service token"))) {
             status = HttpStatus.UNAUTHORIZED;
-        } else if (message != null && (message.contains("invalid") || message.contains("bad request") || message.contains("already registered"))) {
+        } else if (message != null && message.contains("wait 30 seconds")) {
+            status = HttpStatus.TOO_MANY_REQUESTS;
+        } else if (message != null && (message.contains("invalid") || message.contains("Invalid")
+                || message.contains("bad request") || message.contains("already registered")
+                || message.contains("expired") || message.contains("Too many failed")
+                || message.contains("No active verification") || message.contains("Razorpay")
+                || message.contains("Signature"))) {
             status = HttpStatus.BAD_REQUEST;
         }
 

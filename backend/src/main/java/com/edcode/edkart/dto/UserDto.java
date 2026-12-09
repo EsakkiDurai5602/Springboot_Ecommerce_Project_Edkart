@@ -12,6 +12,7 @@ public class UserDto {
     private String pincode;
     private Long sellerId;
     private String businessName;
+    private Boolean emailVerified = true;
 
     public UserDto() {
     }
@@ -116,5 +117,13 @@ public class UserDto {
 
     public void setBusinessName(String businessName) {
         this.businessName = businessName;
+    }
+
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(Boolean emailVerified) {
+        this.emailVerified = emailVerified;
     }
 }

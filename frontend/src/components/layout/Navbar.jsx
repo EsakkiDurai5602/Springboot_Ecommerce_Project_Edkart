@@ -17,6 +17,7 @@ import {
   Tag,
   ArrowRight,
   Store,
+  MapPin,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
@@ -113,15 +114,15 @@ export const Navbar = () => {
           {/* Logo & Category trigger */}
           <div className="flex items-center gap-6 flex-shrink-0">
             <Link to="/" className="flex items-center gap-2 group">
-              <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-brand-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/20 group-hover:scale-105 transition-transform">
+              <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform">
                 <ShoppingBag className="w-5 h-5" />
               </div>
               <div>
                 <span className="font-black text-xl tracking-tight text-slate-900 dark:text-white block">
-                  Ed<span className="text-brand-600 dark:text-amber-400">Kart</span>
+                  Ed<span className="text-indigo-600 dark:text-emerald-400">Kart</span>
                 </span>
                 <span className="text-[9px] uppercase font-bold tracking-widest text-slate-400 block -mt-1">
-                  Premium Electronics
+                  Verified Tech Store
                 </span>
               </div>
             </Link>
@@ -254,13 +255,24 @@ export const Navbar = () => {
 
           {/* Right Action Controls */}
           <div className="flex items-center gap-3">
-            {/* Theme Toggle Button */}
+            {/* Day / Night Theme Toggle Pill */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Toggle Day / Night Mode"
+              aria-label="Toggle Day or Night Mode"
+              className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-xs font-bold"
+              title={theme === 'dark' ? 'Switch to Day Light Mode' : 'Switch to Night Mode'}
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400" />
+                  <span className="hidden lg:inline">Day</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-indigo-600" />
+                  <span className="hidden lg:inline">Night</span>
+                </>
+              )}
             </button>
 
             {/* Orders Link */}
@@ -334,6 +346,15 @@ export const Navbar = () => {
                     >
                       <Package className="w-4 h-4" />
                       <span>My Orders</span>
+                    </Link>
+
+                    <Link
+                      to="/addresses"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <MapPin className="w-4 h-4 text-emerald-500" />
+                      <span>My Addresses</span>
                     </Link>
 
                     <button
@@ -434,6 +455,14 @@ export const Navbar = () => {
             >
               <Package className="w-4 h-4 text-slate-500" />
               <span>My Orders</span>
+            </Link>
+            <Link
+              to="/addresses"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <MapPin className="w-4 h-4 text-emerald-500" />
+              <span>My Addresses</span>
             </Link>
             {(isSeller || isAdmin) && (
               <Link

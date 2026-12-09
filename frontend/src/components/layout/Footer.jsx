@@ -63,11 +63,11 @@ export const Footer = () => {
         {/* Brand Column */}
         <div className="md:col-span-2 space-y-4">
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 flex items-center justify-center text-white font-black">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center text-white font-black">
               <ShoppingBag className="w-4 h-4" />
             </div>
             <span className="font-black text-xl text-white tracking-tight">
-              Ed<span className="text-brand-500">Kart</span>
+              Ed<span className="text-emerald-400">Kart</span>
             </span>
           </div>
           <p className="text-slate-400 text-xs leading-relaxed max-w-sm">

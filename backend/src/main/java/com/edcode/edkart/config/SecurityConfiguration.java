@@ -89,19 +89,25 @@ public class SecurityConfiguration {
                         .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; frame-ancestors 'none'; object-src 'none';"))
                         .frameOptions(frame -> frame.deny())
                         .xssProtection(xss -> xss.headerValue(XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK))
+                        .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000))
                 )
 
                 // Endpoint authorization rules
                 .authorizeHttpRequests(auth -> auth
-                        // Public endpoints
-                        .requestMatchers("/actuator/health", "/actuator/info", "/actuator/metrics").permitAll()
+                        // Public endpoints & Load Balancer / Auto-Scaling health probes
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/payments/config").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/product/reviews/**").permitAll()
                         .requestMatchers("/uploads/**").permitAll()
 
                         // Internal Bridge for Python AI Service
                         .requestMatchers("/api/internal/**").permitAll()
+
+                        // Delivery addresses & Razorpay payments - authenticated user only
+                        .requestMatchers("/api/addresses/**").authenticated()
+                        .requestMatchers("/api/payments/**").authenticated()
 
                         // Cart operations - customer only
                         .requestMatchers("/api/cart/**").hasAnyRole("USER", "ADMIN")

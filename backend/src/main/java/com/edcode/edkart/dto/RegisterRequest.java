@@ -13,8 +13,11 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 6, message = "Password must be at least 6 characters")
+    @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
+
+    @NotBlank(message = "Email OTP verification code is required")
+    private String otp;
 
     private String role = "USER"; // USER or SELLER
 
@@ -144,5 +147,13 @@ public class RegisterRequest {
 
     public void setBusinessAddress(String businessAddress) {
         this.businessAddress = businessAddress;
+    }
+
+    public String getOtp() {
+        return otp;
+    }
+
+    public void setOtp(String otp) {
+        this.otp = otp;
     }
 }

@@ -44,29 +44,29 @@ export const HomePage = () => {
   return (
     <div className="space-y-12 sm:space-y-16 pb-16">
       {/* Hero Showcase Banner */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#0B1120] via-[#1E1B4B] to-[#0F172A] text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/40">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Hero Text */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold">
-              <Flame className="w-4 h-4 text-amber-400" />
-              <span>NEXT-GEN FLAGSHIP TECH LAUNCH 2026</span>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>VERIFIED MERCHANTS • RAZORPAY PROTECTED • AI ASSISTED</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-              Unleash the Power of{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-brand-400 to-cyan-400">
-                Pure Innovation.
+              Smarter Tech Shopping,{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-400">
+                Built on Trust.
               </span>
             </h1>
 
             <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Explore India's largest curated destination for Apple iPhones, M3 Max MacBooks, Sony Hi-Res Audio, and Next-Gen PS5 Gaming.
+              Shop verified Apple, Samsung, Sony, and Dell hardware with personalized RAG AI guidance, multiple saved delivery addresses, and secure Razorpay checkout.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
               <Link to="/shop">
-                <Button variant="primary" size="lg" className="w-full sm:w-auto text-sm" rightIcon={<ArrowRight className="w-4 h-4" />}>
+                <Button variant="primary" size="lg" className="w-full sm:w-auto text-sm bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30" rightIcon={<ArrowRight className="w-4 h-4" />}>
                   Shop Flagship Catalog
                 </Button>
               </Link>
@@ -81,15 +81,15 @@ export const HomePage = () => {
             <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-800/80 max-w-md mx-auto lg:mx-0 text-left">
               <div>
                 <span className="font-black text-lg sm:text-2xl text-white block">100%</span>
-                <span className="text-[11px] text-slate-400">Genuine Tech</span>
+                <span className="text-[11px] text-slate-400">Verified Sellers</span>
               </div>
               <div>
-                <span className="font-black text-lg sm:text-2xl text-amber-400 block">2-Day</span>
+                <span className="font-black text-lg sm:text-2xl text-indigo-300 block">2-Day</span>
                 <span className="text-[11px] text-slate-400">Express Delivery</span>
               </div>
               <div>
                 <span className="font-black text-lg sm:text-2xl text-emerald-400 block">4.9★</span>
-                <span className="text-[11px] text-slate-400">Customer Rating</span>
+                <span className="text-[11px] text-slate-400">Buyer Protection</span>
               </div>
             </div>
           </div>
@@ -241,7 +241,7 @@ export const HomePage = () => {
 
       {/* Special Offer Promotional Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl bg-gradient-to-r from-amber-500 via-brand-600 to-indigo-900 text-white p-8 sm:p-12 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8">
+        <div className="rounded-3xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-emerald-600 text-white p-8 sm:p-12 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-4 max-w-xl text-center md:text-left z-10">
             <span className="text-xs uppercase font-extrabold tracking-wider bg-white/20 px-3 py-1 rounded-full">
               LIMITED TIME FESTIVE PROMO

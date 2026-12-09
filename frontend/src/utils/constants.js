@@ -15,13 +15,19 @@ export const CATEGORIES = [
 
 export const DEMO_USERS = {
   customer: {
-    email: 'user@edkart.com',
+    email: 'esakkidurai5600+user1@gmail.com',
     password: 'Password@123',
-    fullName: 'Esakki Durai',
+    fullName: 'User 1',
     role: 'USER',
   },
+  seller: {
+    email: 'esakkidurai5600+seller.apple@gmail.com',
+    password: 'Password@123',
+    fullName: 'Apple Store Manager',
+    role: 'SELLER',
+  },
   admin: {
-    email: 'admin@edkart.com',
+    email: 'esakkidurai5600+admin@gmail.com',
     password: 'Admin@123',
     fullName: 'Store Operations Admin',
     role: 'ADMIN',
@@ -29,10 +35,16 @@ export const DEMO_USERS = {
 };
 
 export const PAYMENT_METHODS = [
-  { id: 'upi', name: 'Instant UPI / QR Code', description: 'Google Pay, PhonePe, Paytm, BHIM' },
-  { id: 'card', name: 'Credit / Debit Card', description: 'Visa, MasterCard, RuPay, Amex' },
-  { id: 'netbanking', name: 'Internet Banking', description: 'All Major Indian Banks Supported' },
-  { id: 'cod', name: 'Cash on Delivery (COD)', description: 'Pay cash or UPI upon home delivery' },
+  {
+    id: 'razorpay',
+    name: 'Razorpay Secure Checkout (UPI, Cards, Netbanking)',
+    description: 'Pay instantly via Razorpay Test/Live Gateway (Google Pay, PhonePe, Visa, MasterCard)',
+  },
+  {
+    id: 'cod',
+    name: 'Cash on Delivery (COD)',
+    description: 'Pay cash or UPI upon doorstep delivery',
+  },
 ];
 
 export const COUPONS = {

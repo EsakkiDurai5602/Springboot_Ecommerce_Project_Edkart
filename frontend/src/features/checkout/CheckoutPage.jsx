@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
-import { orderService } from '../../services/ecommerceServices';
+import { orderService, addressService, paymentService } from '../../services/ecommerceServices';
 import { formatCurrency } from '../../utils/formatters';
 import { PAYMENT_METHODS } from '../../utils/constants';
 import { Button } from '../../components/ui/Button';
@@ -10,35 +10,99 @@ import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
 import {
   ShieldCheck,
-  Truck,
   CreditCard,
-  QrCode,
-  Building2,
   Banknote,
   CheckCircle2,
   Lock,
-  ArrowRight,
-  ArrowLeft,
+  MapPin,
+  Plus,
+  Pencil,
+  Sparkles,
 } from 'lucide-react';
+
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
 
 export const CheckoutPage = () => {
   const { cartItems, subtotal, discountAmount, shippingFee, totalAmount, clearCart } = useCart();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+
   const [shippingData, setShippingData] = useState({
-    fullName: user?.fullName || 'Esakki Durai',
-    email: user?.email || 'user@edkart.com',
-    phone: '+91 98765 43210',
-    street: 'No. 42, Tech Park Boulevard',
-    city: 'Bangalore',
-    state: 'Karnataka',
-    pincode: '560100',
+    label: 'Home',
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    street: user?.street || '',
+    landmark: '',
+    city: user?.city || '',
+    state: user?.state || '',
+    pincode: user?.pincode || '',
   });
 
-  const [selectedPayment, setSelectedPayment] = useState('upi');
+  const [razorpayConfig, setRazorpayConfig] = useState({ enabled: false, testMode: true, keyId: null });
+  const [selectedPayment, setSelectedPayment] = useState('razorpay');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
   const [error, setError] = useState(null);
+
+  const applyAddress = (addr) => {
+    if (!addr) return;
+    setSelectedAddressId(addr.id);
+    setShippingData((prev) => ({
+      ...prev,
+      label: addr.label || 'Home',
+      fullName: addr.fullName || prev.fullName,
+      phone: addr.phone || prev.phone,
+      street: addr.street || '',
+      landmark: addr.landmark || '',
+      city: addr.city || '',
+      state: addr.state || '',
+      pincode: addr.pincode || '',
+    }));
+  };
+
+  useEffect(() => {
+    paymentService.getConfig().then((cfg) => {
+      setRazorpayConfig(cfg || { enabled: false, testMode: true, keyId: null });
+      if (cfg && !cfg.enabled) {
+        setSelectedPayment('cod');
+      }
+    }).catch(() => {});
+
+    if (isAuthenticated) {
+      addressService.getAddresses().then((list) => {
+        setSavedAddresses(list);
+        if (list.length > 0) {
+          const def = list.find((a) => a.default) || list[0];
+          applyAddress(def);
+          setShowAddressForm(false);
+        } else {
+          setShowAddressForm(true);
+        }
+      }).catch(() => {
+        setShowAddressForm(true);
+      });
+    } else {
+      setShowAddressForm(true);
+    }
+  }, [isAuthenticated]);
 
   if (cartItems.length === 0) {
     return (
@@ -54,34 +118,148 @@ export const CheckoutPage = () => {
     );
   }
 
+  const handleSaveAddress = async () => {
+    setError(null);
+    if (!shippingData.fullName || !shippingData.street || !shippingData.city || !shippingData.state || !shippingData.pincode || !shippingData.phone) {
+      setError('Please fill in all required address fields before saving.');
+      return;
+    }
+
+    if (!isAuthenticated) {
+      setShowAddressForm(false);
+      return;
+    }
+
+    setSavingAddress(true);
+    try {
+      let saved;
+      if (editingAddressId) {
+        saved = await addressService.updateAddress(editingAddressId, {
+          ...shippingData,
+          default: true,
+        });
+      } else {
+        saved = await addressService.addAddress({
+          ...shippingData,
+          default: savedAddresses.length === 0,
+        });
+      }
+      const list = await addressService.getAddresses();
+      setSavedAddresses(list);
+      applyAddress(saved);
+      setShowAddressForm(false);
+      setEditingAddressId(null);
+    } catch (err) {
+      setError(err.message || 'Failed to save delivery address.');
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
+  const buildOrderPayload = (methodName) => ({
+    email: shippingData.email || user?.email,
+    shippingAddress: shippingData,
+    items: cartItems.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      price: item.price,
+      quantity: item.quantity,
+      imageUrl: item.imageUrl,
+    })),
+    subtotal,
+    discount: discountAmount,
+    shippingFee,
+    totalAmount,
+    paymentMethod: methodName,
+  });
+
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     setError(null);
 
-    if (!shippingData.fullName || !shippingData.street || !shippingData.city || !shippingData.pincode) {
-      setError('Please fill in all required shipping address fields.');
+    if (!isAuthenticated) {
+      setError('Please sign in first to complete checkout.');
       return;
     }
 
+    if (!shippingData.fullName || !shippingData.street || !shippingData.city || !shippingData.pincode) {
+      setError('Please select or complete your shipping address before placing the order.');
+      setShowAddressForm(true);
+      return;
+    }
+
+    if (selectedPayment === 'razorpay') {
+      if (!razorpayConfig.enabled) {
+        setError('Razorpay Test credentials (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET) are not yet added to .env. Select Cash on Delivery or add your keys.');
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        const scriptLoaded = await loadRazorpayScript();
+        if (!scriptLoaded) {
+          throw new Error('Could not load Razorpay Checkout SDK. Check your internet connection.');
+        }
+
+        const orderPayload = buildOrderPayload('Razorpay Online');
+        const rzpData = await paymentService.createRazorpayOrder(orderPayload);
+
+        const options = {
+          key: rzpData.keyId,
+          amount: rzpData.amountPaise,
+          currency: rzpData.currency || 'INR',
+          name: 'EdKart Electronics',
+          description: `Order for ${cartItems.length} item(s)`,
+          order_id: rzpData.razorpayOrderId,
+          prefill: {
+            name: shippingData.fullName,
+            email: shippingData.email || user?.email || '',
+            contact: shippingData.phone || '',
+          },
+          theme: {
+            color: '#4F46E5',
+          },
+          modal: {
+            ondismiss: () => {
+              setIsSubmitting(false);
+            },
+          },
+          handler: async (response) => {
+            try {
+              const verified = await paymentService.verifyRazorpayPayment({
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+                orderRequest: orderPayload,
+              });
+              clearCart();
+              navigate(`/orders/success/${verified.orderNo || 'CONFIRMED'}`);
+            } catch (verifyErr) {
+              setError(verifyErr.message || 'Razorpay signature verification failed.');
+              setIsSubmitting(false);
+            }
+          },
+        };
+
+        const razorpayInstance = new window.Razorpay(options);
+        razorpayInstance.on('payment.failed', (resp) => {
+          setError(resp?.error?.description || 'Razorpay payment failed. Please try again.');
+          setIsSubmitting(false);
+        });
+        razorpayInstance.open();
+      } catch (err) {
+        setError(err.message || 'Unable to start Razorpay Checkout.');
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // Cash on Delivery flow
     setIsSubmitting(true);
     try {
-      const orderPayload = {
-        email: shippingData.email,
-        shippingAddress: shippingData,
-        items: cartItems.map((item) => ({
-          productId: item.productId,
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity,
-          imageUrl: item.imageUrl,
-        })),
-        subtotal,
-        discount: discountAmount,
-        shippingFee,
-        totalAmount,
-        paymentMethod: PAYMENT_METHODS.find((p) => p.id === selectedPayment)?.name || 'UPI',
-      };
-
+      const orderPayload = buildOrderPayload(
+        PAYMENT_METHODS.find((p) => p.id === selectedPayment)?.name || 'Cash on Delivery (COD)'
+      );
       const res = await orderService.createOrder(orderPayload);
       clearCart();
       navigate(`/orders/success/${res.orderNo || res.order?.orderNumber || 'CONFIRMED'}`);
@@ -94,99 +272,241 @@ export const CheckoutPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-          Secure Express Checkout
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">Complete your delivery address and instant payment selection</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            Secure Express Checkout
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Select or edit your delivery address and complete verified payment
+          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold self-start">
+          <ShieldCheck className="w-4 h-4" />
+          <span>256-Bit Encrypted Checkout</span>
+        </div>
       </div>
 
       {error && <Alert variant="error" onClose={() => setError(null)}>{error}</Alert>}
 
       <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column: Shipping + Payment */}
+        {/* Left Column: Addresses + Payment */}
         <div className="lg:col-span-8 space-y-8">
-          {/* 1. Shipping Address */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center">
-                1
+          {/* 1. Saved Delivery Addresses */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-fintech">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                  1
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">Delivery Address</h3>
+                  <p className="text-[11px] text-slate-400">Choose a saved address, edit, or add a new one</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">Shipping & Delivery Address</h3>
-                <p className="text-[11px] text-slate-400">Where should we deliver your items?</p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingAddressId(null);
+                  setShippingData({
+                    label: 'Home',
+                    fullName: user?.fullName || '',
+                    email: user?.email || '',
+                    phone: user?.phone || '',
+                    street: '',
+                    landmark: '',
+                    city: '',
+                    state: '',
+                    pincode: '',
+                  });
+                  setShowAddressForm(!showAddressForm);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{showAddressForm ? 'Hide Form' : 'Add Address'}</span>
+              </button>
+            </div>
+
+            {savedAddresses.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {savedAddresses.map((addr) => {
+                  const active = selectedAddressId === addr.id;
+                  return (
+                    <div
+                      key={addr.id}
+                      onClick={() => applyAddress(addr)}
+                      className={`p-4 rounded-2xl border-2 cursor-pointer transition-all space-y-1.5 ${
+                        active
+                          ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/30 dark:border-indigo-400'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                          <MapPin className="w-3 h-3 text-indigo-500" />
+                          {addr.label}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {addr.default && (
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">Default</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setEditingAddressId(addr.id);
+                              applyAddress(addr);
+                              setShowAddressForm(true);
+                            }}
+                            className="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            title="Edit this address"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="font-bold text-xs text-slate-900 dark:text-white">{addr.fullName}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                        {addr.street}, {addr.city}, {addr.state} - {addr.pincode}
+                      </p>
+                      <p className="text-[11px] text-slate-400 font-mono">{addr.phone}</p>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Full Name"
-                required
-                value={shippingData.fullName}
-                onChange={(e) => setShippingData({ ...shippingData, fullName: e.target.value })}
-              />
+            {showAddressForm && (
+              <div className="pt-2 space-y-4 border-t border-slate-100 dark:border-slate-800 animate-fade-in">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                    {editingAddressId ? 'Edit Selected Address' : 'New Delivery Address'}
+                  </span>
+                  <div className="flex gap-1.5">
+                    {['Home', 'Work', 'Other'].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setShippingData({ ...shippingData, label: tag })}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                          shippingData.label === tag
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-              <Input
-                label="Mobile Phone Number"
-                type="tel"
-                required
-                value={shippingData.phone}
-                onChange={(e) => setShippingData({ ...shippingData, phone: e.target.value })}
-              />
-            </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Full Name"
+                    required
+                    value={shippingData.fullName}
+                    onChange={(e) => setShippingData({ ...shippingData, fullName: e.target.value })}
+                  />
+                  <Input
+                    label="Mobile Phone Number"
+                    type="tel"
+                    required
+                    value={shippingData.phone}
+                    onChange={(e) => setShippingData({ ...shippingData, phone: e.target.value })}
+                  />
+                </div>
 
-            <Input
-              label="Street Address / Building / Flat"
-              required
-              value={shippingData.street}
-              onChange={(e) => setShippingData({ ...shippingData, street: e.target.value })}
-            />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Street Address / Building / Flat"
+                    required
+                    value={shippingData.street}
+                    onChange={(e) => setShippingData({ ...shippingData, street: e.target.value })}
+                  />
+                  <Input
+                    label="Landmark (Optional)"
+                    value={shippingData.landmark}
+                    onChange={(e) => setShippingData({ ...shippingData, landmark: e.target.value })}
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input
-                label="City"
-                required
-                value={shippingData.city}
-                onChange={(e) => setShippingData({ ...shippingData, city: e.target.value })}
-              />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Input
+                    label="City"
+                    required
+                    value={shippingData.city}
+                    onChange={(e) => setShippingData({ ...shippingData, city: e.target.value })}
+                  />
+                  <Input
+                    label="State"
+                    required
+                    value={shippingData.state}
+                    onChange={(e) => setShippingData({ ...shippingData, state: e.target.value })}
+                  />
+                  <Input
+                    label="Pincode"
+                    required
+                    value={shippingData.pincode}
+                    onChange={(e) => setShippingData({ ...shippingData, pincode: e.target.value })}
+                  />
+                </div>
 
-              <Input
-                label="State"
-                required
-                value={shippingData.state}
-                onChange={(e) => setShippingData({ ...shippingData, state: e.target.value })}
-              />
-
-              <Input
-                label="Pincode"
-                required
-                value={shippingData.pincode}
-                onChange={(e) => setShippingData({ ...shippingData, pincode: e.target.value })}
-              />
-            </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={savingAddress}
+                    onClick={handleSaveAddress}
+                    leftIcon={<CheckCircle2 className="w-4 h-4 text-emerald-500" />}
+                  >
+                    {editingAddressId ? 'Update Address' : 'Save & Use This Address'}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 2. Payment Method */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center">
-                2
+          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-fintech">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                  2
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">Payment Options</h3>
+                  <p className="text-[11px] text-slate-400">Razorpay HMAC-verified gateway &amp; doorstep COD</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">Payment Options</h3>
-                <p className="text-[11px] text-slate-400">All transactions are encrypted and insured</p>
-              </div>
+
+              {razorpayConfig.enabled && razorpayConfig.testMode && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold uppercase">
+                  <Sparkles className="w-3 h-3" />
+                  Razorpay Test Mode
+                </span>
+              )}
             </div>
+
+            {!razorpayConfig.enabled && (
+              <Alert variant="warning">
+                Razorpay Online Payment is waiting for your Test API keys in <code>.env</code> (<code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code>). Cash on Delivery works right away!
+              </Alert>
+            )}
 
             <div className="space-y-3">
               {PAYMENT_METHODS.map((method) => {
                 const isSelected = selectedPayment === method.id;
+                const isRzp = method.id === 'razorpay';
                 return (
                   <label
                     key={method.id}
                     className={`p-4 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
                       isSelected
-                        ? 'border-brand-600 bg-brand-50/50 dark:bg-slate-800/80 dark:border-amber-400'
+                        ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 dark:border-indigo-400'
                         : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                     }`}
                   >
@@ -196,20 +516,26 @@ export const CheckoutPage = () => {
                         name="paymentMethod"
                         checked={isSelected}
                         onChange={() => setSelectedPayment(method.id)}
-                        className="text-brand-600"
+                        className="text-indigo-600 focus:ring-indigo-500"
                       />
                       <div>
-                        <span className="font-bold text-xs text-slate-900 dark:text-white block">
+                        <span className="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-2">
                           {method.name}
+                          {isRzp && razorpayConfig.enabled && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                              READY
+                            </span>
+                          )}
                         </span>
-                        <span className="text-[11px] text-slate-400 block">{method.description}</span>
+                        <span className="text-[11px] text-slate-400 block mt-0.5">{method.description}</span>
                       </div>
                     </div>
 
-                    {method.id === 'upi' && <QrCode className="w-5 h-5 text-brand-600 dark:text-amber-400" />}
-                    {method.id === 'card' && <CreditCard className="w-5 h-5 text-slate-400" />}
-                    {method.id === 'netbanking' && <Building2 className="w-5 h-5 text-slate-400" />}
-                    {method.id === 'cod' && <Banknote className="w-5 h-5 text-emerald-500" />}
+                    {isRzp ? (
+                      <CreditCard className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    ) : (
+                      <Banknote className="w-5 h-5 text-emerald-500" />
+                    )}
                   </label>
                 );
               })}
@@ -219,7 +545,7 @@ export const CheckoutPage = () => {
 
         {/* Right Column: Order Review & Place Order */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 sticky top-24">
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 sticky top-24 shadow-fintech">
             <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">Order Summary</h3>
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto pr-1 space-y-2 text-xs">
@@ -239,7 +565,6 @@ export const CheckoutPage = () => {
               ))}
             </div>
 
-            {/* Calculations */}
             <div className="space-y-2 text-xs pt-4 border-t border-slate-100 dark:border-slate-800">
               <div className="flex justify-between text-slate-500">
                 <span>Subtotal</span>
@@ -257,7 +582,7 @@ export const CheckoutPage = () => {
               </div>
               <div className="flex justify-between text-base font-black text-slate-900 dark:text-white pt-3 border-t border-slate-100 dark:border-slate-800">
                 <span>Total Amount</span>
-                <span className="text-brand-600 dark:text-amber-400">{formatCurrency(totalAmount)}</span>
+                <span className="text-indigo-600 dark:text-indigo-400">{formatCurrency(totalAmount)}</span>
               </div>
             </div>
 
@@ -269,11 +594,14 @@ export const CheckoutPage = () => {
               isLoading={isSubmitting}
               leftIcon={<Lock className="w-4 h-4" />}
             >
-              Place Order ({formatCurrency(totalAmount)})
+              {selectedPayment === 'razorpay'
+                ? `Pay Securely (${formatCurrency(totalAmount)})`
+                : `Place Order (${formatCurrency(totalAmount)})`}
             </Button>
 
-            <div className="text-center text-[10px] text-slate-400">
-              By placing your order, you agree to EdKart's Terms and Conditions.
+            <div className="text-center text-[10px] text-slate-400 space-y-1">
+              <p>Prices and inventory are verified server-side at checkout.</p>
+              <p>By placing your order, you agree to EdKart's Terms &amp; Conditions.</p>
             </div>
           </div>
         </div>

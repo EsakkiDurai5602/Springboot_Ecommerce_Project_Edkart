@@ -641,21 +641,21 @@ export const authService = {
         return { success: true, token: res.data.token, user: res.data.user };
       }
     } catch (e) {
-      if (e.status === 401 || (e.response && e.response.status === 401)) {
-        throw { status: 401, message: 'Invalid email or password. Please check your credentials.' };
+      if (e.status === 401 || e.status === 400 || (e.response && (e.response.status === 401 || e.response.status === 400))) {
+        throw { status: e.status || 401, message: e.message || 'Invalid email or password. Please check your credentials.' };
       }
-      // Fallback to local storage if server unreachable
+      // Fallback to local storage only if server unreachable (tests / offline demo)
     }
 
     await delay(50);
-    // Check Admin Credentials
+    // Check Admin Credentials (supports legacy test email & new seeded email)
     if (
-      (cleanEmail === 'admin@edkart.com' || cleanEmail === 'admin') &&
+      (cleanEmail === 'esakkidurai5600+admin@gmail.com' || cleanEmail === 'admin@edkart.com' || cleanEmail === 'admin') &&
       (password === 'Admin@123' || password === 'admin123' || password === 'admin' || password === 'Password@123')
     ) {
       const user = {
         id: 1,
-        email: 'admin@edkart.com',
+        email: cleanEmail,
         fullName: 'Store Operations Admin',
         role: 'ADMIN',
       };
@@ -666,7 +666,7 @@ export const authService = {
     }
 
     // Check Seller Credentials
-    if (cleanEmail.startsWith('seller') || cleanEmail.includes('seller')) {
+    if (cleanEmail.includes('seller')) {
       const user = {
         id: 10,
         email: cleanEmail,
@@ -692,7 +692,7 @@ export const authService = {
       return { success: true, token, user: existingUser };
     }
 
-    // Auto-create & persist newly registered customer
+    // Auto-create & persist newly registered customer in offline mode
     if (password === 'Password@123' || password === 'user123' || password.length >= 6) {
       const newUser = {
         id: Date.now(),
@@ -713,36 +713,41 @@ export const authService = {
     throw { status: 401, message: 'Invalid email or password. Please check your credentials.' };
   },
 
+  sendSignupOtp: async (email) => {
+    const res = await apiClient.post('/auth/signup/send-otp', { email: (email || '').trim().toLowerCase() });
+    return res.data;
+  },
+
   register: async (userData) => {
-    try {
-      const res = await apiClient.post('/auth/register', userData);
-      if (res.data && res.data.token && res.data.user) {
-        localStorage.setItem('edkart_auth_token', res.data.token);
-        localStorage.setItem('edkart_user', JSON.stringify(res.data.user));
-        return { success: true, token: res.data.token, user: res.data.user };
-      }
-    } catch (e) {
-      // Fallback
+    const res = await apiClient.post('/auth/register', userData);
+    if (res.data && res.data.token && res.data.user) {
+      localStorage.setItem('edkart_auth_token', res.data.token);
+      localStorage.setItem('edkart_user', JSON.stringify(res.data.user));
+      return { success: true, token: res.data.token, user: res.data.user };
     }
+    throw { message: 'Registration failed. Please verify your OTP and try again.' };
+  },
 
-    await delay(50);
-    const storedUsers = getStored('users', INITIAL_USERS);
-    const cleanEmail = userData.email.trim().toLowerCase();
-    const newUser = {
-      id: Date.now(),
-      email: cleanEmail,
-      fullName: userData.fullName,
-      role: userData.role || 'USER',
-      businessName: userData.businessName,
-      joinedDate: new Date().toISOString().split('T')[0],
-    };
-    storedUsers.push(newUser);
-    setStored('users', storedUsers);
+  sendForgotPasswordOtp: async (email) => {
+    const res = await apiClient.post('/auth/forgot-password/send-otp', { email: (email || '').trim().toLowerCase() });
+    return res.data;
+  },
 
-    const token = 'jwt_mock_user_token_' + Date.now();
-    localStorage.setItem('edkart_auth_token', token);
-    localStorage.setItem('edkart_user', JSON.stringify(newUser));
-    return { success: true, token, user: newUser };
+  verifyForgotPasswordOtp: async (email, otp) => {
+    const res = await apiClient.post('/auth/forgot-password/verify-otp', {
+      email: (email || '').trim().toLowerCase(),
+      otp: (otp || '').trim(),
+    });
+    return res.data;
+  },
+
+  resetPassword: async ({ email, otp, newPassword }) => {
+    const res = await apiClient.post('/auth/forgot-password/reset', {
+      email: (email || '').trim().toLowerCase(),
+      otp: (otp || '').trim(),
+      newPassword,
+    });
+    return res.data;
   },
 
   getUsers: async () => {
@@ -752,5 +757,51 @@ export const authService = {
   logout: async () => {
     localStorage.removeItem('edkart_auth_token');
     localStorage.removeItem('edkart_user');
+  },
+};
+
+/* ================= DELIVERY ADDRESSES SERVICE ================= */
+export const addressService = {
+  getAddresses: async () => {
+    const res = await apiClient.get('/addresses');
+    return res.data || [];
+  },
+
+  addAddress: async (addressData) => {
+    const res = await apiClient.post('/addresses', addressData);
+    return res.data;
+  },
+
+  updateAddress: async (id, addressData) => {
+    const res = await apiClient.put(`/addresses/${id}`, addressData);
+    return res.data;
+  },
+
+  deleteAddress: async (id) => {
+    const res = await apiClient.delete(`/addresses/${id}`);
+    return res.data;
+  },
+
+  setDefaultAddress: async (id) => {
+    const res = await apiClient.patch(`/addresses/${id}/default`);
+    return res.data;
+  },
+};
+
+/* ================= RAZORPAY PAYMENT SERVICE ================= */
+export const paymentService = {
+  getConfig: async () => {
+    const res = await apiClient.get('/payments/config');
+    return res.data;
+  },
+
+  createRazorpayOrder: async (orderPayload) => {
+    const res = await apiClient.post('/payments/razorpay/create-order', orderPayload);
+    return res.data;
+  },
+
+  verifyRazorpayPayment: async (verifyPayload) => {
+    const res = await apiClient.post('/payments/razorpay/verify', verifyPayload);
+    return res.data;
   },
 };

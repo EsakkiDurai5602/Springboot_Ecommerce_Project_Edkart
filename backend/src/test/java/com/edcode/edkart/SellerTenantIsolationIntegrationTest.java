@@ -53,7 +53,7 @@ public class SellerTenantIsolationIntegrationTest {
         String resApple = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "email", "seller.apple@edkart.com",
+                                "email", "esakkidurai5600+seller.apple@gmail.com",
                                 "password", "Password@123"
                         ))))
                 .andExpect(status().isOk())
@@ -72,7 +72,7 @@ public class SellerTenantIsolationIntegrationTest {
         String resSamsung = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "email", "seller.samsung@edkart.com",
+                                "email", "esakkidurai5600+seller.samsung@gmail.com",
                                 "password", "Password@123"
                         ))))
                 .andExpect(status().isOk())

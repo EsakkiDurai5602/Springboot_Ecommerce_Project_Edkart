@@ -53,7 +53,7 @@ public class MultiUserIsolationIntegrationTest {
         String res1 = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "email", "esakki@gmail.com",
+                                "email", "esakkidurai5600+user1@gmail.com",
                                 "password", "Password@123"
                         ))))
                 .andExpect(status().isOk())
@@ -66,7 +66,7 @@ public class MultiUserIsolationIntegrationTest {
         String res2 = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "email", "alex.turner@gmail.com",
+                                "email", "esakkidurai5600+user2@gmail.com",
                                 "password", "Password@123"
                         ))))
                 .andExpect(status().isOk())

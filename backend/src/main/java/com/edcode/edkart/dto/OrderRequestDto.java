@@ -15,6 +15,8 @@ public class OrderRequestDto {
     private Double tax;
     private Double shippingFee;
     private Double discount;
+    private String razorpayOrderId;
+    private String razorpayPaymentId;
 
     public OrderRequestDto() {
     }
@@ -103,5 +105,21 @@ public class OrderRequestDto {
 
     public void setDiscount(Double discount) {
         this.discount = discount;
+    }
+
+    public String getRazorpayOrderId() {
+        return razorpayOrderId;
+    }
+
+    public void setRazorpayOrderId(String razorpayOrderId) {
+        this.razorpayOrderId = razorpayOrderId;
+    }
+
+    public String getRazorpayPaymentId() {
+        return razorpayPaymentId;
+    }
+
+    public void setRazorpayPaymentId(String razorpayPaymentId) {
+        this.razorpayPaymentId = razorpayPaymentId;
     }
 }
