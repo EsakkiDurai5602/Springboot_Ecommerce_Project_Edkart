@@ -2,11 +2,14 @@ package com.edcode.edkart.controller;
 
 import com.edcode.edkart.dto.ProductDto;
 import com.edcode.edkart.dto.SellerAnalyticsDto;
+import com.edcode.edkart.dto.AfterSalesActionDto;
+import com.edcode.edkart.dto.AfterSalesCaseDto;
 import com.edcode.edkart.entity.Order;
 import com.edcode.edkart.entity.Product;
 import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.SellerService;
+import com.edcode.edkart.services.AfterSalesService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +27,9 @@ public class SellerController {
 
     @Autowired
     private SellerService sellerService;
+
+    @Autowired
+    private AfterSalesService afterSalesService;
 
     private Long resolveSellerId(CustomUserPrincipal principal) {
         if (principal == null) {
@@ -55,7 +61,7 @@ public class SellerController {
     @PostMapping("/products")
     public ResponseEntity<ProductDto> createProduct(
             @AuthenticationPrincipal CustomUserPrincipal principal,
-            @Valid @RequestBody Product product) {
+            @RequestBody Product product) {
         Long sellerId = resolveSellerId(principal);
         ProductDto created = sellerService.createProduct(sellerId, product);
         return ResponseEntity.ok(created);
@@ -115,6 +121,51 @@ public class SellerController {
         Long sellerId = resolveSellerId(principal);
         Order order = sellerService.updateSellerOrderStatus(sellerId, orderNo, body.get("status"));
         return ResponseEntity.ok(order);
+    }
+
+    @PostMapping("/orders/{orderNo}/collect-cod")
+    public ResponseEntity<Order> confirmCodCollection(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable String orderNo) {
+        Long sellerId = resolveSellerId(principal);
+        return ResponseEntity.ok(sellerService.confirmCodCollection(sellerId, orderNo));
+    }
+
+    @GetMapping("/after-sales")
+    public ResponseEntity<List<AfterSalesCaseDto>> getAfterSalesCases(
+            @AuthenticationPrincipal CustomUserPrincipal principal) {
+        return ResponseEntity.ok(afterSalesService.getSellerCases(resolveSellerId(principal)));
+    }
+
+    @PutMapping("/after-sales/{caseId}/decision")
+    public ResponseEntity<AfterSalesCaseDto> decideAfterSalesCase(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long caseId,
+            @RequestBody AfterSalesActionDto action) {
+        return ResponseEntity.ok(afterSalesService.decideCase(resolveSellerId(principal), caseId, principal.getUser(), action));
+    }
+
+    @PutMapping("/after-sales/{caseId}/received")
+    public ResponseEntity<AfterSalesCaseDto> receiveReturn(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long caseId,
+            @RequestBody AfterSalesActionDto action) {
+        return ResponseEntity.ok(afterSalesService.receiveReturn(resolveSellerId(principal), caseId, principal.getUser(), action));
+    }
+
+    @PostMapping("/after-sales/{caseId}/cod-refund")
+    public ResponseEntity<AfterSalesCaseDto> recordCodRefund(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long caseId,
+            @RequestBody AfterSalesActionDto action) {
+        return ResponseEntity.ok(afterSalesService.recordCodRefund(resolveSellerId(principal), caseId, principal.getUser(), action));
+    }
+
+    @PostMapping("/after-sales/{caseId}/refund/retry")
+    public ResponseEntity<AfterSalesCaseDto> retryRefund(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long caseId) {
+        return ResponseEntity.ok(afterSalesService.retryRefund(resolveSellerId(principal), caseId, principal.getUser()));
     }
 
     @GetMapping("/analytics")

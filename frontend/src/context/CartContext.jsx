@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { COUPONS } from '../utils/constants';
 import { useAuth } from './AuthContext';
 import { cartService } from '../services/cartService';
+import { useGetCustomerCartQuery, edkartApi } from '../store/edkartApi';
+import { useDispatch } from 'react-redux';
 
 const CartContext = createContext(null);
 
@@ -25,8 +27,8 @@ const mergeServerCart = (serverCart, currentItems) => {
   });
 };
 
-const syncCartToBackend = async (localItems) => {
-  let serverCart = await cartService.getCart();
+const syncCartToBackend = async (localItems, initialServerCart) => {
+  let serverCart = initialServerCart;
   const serverItems = serverCart.items || [];
 
   for (const localItem of localItems) {
@@ -84,25 +86,39 @@ const readCartForActiveUser = () => {
 
 export const CartProvider = ({ children }) => {
   const { isAuthenticated, user } = useAuth();
+  const dispatch = useDispatch();
+  const cartQuery = useGetCustomerCartQuery(user?.id, {
+    skip: !isAuthenticated || !user?.id,
+  });
   const [cartItems, setCartItems] = useState(() => readCartForActiveUser());
   const [cartError, setCartError] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const syncPromiseRef = useRef(null);
+  const syncedUserRef = useRef(null);
 
   const showCartError = useCallback((error) => {
     console.error('Cart synchronization failed', error);
     setCartError('Your cart could not be synchronized with your account. Please try again.');
   }, []);
+  const cacheServerCart = useCallback((serverCart) => {
+    if (user?.id && serverCart) {
+      dispatch(edkartApi.util.upsertQueryData('getCustomerCart', user.id, serverCart));
+    }
+  }, [dispatch, user?.id]);
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) return undefined;
+    if (!isAuthenticated || !user?.id) {
+      syncedUserRef.current = null;
+      return undefined;
+    }
+    if (!cartQuery.data || syncedUserRef.current === user.id) return undefined;
 
     let active = true;
     const existingSync = syncPromiseRef.current;
     const syncPromise = existingSync?.userId === user.id
       ? existingSync.promise
-      : syncCartToBackend(readCartForActiveUser());
+      : syncCartToBackend(readCartForActiveUser(), cartQuery.data);
 
     if (existingSync?.userId !== user.id) {
       syncPromiseRef.current = { userId: user.id, promise: syncPromise };
@@ -112,7 +128,9 @@ export const CartProvider = ({ children }) => {
       .then((serverCart) => {
         if (active) {
           setCartItems((current) => mergeServerCart(serverCart, current));
+          cacheServerCart(serverCart);
           setCartError(null);
+          syncedUserRef.current = user.id;
         }
       })
       .catch((error) => {
@@ -127,7 +145,16 @@ export const CartProvider = ({ children }) => {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, user?.id, showCartError]);
+  }, [isAuthenticated, user?.id, cartQuery.data, cacheServerCart, showCartError]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id || !cartQuery.data || syncedUserRef.current !== user.id) return;
+    setCartItems((current) => mergeServerCart(cartQuery.data, current));
+  }, [isAuthenticated, user?.id, cartQuery.data]);
+
+  useEffect(() => {
+    if (cartQuery.error) showCartError(cartQuery.error);
+  }, [cartQuery.error, showCartError]);
 
   useEffect(() => {
     const key = getActiveCartKey();
@@ -189,10 +216,13 @@ export const CartProvider = ({ children }) => {
     setCartError(null);
     if (isAuthenticated) {
       cartService.addItem(product.id, quantity)
-        .then((serverCart) => setCartItems((current) => mergeServerCart(serverCart, current)))
+        .then((serverCart) => {
+          cacheServerCart(serverCart);
+          setCartItems((current) => mergeServerCart(serverCart, current));
+        })
         .catch(showCartError);
     }
-  }, [isAuthenticated, showCartError]);
+  }, [isAuthenticated, cacheServerCart, showCartError]);
 
   const updateQuantity = useCallback((productId, quantity) => {
     const item = cartItems.find((cartItem) => String(cartItem.productId) === String(productId));
@@ -201,7 +231,10 @@ export const CartProvider = ({ children }) => {
       setCartItems((prev) => prev.filter((cartItem) => String(cartItem.productId) !== String(productId)));
       if (isAuthenticated && item?.cartItemId) {
         cartService.removeItem(item.cartItemId)
-          .then((serverCart) => setCartItems((current) => mergeServerCart(serverCart, current)))
+          .then((serverCart) => {
+            cacheServerCart(serverCart);
+            setCartItems((current) => mergeServerCart(serverCart, current));
+          })
           .catch(showCartError);
       }
       return;
@@ -213,10 +246,13 @@ export const CartProvider = ({ children }) => {
     );
     if (isAuthenticated && item?.cartItemId) {
       cartService.updateItem(item.cartItemId, quantity)
-        .then((serverCart) => setCartItems((current) => mergeServerCart(serverCart, current)))
+        .then((serverCart) => {
+          cacheServerCart(serverCart);
+          setCartItems((current) => mergeServerCart(serverCart, current));
+        })
         .catch(showCartError);
     }
-  }, [cartItems, isAuthenticated, showCartError]);
+  }, [cartItems, isAuthenticated, cacheServerCart, showCartError]);
 
   const removeFromCart = useCallback((productId) => {
     const item = cartItems.find((cartItem) => String(cartItem.productId) === String(productId));
@@ -224,19 +260,25 @@ export const CartProvider = ({ children }) => {
     setCartItems((prev) => prev.filter((cartItem) => String(cartItem.productId) !== String(productId)));
     if (isAuthenticated && item?.cartItemId) {
       cartService.removeItem(item.cartItemId)
-        .then((serverCart) => setCartItems((current) => mergeServerCart(serverCart, current)))
+        .then((serverCart) => {
+          cacheServerCart(serverCart);
+          setCartItems((current) => mergeServerCart(serverCart, current));
+        })
         .catch(showCartError);
     }
-  }, [cartItems, isAuthenticated, showCartError]);
+  }, [cartItems, isAuthenticated, cacheServerCart, showCartError]);
 
   const clearCart = useCallback(() => {
     setCartItems([]);
     setAppliedCoupon(null);
     setCartError(null);
     if (isAuthenticated) {
-      cartService.clearCart().catch(showCartError);
+      cartService.clearCart()
+        .then(() => cartService.getCart())
+        .then((serverCart) => cacheServerCart(serverCart))
+        .catch(showCartError);
     }
-  }, [isAuthenticated, showCartError]);
+  }, [isAuthenticated, cacheServerCart, showCartError]);
 
   const applyCoupon = useCallback((code) => {
     const upper = code.trim().toUpperCase();

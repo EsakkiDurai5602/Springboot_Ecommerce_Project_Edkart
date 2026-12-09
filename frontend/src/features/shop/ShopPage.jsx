@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { productService } from '../../services/ecommerceServices';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useGetProductsQuery } from '../../store/edkartApi';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { CATEGORIES } from '../../utils/constants';
 import { StarRating } from '../../components/ui/StarRating';
@@ -21,8 +21,6 @@ import {
 
 export const ShopPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
 
   const { addToCart, setIsCartDrawerOpen } = useCart();
@@ -39,28 +37,22 @@ export const ShopPage = () => {
   const [minRating, setMinRating] = useState(0);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState('featured');
+  const productsQuery = useGetProductsQuery({
+    category: selectedCategory,
+    keyword: keywordInput,
+    maxPrice: priceMax,
+    rating: minRating,
+    inStock: inStockOnly,
+    sortBy,
+  });
+  const products = productsQuery.currentData?.products || [];
+  const loading = productsQuery.isFetching && !productsQuery.currentData;
+  const error = productsQuery.error?.data?.message || productsQuery.error?.message;
 
   useEffect(() => {
     setSelectedCategory(searchParams.get('category') || 'all');
     setKeywordInput(searchParams.get('keyword') || '');
   }, [searchParams]);
-
-  useEffect(() => {
-    setLoading(true);
-    productService
-      .getProducts({
-        category: selectedCategory,
-        keyword: keywordInput,
-        maxPrice: priceMax,
-        rating: minRating,
-        inStock: inStockOnly,
-        sortBy,
-      })
-      .then((res) => {
-        setProducts(res.products || []);
-        setLoading(false);
-      });
-  }, [selectedCategory, keywordInput, priceMax, minRating, inStockOnly, sortBy]);
 
   const handleCategoryClick = (catId) => {
     setSelectedCategory(catId);
@@ -251,7 +243,15 @@ export const ShopPage = () => {
 
         {/* Products Grid */}
         <main className="lg:col-span-9">
-          {products.length === 0 ? (
+          {loading ? (
+            <div className="p-12 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <p className="text-sm text-slate-500">Loading products...</p>
+            </div>
+          ) : error ? (
+            <div role="alert" className="p-12 text-center rounded-3xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900">
+              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            </div>
+          ) : products.length === 0 ? (
             <div className="p-12 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="w-16 h-16 rounded-3xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mx-auto">
                 <Search className="w-8 h-8" />

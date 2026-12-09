@@ -155,6 +155,24 @@ public class AuthService {
         userRepository.save(user);
     }
 
+    public void sendProfilePasswordOtp(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new IllegalStateException("Verify your account email before changing your password.");
+        }
+        otpService.generateAndSendOtp(user.getEmail(), "PROFILE_PASSWORD_CHANGE");
+    }
+
+    @Transactional
+    public void changeProfilePassword(Long userId, String otp, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        otpService.verifyAndConsumeOtp(user.getEmail(), otp, "PROFILE_PASSWORD_CHANGE");
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
     public UserDto getCurrentUser(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));

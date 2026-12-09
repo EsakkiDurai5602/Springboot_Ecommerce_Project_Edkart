@@ -391,7 +391,7 @@ export const productService = {
 };
 
 /* Helper to normalize backend DTO format to standard UI format */
-const normalizeProduct = (p) => {
+export const normalizeProduct = (p) => {
   if (!p) return null;
   let images = [];
   if (Array.isArray(p.images) && p.images.length > 0) {
@@ -446,7 +446,7 @@ const normalizeProduct = (p) => {
 };
 
 /* Helper to normalize backend Order format to unified UI format */
-const normalizeOrder = (o) => {
+export const normalizeOrder = (o) => {
   if (!o) return null;
   const rawItems = o.items || o.orderItem || [];
   const items = rawItems.map((item, idx) => {
@@ -460,6 +460,9 @@ const normalizeOrder = (o) => {
       name: item.name || 'EdKart Verified Item',
       price: Number(item.price || 0),
       quantity: Number(item.quantity || 1),
+      fulfillmentStatus: item.fulfillmentStatus || o.status || 'PROCESSING',
+      deliveredAt: item.deliveredAt || null,
+      paymentCollected: Boolean(item.paymentCollected),
       imageUrl: rawImg || '/assets/products/iphone16_pro.jpg',
     };
   });
@@ -775,6 +778,16 @@ export const authService = {
     return res.data;
   },
 
+  sendProfilePasswordOtp: async () => {
+    const res = await apiClient.post('/profile/password/send-otp');
+    return res.data;
+  },
+
+  changeProfilePassword: async ({ otp, newPassword }) => {
+    const res = await apiClient.put('/profile/password', { otp: (otp || '').trim(), newPassword });
+    return res.data;
+  },
+
   getUsers: async () => {
     return getStored('users', INITIAL_USERS);
   },
@@ -837,6 +850,13 @@ export const paymentService = {
 
   recordRazorpayFailure: async (failurePayload) => {
     const res = await apiClient.post('/payments/razorpay/failure', failurePayload);
+    return res.data;
+  },
+};
+
+export const adminService = {
+  getAnalytics: async () => {
+    const res = await apiClient.get('/admin/analytics');
     return res.data;
   },
 };

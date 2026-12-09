@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { productService, orderService } from '../../services/ecommerceServices';
+import { useAuth } from '../../context/AuthContext';
+import {
+  useGetAdminAnalyticsQuery,
+  useGetAdminOrdersQuery,
+  useGetProductsQuery,
+} from '../../store/edkartApi';
 import { formatCurrency, formatDateTime, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -13,20 +17,27 @@ import {
   Plus,
   ArrowRight,
   Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 
 export const AdminDashboardPage = () => {
-  const [products, setProducts] = useState([]);
-  const [orders, setOrders] = useState([]);
+  const { user } = useAuth();
+  const productsQuery = useGetProductsQuery({});
+  const ordersQuery = useGetAdminOrdersQuery(user?.id);
+  const analyticsQuery = useGetAdminAnalyticsQuery(user?.id);
+  const products = productsQuery.data?.products || [];
+  const orders = ordersQuery.data || [];
+  const analytics = analyticsQuery.data;
+  const analyticsError = [productsQuery.error, ordersQuery.error, analyticsQuery.error]
+    .map((error) => error?.data?.message || error?.message)
+    .find(Boolean);
+  const refreshData = () => {
+    productsQuery.refetch();
+    ordersQuery.refetch();
+    analyticsQuery.refetch();
+  };
 
-  useEffect(() => {
-    Promise.all([productService.getProducts(), orderService.getOrders()]).then(([p, o]) => {
-      setProducts(p.products || []);
-      setOrders(o || []);
-    });
-  }, []);
-
-  const totalRevenue = orders.reduce((acc, o) => acc + (o.totalAmount || 0), 0);
+  const totalRevenue = analytics?.salesRevenue || 0;
   const lowStockProducts = products.filter((p) => p.stock <= 15);
 
   return (
@@ -46,6 +57,9 @@ export const AdminDashboardPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button variant="secondary" className="bg-white/10 hover:bg-white/20 text-white border-white/20" onClick={refreshData}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
+          </Button>
           <Link to="/admin/product-logs">
             <Button variant="secondary" className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40" leftIcon={<Sparkles className="w-4 h-4" />}>
               Product Insertion Logs
@@ -74,7 +88,32 @@ export const AdminDashboardPage = () => {
           <span className="text-2xl font-black text-slate-900 dark:text-white block font-mono">
             {formatCurrency(totalRevenue)}
           </span>
-          <span className="text-[11px] text-emerald-600 font-bold">+18.4% this week</span>
+          <span className="text-[11px] text-slate-400 font-semibold">Delivered sales, less completed refunds</span>
+        </div>
+
+        {analyticsError && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{analyticsError}</p>}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+            <span className="text-xs text-slate-500">Completed customer refunds</span>
+            <span className="text-xl font-black block">{formatCurrency(analytics?.completedRefunds || 0)}</span>
+          </div>
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+            <span className="text-xs text-slate-500">Gross profit</span>
+            <span className="text-xl font-black block">
+              {analytics?.grossProfit == null ? 'Cost data incomplete' : formatCurrency(analytics.grossProfit)}
+            </span>
+          </div>
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+            <span className="text-xs text-slate-500">Units in stock</span>
+            <span className="text-xl font-black block">{analytics?.totalStock ?? '—'}</span>
+          </div>
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+            <span className="text-xs text-slate-500">Inventory cost value</span>
+            <span className="text-xl font-black block">
+              {analytics?.inventoryValue == null ? 'Cost data incomplete' : formatCurrency(analytics.inventoryValue)}
+            </span>
+          </div>
         </div>
 
         <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">

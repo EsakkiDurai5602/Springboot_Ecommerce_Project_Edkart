@@ -127,6 +127,7 @@ public class OrderServices {
             }
 
             OrderItem orderItem = new OrderItem(unitPrice, product.getName(), quantity, imageUrl, product);
+            orderItem.setPaymentCollected(paymentVerified);
             order.getOrderItem().add(orderItem);
             totalItemAmount += unitPrice * quantity;
         }
@@ -139,6 +140,7 @@ public class OrderServices {
         double discount = request.getDiscount() != null ? request.getDiscount() : 0.0;
         order.setDiscount(discount);
         order.setTotalAmount(Math.max(0.0, totalItemAmount + taxAmount + shippingFee - discount));
+        allocateRefundableLineTotals(order, totalItemAmount);
 
         String orderNo = "EDK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         order.setOrderNo(orderNo);
@@ -153,6 +155,25 @@ public class OrderServices {
         }
 
         return new OrderCreated(orderNo);
+    }
+
+    private void allocateRefundableLineTotals(Order order, double itemSubtotal) {
+        List<OrderItem> items = order.getOrderItem();
+        double allocated = 0.0;
+        for (int index = 0; index < items.size(); index++) {
+            OrderItem item = items.get(index);
+            double lineSubtotal = item.getPrice() * item.getQuantity();
+            double lineTotal;
+            if (itemSubtotal <= 0.0) {
+                lineTotal = 0.0;
+            } else if (index == items.size() - 1) {
+                lineTotal = order.getTotalAmount() - allocated;
+            } else {
+                lineTotal = Math.round(order.getTotalAmount() * lineSubtotal / itemSubtotal * 100.0) / 100.0;
+            }
+            item.setLineTotal(lineTotal);
+            allocated += lineTotal;
+        }
     }
 
     // Backward compatibility for legacy tests and API calls

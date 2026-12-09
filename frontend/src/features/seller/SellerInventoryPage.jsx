@@ -6,18 +6,24 @@ import { formatCurrency } from '../../utils/formatters';
 export const SellerInventoryPage = () => {
   const [products, setProducts] = useState([]);
   const [stockInputs, setStockInputs] = useState({});
+  const [costInputs, setCostInputs] = useState({});
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
+  const [error, setError] = useState('');
+  const [costUpdatingId, setCostUpdatingId] = useState(null);
 
   useEffect(() => {
     sellerService.getProducts().then((res) => {
       setProducts(res || []);
       const inputs = {};
+      const costs = {};
       (res || []).forEach((p) => {
         inputs[p.id] = p.stock;
+        costs[p.id] = p.costPrice ?? '';
       });
       setStockInputs(inputs);
+      setCostInputs(costs);
       setLoading(false);
     });
   }, []);
@@ -39,6 +45,24 @@ export const SellerInventoryPage = () => {
     }
   };
 
+  const handleUpdateCost = async (productId) => {
+    const rawCost = costInputs[productId];
+    if (rawCost === '' || rawCost === undefined || Number(rawCost) < 0) {
+      setError('Enter a non-negative unit cost before saving.');
+      return;
+    }
+    setError('');
+    setCostUpdatingId(productId);
+    try {
+      const updated = await sellerService.updateProduct(productId, { costPrice: Number(rawCost) });
+      setProducts((current) => current.map((product) => product.id === productId ? updated : product));
+    } catch (requestError) {
+      setError(requestError.message || 'Could not save this unit cost.');
+    } finally {
+      setCostUpdatingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -52,6 +76,7 @@ export const SellerInventoryPage = () => {
           <span>{successMsg}</span>
         </div>
       )}
+      {error && <div role="alert" className="p-3 rounded-xl bg-red-50 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
 
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">Loading inventory...</div>
@@ -62,6 +87,7 @@ export const SellerInventoryPage = () => {
               <tr>
                 <th className="p-4">Product Details</th>
                 <th className="p-4">Unit Price</th>
+                <th className="p-4">Unit Cost (private)</th>
                 <th className="p-4">Current Stock</th>
                 <th className="p-4">Update Level</th>
                 <th className="p-4 text-right">Actions</th>
@@ -75,6 +101,26 @@ export const SellerInventoryPage = () => {
                     <span className="text-[10px] text-slate-400">{p.category}</span>
                   </td>
                   <td className="p-4 text-slate-600 dark:text-slate-300 font-bold">{formatCurrency(p.price)}</td>
+                  <td className="p-4">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        aria-label={`Unit cost for ${p.name}`}
+                        value={costInputs[p.id] ?? ''}
+                        onChange={(e) => setCostInputs({ ...costInputs, [p.id]: e.target.value })}
+                        className="w-28 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                      />
+                      <button
+                        onClick={() => handleUpdateCost(p.id)}
+                        disabled={costUpdatingId === p.id}
+                        className="px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold disabled:opacity-50"
+                      >
+                        {costUpdatingId === p.id ? 'Saving' : 'Save'}
+                      </button>
+                    </div>
+                  </td>
                   <td className="p-4">
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${

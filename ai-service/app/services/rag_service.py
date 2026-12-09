@@ -10,6 +10,7 @@ from app.services.intent_classifier import intent_classifier
 from app.services.conversation_manager import conversation_manager
 from app.tools.customer_tools import customer_tools
 from app.tools.seller_tools import seller_tools
+from app.tools.admin_tools import admin_tools
 from app.prompts.system_prompts import CUSTOMER_SYSTEM_PROMPT, SELLER_SYSTEM_PROMPT
 
 class RAGService:
@@ -50,7 +51,48 @@ class RAGService:
         suggested_queries = []
 
         # 4. Dispatch Authorized Tool Operations
-        if user.role in ["SELLER", "ADMIN"] and intent.startswith("SELLER_"):
+        if user.role == "ADMIN" and intent.startswith("ADMIN_"):
+            if intent == "ADMIN_ANALYTICS":
+                tool_name = "get_platform_analytics"
+                tool_data = await admin_tools.get_platform_analytics()
+                grounded_context = self._format_admin_analytics(tool_data)
+                suggested_queries = ["Show pending refunds", "List customer accounts", "Which sellers have the most stock?"]
+            elif intent == "ADMIN_AFTER_SALES":
+                tool_name = "get_platform_after_sales"
+                tool_data = await admin_tools.get_after_sales()
+                grounded_context = self._format_after_sales_cases(
+                    tool_data.get("cases", []),
+                    error=tool_data.get("message") if tool_data.get("status") != "SUCCESS" else None,
+                    title="Marketplace returns, cancellations, and refunds",
+                )
+                suggested_queries = ["Show platform sales and profit", "List recent orders", "Show customer accounts"]
+            elif intent == "ADMIN_USERS":
+                tool_name = "get_platform_users"
+                tool_data = await admin_tools.get_users()
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = tool_data.get("message", "I couldn't retrieve account details.")
+                else:
+                    users = tool_data.get("users", [])
+                    grounded_context = f"There are {len(users)} registered account(s). " + "; ".join(
+                        f"{account.get('fullName', 'Unnamed account')} ({account.get('role', 'UNKNOWN')}, "
+                        f"{account.get('email', 'no email')}, phone {account.get('phone') or 'not provided'}, "
+                        f"location {', '.join(part for part in [account.get('city'), account.get('state')] if part) or 'not provided'})"
+                        for account in users[:20]
+                    )
+                suggested_queries = ["Show platform orders", "Show sales and gross profit"]
+            elif intent == "ADMIN_ORDERS":
+                tool_name = "get_platform_orders"
+                tool_data = await admin_tools.get_orders()
+                if tool_data.get("status") != "SUCCESS":
+                    grounded_context = tool_data.get("message", "I couldn't retrieve platform orders.")
+                else:
+                    grounded_context = self._format_order_history(
+                        tool_data.get("orders", []),
+                        title="Marketplace orders:",
+                    )
+                suggested_queries = ["Show pending refunds", "Summarize platform sales"]
+
+        elif user.role in ["SELLER", "ADMIN"] and intent.startswith("SELLER_"):
             if not user.seller_id:
                 resp_text = "Your account is not registered with an active seller profile."
                 conversation_manager.add_message(conv_id, user.user_id, "assistant", resp_text)
@@ -68,7 +110,10 @@ class RAGService:
                         f"Revenue ₹{analytics.get('totalRevenue', 0):,.2f}; "
                         f"{analytics.get('totalOrders', 0)} orders; "
                         f"{analytics.get('totalUnitsSold', 0)} units sold; "
-                        f"{analytics.get('lowStockItemsCount', 0)} low-stock products."
+                        f"{analytics.get('lowStockItemsCount', 0)} low-stock products; "
+                        f"{analytics.get('totalStock', 0)} units currently in stock; "
+                        f"inventory cost value {self._format_optional_currency(analytics.get('inventoryValue'))}; "
+                        f"gross profit {self._format_optional_currency(analytics.get('grossProfit'))}."
                     )
                     top_products = analytics.get("topProducts") or []
                     if top_products:
@@ -78,6 +123,16 @@ class RAGService:
                             for product in top_products
                         )
                 suggested_queries = ["Which of my products have low stock?", "Show my recent orders", "Update stock for a product"]
+
+            elif intent == "SELLER_AFTER_SALES":
+                tool_name = "get_my_after_sales"
+                tool_data = await seller_tools.get_my_after_sales(user.seller_id)
+                grounded_context = self._format_after_sales_cases(
+                    tool_data.get("cases", []),
+                    error=tool_data.get("message") if tool_data.get("status") != "SUCCESS" else None,
+                    title="Your store's cancellation, return, and refund requests",
+                )
+                suggested_queries = ["Show my sales and gross profit", "List my current stock", "Show my orders"]
 
             elif intent in ["SELLER_INVENTORY", "SELLER_PRODUCT_MANAGEMENT"]:
                 tool_name = "get_my_inventory"
@@ -146,6 +201,16 @@ class RAGService:
                 else:
                     grounded_context = self._format_cart_response(tool_data.get("cart", {}))
                 suggested_queries = ["Track my order", "Recommend accessories", "Find phones under ₹50,000"]
+
+            elif intent == "AFTER_SALES_HISTORY":
+                tool_name = "get_my_after_sales"
+                tool_data = await customer_tools.get_my_after_sales(user.user_id)
+                grounded_context = self._format_after_sales_cases(
+                    tool_data.get("cases", []),
+                    error=tool_data.get("message") if tool_data.get("status") != "SUCCESS" else None,
+                    title="Your returns, cancellations, and refunds",
+                )
+                suggested_queries = ["Track my latest order", "Show my order history", "What is the return policy?"]
 
             elif intent == "CART_ADD":
                 search_res = await customer_tools.search_public_products(
@@ -303,6 +368,12 @@ class RAGService:
             "SELLER_INVENTORY_UPDATE",
             "SELLER_ORDER_MANAGEMENT",
             "SELLER_ANALYTICS",
+            "SELLER_AFTER_SALES",
+            "AFTER_SALES_HISTORY",
+            "ADMIN_ANALYTICS",
+            "ADMIN_AFTER_SALES",
+            "ADMIN_USERS",
+            "ADMIN_ORDERS",
             "PRODUCT_SEARCH",
             "PRODUCT_DETAILS",
         }:
@@ -357,6 +428,90 @@ class RAGService:
             lines.append(line)
 
         lines.append(f"Subtotal: ₹{cart.get('subtotal', 0.0):,.2f}")
+        return "\n".join(lines)
+
+    @staticmethod
+    def _format_optional_currency(amount: Optional[float]) -> str:
+        if amount is None:
+            return "not available until cost prices are recorded"
+        return f"₹{amount:,.2f}"
+
+    @classmethod
+    def _format_admin_analytics(cls, result: Dict[str, Any]) -> str:
+        if result.get("status") != "SUCCESS":
+            return result.get("message", "I couldn't retrieve marketplace analytics.")
+        analytics = result.get("analytics", {})
+        profit = cls._format_optional_currency(analytics.get("grossProfit"))
+        inventory_value = cls._format_optional_currency(analytics.get("inventoryValue"))
+        lines = [
+            "EdKart marketplace summary:",
+            f"- Net sales revenue: ₹{analytics.get('salesRevenue', 0):,.2f}",
+            f"- Completed refunds: ₹{analytics.get('completedRefunds', 0):,.2f}",
+            f"- Gross profit: {profit}",
+            f"- Orders: {analytics.get('totalOrders', 0)}; products: {analytics.get('totalProducts', 0)}",
+            f"- Current stock: {analytics.get('totalStock', 0)} units; inventory cost value: {inventory_value}",
+        ]
+        sellers = analytics.get("sellers") or []
+        if sellers:
+            lines.append("Seller summary:")
+            lines.extend(
+                f"- {seller.get('businessName', 'Store')}: revenue "
+                f"₹{seller.get('salesRevenue', 0):,.2f}, gross profit "
+                f"{cls._format_optional_currency(seller.get('grossProfit'))}, "
+                f"stock {seller.get('totalStock', 0)} units"
+                for seller in sellers[:10]
+            )
+        return "\n".join(lines)
+
+    @classmethod
+    def _format_after_sales_cases(
+        cls,
+        cases: List[Dict[str, Any]],
+        error: Optional[str] = None,
+        title: str = "After-sales requests",
+    ) -> str:
+        if error:
+            return f"I couldn't retrieve the requests: {error}"
+        if not cases:
+            return "There are no return, cancellation, or refund requests in this account."
+
+        friendly_status = {
+            "REQUESTED": "waiting for seller review",
+            "APPROVED": "approved; next step is in progress",
+            "RETURN_RECEIVED": "return received; refund is being prepared",
+            "REFUND_PENDING": "refund is pending",
+            "REFUNDED": "refund completed; customer acknowledgment is pending",
+            "COMPLETED": "completed",
+            "REJECTED": "not approved",
+        }
+        lines = [f"{title} ({len(cases)}):"]
+        for case in cases[:10]:
+            kind = "return" if case.get("caseType") == "RETURN" else "cancellation"
+            items = ", ".join(
+                f"{item.get('name', 'Product')} × {item.get('quantity', 0)}"
+                for item in case.get("items", [])
+            ) or "item details unavailable"
+            status = str(case.get("status", "UNKNOWN")).upper()
+            line = (
+                f"- Order {case.get('orderNo', 'unknown')}: {kind} for {items}; "
+                f"status: {friendly_status.get(status, status.lower().replace('_', ' '))}."
+            )
+            if case.get("sellerName"):
+                line += f" Seller: {case['sellerName']}."
+            refund = case.get("refund")
+            if refund:
+                amount = refund.get("amount", 0) or 0
+                line += (
+                    f" Refund: ₹{amount:,.2f} ({str(refund.get('status', 'unknown')).lower().replace('_', ' ')}, "
+                    f"{refund.get('paymentMethod', 'payment method unavailable')})."
+                )
+                if refund.get("reference"):
+                    line += f" Reference: {refund['reference']}."
+                if refund.get("acknowledgedAt"):
+                    line += " You acknowledged the refund."
+            lines.append(line)
+        if len(cases) > 10:
+            lines.append(f"Showing the 10 most recent of {len(cases)} requests.")
         return "\n".join(lines)
 
     @staticmethod
@@ -478,6 +633,8 @@ class RAGService:
             f"Your catalog has {len(products)} product(s) and {total_stock} units in stock.",
             f"Low-stock products (10 units or fewer): {inventory.get('low_stock_count', 0)}; "
             f"out of stock: {inventory.get('out_of_stock_count', 0)}.",
+            f"Inventory cost value: {RAGService._format_optional_currency(inventory.get('inventory_cost_value'))}; "
+            f"products missing unit cost: {inventory.get('products_missing_cost', 0)}.",
             "Product stock:",
         ]
         for product in products:

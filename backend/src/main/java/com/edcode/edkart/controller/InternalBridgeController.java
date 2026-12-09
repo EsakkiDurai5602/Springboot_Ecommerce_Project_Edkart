@@ -12,6 +12,9 @@ import com.edcode.edkart.services.OrderServices;
 import com.edcode.edkart.services.PaymentAttemptService;
 import com.edcode.edkart.services.ProductServices;
 import com.edcode.edkart.services.SellerService;
+import com.edcode.edkart.services.AfterSalesService;
+import com.edcode.edkart.services.AuthService;
+import com.edcode.edkart.services.AdminAnalyticsService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +45,15 @@ public class InternalBridgeController {
 
     @Autowired
     private SellerService sellerService;
+
+    @Autowired
+    private AfterSalesService afterSalesService;
+
+    @Autowired
+    private AuthService authService;
+
+    @Autowired
+    private AdminAnalyticsService adminAnalyticsService;
 
     @Autowired
     private ProductServices productServices;
@@ -141,6 +153,14 @@ public class InternalBridgeController {
         return ResponseEntity.ok(paymentAttemptService.getAttemptsForUser(userId));
     }
 
+    @GetMapping("/users/{userId}/after-sales")
+    public ResponseEntity<List<AfterSalesCaseDto>> getUserAfterSales(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(afterSalesService.getCustomerCases(userId));
+    }
+
     @GetMapping("/users/{userId}/orders/{orderNo}")
     public ResponseEntity<Order> getUserOrderDetail(
             @RequestHeader(value = "X-Internal-Token", required = false) String token,
@@ -224,6 +244,48 @@ public class InternalBridgeController {
             @RequestParam(defaultValue = "ALL_TIME") String period) {
         validateInternalToken(token);
         return ResponseEntity.ok(sellerService.getSellerAnalytics(sellerId, period));
+    }
+
+    @GetMapping("/sellers/{sellerId}/after-sales")
+    public ResponseEntity<List<AfterSalesCaseDto>> getSellerAfterSales(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(afterSalesService.getSellerCases(sellerId));
+    }
+
+    // =========================================================================
+    // ADMIN BRIDGE ENDPOINTS (credential fields are never serialized)
+    // =========================================================================
+
+    @GetMapping("/admins/analytics")
+    public ResponseEntity<AdminAnalyticsDto> getAdminAnalytics(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(adminAnalyticsService.getPlatformAnalytics());
+    }
+
+    @GetMapping("/admins/after-sales")
+    public ResponseEntity<List<AfterSalesCaseDto>> getAdminAfterSales(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(afterSalesService.getAllCases());
+    }
+
+    @GetMapping("/admins/orders")
+    public ResponseEntity<List<Order>> getAdminOrders(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(orderServices.getAllOrders());
+    }
+
+    @GetMapping("/admins/users")
+    public ResponseEntity<List<UserDto>> getAdminUsers(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(userRepository.findAll().stream()
+                .map(authService::convertToDto)
+                .collect(Collectors.toList()));
     }
 
     // =========================================================================

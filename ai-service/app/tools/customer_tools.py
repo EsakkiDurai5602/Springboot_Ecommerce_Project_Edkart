@@ -76,6 +76,13 @@ class CustomerTools:
                 "message": f"Failed to retrieve your orders: {str(e)}"
             }
 
+    async def get_my_after_sales(self, user_id: int) -> Dict[str, Any]:
+        try:
+            cases = await backend_client.get_customer_after_sales(user_id)
+            return {"status": "SUCCESS", "cases_count": len(cases), "cases": cases}
+        except Exception as e:
+            return {"status": "ERROR", "message": f"Failed to retrieve your returns and refunds: {str(e)}"}
+
     async def track_my_order(self, user_id: int, order_no: str) -> Dict[str, Any]:
         try:
             order = await backend_client.get_order_detail(user_id, order_no)

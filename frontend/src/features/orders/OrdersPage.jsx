@@ -1,7 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { orderService, paymentService } from '../../services/ecommerceServices';
+import {
+  useAcknowledgeRefundMutation,
+  useGetCustomerCasesQuery,
+  useGetCustomerOrdersQuery,
+  useGetPaymentAttemptsQuery,
+  useRequestAfterSalesCaseMutation,
+} from '../../store/edkartApi';
 import { formatCurrency, formatDateTime, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -18,44 +24,63 @@ import {
 
 export const OrdersPage = () => {
   const { isAuthenticated, user } = useAuth();
-  const [orders, setOrders] = useState([]);
-  const [paymentAttempts, setPaymentAttempts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [refreshKey, setRefreshKey] = useState(0);
+  const skipPrivateQueries = !isAuthenticated || !user?.id;
+  const ordersQuery = useGetCustomerOrdersQuery(user?.id, { skip: skipPrivateQueries });
+  const paymentAttemptsQuery = useGetPaymentAttemptsQuery(user?.id, { skip: skipPrivateQueries });
+  const afterSalesQuery = useGetCustomerCasesQuery(user?.id, { skip: skipPrivateQueries });
+  const orders = ordersQuery.data || [];
+  const paymentAttempts = paymentAttemptsQuery.data || [];
+  const afterSalesCases = afterSalesQuery.data || [];
+  const loading = isAuthenticated
+    && (ordersQuery.isLoading || paymentAttemptsQuery.isLoading || afterSalesQuery.isLoading);
+  const loadError = [ordersQuery.error, paymentAttemptsQuery.error, afterSalesQuery.error]
+    .map((error) => error?.data?.message || error?.message)
+    .find(Boolean) || '';
+  const refreshing = ordersQuery.isFetching || paymentAttemptsQuery.isFetching || afterSalesQuery.isFetching;
+  const refreshData = () => {
+    ordersQuery.refetch();
+    paymentAttemptsQuery.refetch();
+    afterSalesQuery.refetch();
+  };
+  const [requestDraft, setRequestDraft] = useState(null);
+  const [actionError, setActionError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
+  const [requestCase, { isLoading: requestBusy }] = useRequestAfterSalesCaseMutation();
+  const [acknowledgeRefundRequest] = useAcknowledgeRefundMutation();
   const visiblePaymentAttempts = paymentAttempts.filter(
     (attempt) => String(attempt.status).toUpperCase() !== 'PAID'
   );
 
-  useEffect(() => {
-    let active = true;
-    if (!isAuthenticated) {
-      setOrders([]);
-      setPaymentAttempts([]);
-      setLoading(false);
-      return () => {
-        active = false;
-      };
+  const submitAfterSalesRequest = async (event) => {
+    event.preventDefault();
+    if (!requestDraft) return;
+    setActionError('');
+    setActionMessage('');
+    try {
+      await requestCase({
+        orderNo: requestDraft.orderNo,
+        caseType: requestDraft.caseType,
+        reasonCode: requestDraft.reasonCode,
+        customerNote: requestDraft.customerNote,
+        items: [{ orderItemId: requestDraft.orderItemId, quantity: Number(requestDraft.quantity) }],
+      }).unwrap();
+      setRequestDraft(null);
+      setActionMessage(requestDraft.caseType === 'RETURN'
+        ? 'Your return request was sent to the seller.'
+        : 'Your cancellation request was sent to the seller.');
+    } catch (error) {
+      setActionError(error?.data?.message || error.message || 'We could not submit your request. Please try again.');
     }
-    setLoading(true);
-    setLoadError('');
-    Promise.all([orderService.getOrders(), paymentService.getMyAttempts()])
-      .then(([orderResults, attemptResults]) => {
-        if (active) {
-          setOrders(orderResults || []);
-          setPaymentAttempts(attemptResults || []);
-        }
-      })
-      .catch((err) => {
-        if (active) setLoadError(err.message || 'We could not load your orders. Please try again.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isAuthenticated, user?.id, refreshKey]);
+  };
+
+  const acknowledgeRefund = async (caseId) => {
+    setActionError('');
+    try {
+      await acknowledgeRefundRequest(caseId).unwrap();
+    } catch (error) {
+      setActionError(error?.data?.message || error.message || 'Could not acknowledge this refund yet.');
+    }
+  };
 
   if (!isAuthenticated) {
     return (
@@ -93,9 +118,9 @@ export const OrdersPage = () => {
           <Button
             variant="secondary"
             size="sm"
-            disabled={loading}
-            onClick={() => setRefreshKey((current) => current + 1)}
-            leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
+            disabled={refreshing}
+            onClick={refreshData}
+            leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />}
           >
             Refresh
           </Button>
@@ -105,7 +130,7 @@ export const OrdersPage = () => {
       {loadError ? (
         <div role="alert" className="p-8 text-center rounded-3xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900 space-y-4 max-w-lg mx-auto">
           <p className="text-sm text-red-700 dark:text-red-300">{loadError}</p>
-          <Button variant="secondary" onClick={() => setRefreshKey((current) => current + 1)}>
+          <Button variant="secondary" onClick={refreshData}>
             Try again
           </Button>
         </div>
@@ -124,6 +149,8 @@ export const OrdersPage = () => {
         </div>
       ) : (
         <div className="space-y-6">
+          {actionMessage && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{actionMessage}</p>}
+          {actionError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{actionError}</p>}
           {visiblePaymentAttempts.map((attempt, index) => (
             <div
               key={attempt.razorpayOrderId || index}
@@ -193,6 +220,8 @@ export const OrdersPage = () => {
                   variant={
                     ord.orderStatus === 'DELIVERED'
                       ? 'success'
+                      : ord.orderStatus === 'CANCELLED' || ord.orderStatus === 'RETURNED'
+                      ? 'danger'
                       : ord.orderStatus === 'SHIPPED'
                       ? 'brand'
                       : 'warning'
@@ -200,14 +229,14 @@ export const OrdersPage = () => {
                   size="md"
                   dot
                 >
-                  {ord.orderStatus === 'PROCESSING' ? 'Processing' : ord.orderStatus === 'SHIPPED' ? 'On the way' : ord.orderStatus === 'DELIVERED' ? 'Delivered' : ord.orderStatus}
+                  {ord.orderStatus === 'PROCESSING' ? 'Processing' : ord.orderStatus === 'SHIPPED' ? 'On the way' : ord.orderStatus === 'DELIVERED' ? 'Delivered' : ord.orderStatus === 'CANCELLED' ? 'Cancelled' : ord.orderStatus}
                 </Badge>
               </div>
 
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-500">
                 <span>
                   Payment: <strong className={ord.paymentStatus === 'PAID' ? 'text-emerald-600 dark:text-emerald-400' : ord.paymentStatus === 'FAILED' ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-300'}>
-                    {ord.paymentStatus === 'PAID' ? 'Paid' : ord.paymentStatus === 'PENDING' ? 'Pending' : ord.paymentStatus === 'FAILED' ? 'Failed' : 'Status unavailable'}
+                    {ord.paymentStatus === 'PAID' ? 'Paid' : ord.paymentStatus === 'PARTIALLY_REFUNDED' ? 'Partially refunded' : ord.paymentStatus === 'REFUNDED' ? 'Refunded' : ord.paymentStatus === 'PENDING' ? 'Pending' : ord.paymentStatus === 'FAILED' ? 'Failed' : 'Status unavailable'}
                   </strong>
                 </span>
               </div>
@@ -232,6 +261,33 @@ export const OrdersPage = () => {
                           </h4>
                         </Link>
                         <p className="text-[11px] text-slate-400 mt-0.5">Quantity: {item.quantity}</p>
+                        <div className="flex items-center gap-3 mt-1">
+                          <span className="text-[10px] text-slate-500">
+                            {item.fulfillmentStatus === 'DELIVERED' ? 'Delivered' : item.fulfillmentStatus === 'SHIPPED' ? 'Shipped' : item.fulfillmentStatus === 'CANCELLED' ? 'Cancelled' : item.fulfillmentStatus === 'RETURNED' ? 'Returned' : item.fulfillmentStatus === 'CANCEL_REQUESTED' ? 'Cancellation requested' : 'Processing'}
+                          </span>
+                          {item.fulfillmentStatus === 'PROCESSING' && (
+                            <button
+                              className="text-[10px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                              onClick={() => {
+                                setActionError('');
+                                setRequestDraft({ orderNo: ord.orderNumber, orderItemId: item.id, quantity: item.quantity, caseType: 'CANCELLATION', reasonCode: 'CHANGED_MIND', customerNote: '' });
+                              }}
+                            >
+                              Request cancellation
+                            </button>
+                          )}
+                          {item.fulfillmentStatus === 'DELIVERED' && (
+                            <button
+                              className="text-[10px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                              onClick={() => {
+                                setActionError('');
+                                setRequestDraft({ orderNo: ord.orderNumber, orderItemId: item.id, quantity: item.quantity, caseType: 'RETURN', reasonCode: 'OTHER', customerNote: '' });
+                              }}
+                            >
+                              Start return
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                     <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
@@ -262,6 +318,62 @@ export const OrdersPage = () => {
               </div>
             </div>
           ))}
+          {afterSalesCases.length > 0 && (
+            <section className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+              <h2 className="font-bold text-slate-900 dark:text-white">Returns, cancellations & refunds</h2>
+              {afterSalesCases.map((item) => (
+                <article key={item.id} className="border-t border-slate-100 dark:border-slate-800 pt-4 text-xs space-y-2">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <strong>{item.caseType === 'RETURN' ? 'Return' : 'Cancellation'} · {item.orderNo}</strong>
+                    <span className="font-semibold">{item.status.replaceAll('_', ' ')}</span>
+                  </div>
+                  <p className="text-slate-500">{item.items?.map((line) => `${line.name} × ${line.quantity}`).join(', ')} · Seller: {item.sellerName}</p>
+                  {item.refund && (
+                    <p className="text-slate-600 dark:text-slate-300">
+                      Refund {formatCurrency(item.refund.amount)} · {item.refund.status.replaceAll('_', ' ')}
+                      {item.refund.reference ? ` · Ref: ${item.refund.reference}` : ''}
+                    </p>
+                  )}
+                  {item.refund?.status === 'COMPLETED' && !item.refund.acknowledgedAt && (
+                    <Button size="sm" onClick={() => acknowledgeRefund(item.id)}>Acknowledge refund</Button>
+                  )}
+                  {item.refund?.acknowledgedAt && <p className="text-emerald-600">Refund acknowledged</p>}
+                </article>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+      {requestDraft && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 p-4 flex items-center justify-center">
+          <form onSubmit={submitAfterSalesRequest} className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+            <div>
+              <h2 className="font-bold text-lg text-slate-900 dark:text-white">{requestDraft.caseType === 'RETURN' ? 'Request a return' : 'Request a cancellation'}</h2>
+              <p className="text-xs text-slate-500 mt-1">Requests are reviewed by the seller. Return requests must be made within 7 days of delivery.</p>
+            </div>
+            <label className="block text-xs font-semibold">
+              Reason
+              <select value={requestDraft.reasonCode} onChange={(event) => setRequestDraft({ ...requestDraft, reasonCode: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">
+                <option value="CHANGED_MIND">Changed my mind</option>
+                <option value="DAMAGED">Item arrived damaged</option>
+                <option value="WRONG_ITEM">Received the wrong item</option>
+                <option value="NOT_AS_DESCRIBED">Not as described</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold">
+              Quantity
+              <input type="number" min="1" max={requestDraft.quantity} value={requestDraft.quantity} onChange={(event) => setRequestDraft({ ...requestDraft, quantity: event.target.value })} required className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Note (optional)
+              <textarea value={requestDraft.customerNote} onChange={(event) => setRequestDraft({ ...requestDraft, customerNote: event.target.value })} maxLength={1000} rows="3" className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setRequestDraft(null)}>Close</Button>
+              <Button type="submit" disabled={requestBusy}>{requestBusy ? 'Submitting...' : 'Submit request'}</Button>
+            </div>
+          </form>
         </div>
       )}
     </div>

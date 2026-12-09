@@ -7,8 +7,12 @@ import com.edcode.edkart.entity.User;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.PaymentAttemptService;
 import com.edcode.edkart.services.RazorpayService;
+import com.edcode.edkart.services.AfterSalesService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +28,11 @@ public class PaymentController {
 
     @Autowired
     private PaymentAttemptService paymentAttemptService;
+
+    @Autowired
+    private AfterSalesService afterSalesService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public static class RazorpayFailureRequest {
         private String razorpayOrderId;
@@ -136,5 +145,27 @@ public class PaymentController {
             return ResponseEntity.status(401).build();
         }
         return ResponseEntity.ok(paymentAttemptService.getAttemptsForUser(principal.getId()));
+    }
+
+    @PostMapping("/razorpay/webhook")
+    public ResponseEntity<Void> receiveRazorpayWebhook(
+            @RequestBody String rawBody,
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
+            @RequestHeader(value = "x-razorpay-event-id", required = false) String eventId) {
+        if (!razorpayService.verifyRefundWebhookSignature(rawBody, signature)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        try {
+            JsonNode payload = objectMapper.readTree(rawBody);
+            String eventType = payload.path("event").asText("");
+            if (!eventType.startsWith("refund.")) {
+                return ResponseEntity.ok().build();
+            }
+            String refundId = payload.path("payload").path("refund").path("entity").path("id").asText("");
+            afterSalesService.handleRefundWebhook(eventId, eventType, refundId);
+            return ResponseEntity.ok().build();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 }

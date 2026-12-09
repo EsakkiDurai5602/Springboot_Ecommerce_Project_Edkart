@@ -13,6 +13,12 @@ public class SellerAnalyticsDto {
     private Integer lowStockItemsCount;
     private String period;
     private List<Map<String, Object>> topProducts = new ArrayList<>();
+    private Integer totalProducts;
+    private Integer totalStock;
+    private Double inventoryValue;
+    private Double grossProfit;
+    private Boolean costDataComplete;
+    private Integer productsMissingCost;
 
     public SellerAnalyticsDto() {
     }
@@ -91,4 +97,17 @@ public class SellerAnalyticsDto {
     public void setTopProducts(List<Map<String, Object>> topProducts) {
         this.topProducts = topProducts;
     }
+
+    public Integer getTotalProducts() { return totalProducts; }
+    public void setTotalProducts(Integer totalProducts) { this.totalProducts = totalProducts; }
+    public Integer getTotalStock() { return totalStock; }
+    public void setTotalStock(Integer totalStock) { this.totalStock = totalStock; }
+    public Double getInventoryValue() { return inventoryValue; }
+    public void setInventoryValue(Double inventoryValue) { this.inventoryValue = inventoryValue; }
+    public Double getGrossProfit() { return grossProfit; }
+    public void setGrossProfit(Double grossProfit) { this.grossProfit = grossProfit; }
+    public Boolean getCostDataComplete() { return costDataComplete; }
+    public void setCostDataComplete(Boolean costDataComplete) { this.costDataComplete = costDataComplete; }
+    public Integer getProductsMissingCost() { return productsMissingCost; }
+    public void setProductsMissingCost(Integer productsMissingCost) { this.productsMissingCost = productsMissingCost; }
 }

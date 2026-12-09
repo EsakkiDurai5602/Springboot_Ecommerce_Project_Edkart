@@ -10,6 +10,7 @@ public class ProductDto {
     private String name;
 
     private Double price;
+    private Double costPrice;
 
     private String seller;
     private Long sellerId;
@@ -73,6 +74,10 @@ public class ProductDto {
         return price;
     }
 
+    public Double getCostPrice() {
+        return costPrice;
+    }
+
     public String getSeller() {
         return seller;
     }
@@ -115,6 +120,10 @@ public class ProductDto {
 
     public void setPrice(Double price) {
         this.price = price;
+    }
+
+    public void setCostPrice(Double costPrice) {
+        this.costPrice = costPrice;
     }
 
     public void setSeller(String seller) {

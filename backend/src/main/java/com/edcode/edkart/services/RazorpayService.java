@@ -35,6 +35,9 @@ public class RazorpayService {
     @Value("${razorpay.key-secret:}")
     private String keySecret;
 
+    @Value("${razorpay.webhook-secret:}")
+    private String webhookSecret;
+
     @Value("${razorpay.enabled:true}")
     private boolean razorpayEnabled;
 
@@ -214,6 +217,55 @@ public class RazorpayService {
             );
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    public Map<String, Object> createRefund(String paymentId, double amountInr, String caseReference) {
+        if (!isConfigured()) {
+        throw new IllegalStateException("Razorpay is not configured; refund remains pending.");
+        }
+        if (paymentId == null || paymentId.isBlank()) {
+        throw new IllegalArgumentException("The original Razorpay payment ID is missing.");
+        }
+
+        String authRaw = keyId.trim() + ":" + keySecret.trim();
+        String basicAuth = "Basic " + Base64.getEncoder().encodeToString(authRaw.getBytes(StandardCharsets.UTF_8));
+        Map<String, Object> body = Map.of(
+            "amount", Math.round(amountInr * 100.0),
+            "speed", "normal",
+            "receipt", caseReference,
+            "notes", Map.of("after_sales_case", caseReference)
+        );
+
+        return RestClient.create().post()
+            .uri("https://api.razorpay.com/v1/payments/{paymentId}/refund", paymentId)
+            .header(HttpHeaders.AUTHORIZATION, basicAuth)
+            .header("X-Refund-Idempotency", "edkart-refund-" + caseReference)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+    }
+
+    public boolean verifyRefundWebhookSignature(String rawBody, String providedSignature) {
+        if (webhookSecret == null || webhookSecret.isBlank()
+            || rawBody == null || providedSignature == null || providedSignature.isBlank()) {
+        return false;
+        }
+        try {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        SecretKeySpec secretKey = new SecretKeySpec(webhookSecret.trim().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        mac.init(secretKey);
+        byte[] digest = mac.doFinal(rawBody.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            hex.append(String.format("%02x", b));
+        }
+        return MessageDigest.isEqual(
+                hex.toString().getBytes(StandardCharsets.UTF_8),
+                providedSignature.trim().toLowerCase().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+        return false;
         }
     }
 }

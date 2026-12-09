@@ -2,10 +2,14 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { Provider } from 'react-redux';
 import apiClient from '../services/apiClient';
 import { authService, addressService, paymentService } from '../services/ecommerceServices';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider, useCart } from '../context/CartContext';
+import { edkartApi } from '../store/edkartApi';
+import { store } from '../store/store';
+import { ReduxSessionReset } from '../store/ReduxSessionReset';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
@@ -27,6 +31,7 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    store.dispatch(edkartApi.util.resetApiState());
   });
 
   it('requests Amazon SES signup OTP and completes OTP-verified registration', async () => {
@@ -156,7 +161,8 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
           totalItems: 1,
           subtotal: 50000,
         }
-        : [
+        : path === '/orders/my-orders'
+          ? [
           {
             id: 701,
             orderNumber: 'ORD-USER1-701',
@@ -165,7 +171,8 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
             orderDate: '2026-12-09T10:00:00Z',
             orderItems: [],
           },
-        ],
+          ]
+        : [],
     }));
     apiClient.post.mockResolvedValue({
       data: {
@@ -199,13 +206,16 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     };
 
     render(
-      <MemoryRouter>
-        <AuthProvider>
-          <CartProvider>
-            <LogoutTester />
-          </CartProvider>
-        </AuthProvider>
-      </MemoryRouter>
+      <Provider store={store}>
+        <ReduxSessionReset />
+        <MemoryRouter>
+          <AuthProvider>
+            <CartProvider>
+              <LogoutTester />
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
     );
 
     await waitFor(() => {
@@ -221,17 +231,20 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     expect(screen.getByTestId('cart-count').textContent).toBe('0');
     expect(screen.queryByText('ORD-USER1-701')).not.toBeInTheDocument();
     expect(screen.getByText(/sign in to view your orders/i)).toBeInTheDocument();
+    expect(Object.keys(store.getState().edkartApi.queries)).toHaveLength(0);
   });
 
   it('blocks checkout when signed out and shows Sign In / Sign Up options on SignedOutPage', () => {
     const { unmount } = render(
-      <MemoryRouter>
-        <AuthProvider>
-          <CartProvider>
-            <CheckoutPage />
-          </CartProvider>
-        </AuthProvider>
-      </MemoryRouter>
+      <Provider store={store}>
+        <MemoryRouter>
+          <AuthProvider>
+            <CartProvider>
+              <CheckoutPage />
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
     );
 
     expect(screen.getByText(/sign in required to buy/i)).toBeInTheDocument();

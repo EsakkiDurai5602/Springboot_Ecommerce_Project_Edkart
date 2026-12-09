@@ -92,6 +92,7 @@ public class ProductServices {
         Product product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Product not found"));
         product.setName(productDetails.getName());
         product.setPrice(productDetails.getPrice());
+        product.setCostPrice(productDetails.getCostPrice());
         product.setCategory(productDetails.getCategory());
         product.setDescription(productDetails.getDescription());
         product.setSeller(productDetails.getSeller());

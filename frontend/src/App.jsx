@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Provider } from 'react-redux';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -25,6 +26,7 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SignedOutPage } from './features/auth/SignedOutPage';
 import { AddressesPage } from './features/addresses/AddressesPage';
+import { ProfilePage } from './features/profile/ProfilePage';
 
 // Admin Pages
 import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
@@ -41,14 +43,18 @@ import { SellerOrdersPage } from './features/seller/SellerOrdersPage';
 
 // System
 import { NotFoundPage } from './features/system/NotFoundPage';
+import { ReduxSessionReset } from './store/ReduxSessionReset';
+import { store } from './store/store';
 
 export const App = () => {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <CartProvider>
-          <ToastProvider>
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Provider store={store}>
+      <ReduxSessionReset />
+      <ThemeProvider>
+        <AuthProvider>
+          <CartProvider>
+            <ToastProvider>
+              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <Routes>
                 {/* Public Storefront Routes */}
                 <Route element={<StoreLayout />}>
@@ -64,6 +70,7 @@ export const App = () => {
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/signed-out" element={<SignedOutPage />} />
                   <Route path="/addresses" element={<AddressesPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
                 </Route>
 
                 {/* Operations Admin Portal Routes */}
@@ -92,11 +99,12 @@ export const App = () => {
                 {/* Fallback 404 */}
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
-            </BrowserRouter>
-          </ToastProvider>
-        </CartProvider>
-      </AuthProvider>
-    </ThemeProvider>
+              </BrowserRouter>
+            </ToastProvider>
+          </CartProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </Provider>
   );
 };
 

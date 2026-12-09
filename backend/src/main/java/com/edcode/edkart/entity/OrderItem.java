@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 public class OrderItem {
     @Id
@@ -14,6 +16,13 @@ public class OrderItem {
     private Integer quantity;
     private String image;
     private Double price;
+    private Double costPrice;
+    private Double lineTotal;
+    private String fulfillmentStatus = "PROCESSING";
+    private LocalDateTime deliveredAt;
+    private Boolean paymentCollected = false;
+    private Integer cancelledQuantity = 0;
+    private Integer returnedQuantity = 0;
 
     @ManyToOne
     @JoinColumn(name = "product_id")
@@ -38,6 +47,68 @@ public class OrderItem {
 
     public void setPrice(Double price) {
         this.price = price;
+    }
+
+    @JsonIgnore
+    public Double getCostPrice() {
+        return costPrice;
+    }
+
+    public void setCostPrice(Double costPrice) {
+        this.costPrice = costPrice;
+    }
+
+    public Double getLineTotal() {
+        return lineTotal;
+    }
+
+    public void setLineTotal(Double lineTotal) {
+        this.lineTotal = lineTotal;
+    }
+
+    public String getFulfillmentStatus() {
+        return fulfillmentStatus;
+    }
+
+    public void setFulfillmentStatus(String fulfillmentStatus) {
+        this.fulfillmentStatus = fulfillmentStatus;
+    }
+
+    public LocalDateTime getDeliveredAt() {
+        return deliveredAt;
+    }
+
+    public void setDeliveredAt(LocalDateTime deliveredAt) {
+        this.deliveredAt = deliveredAt;
+    }
+
+    public Boolean getPaymentCollected() {
+        return paymentCollected;
+    }
+
+    public void setPaymentCollected(Boolean paymentCollected) {
+        this.paymentCollected = paymentCollected;
+    }
+
+    public Integer getCancelledQuantity() {
+        return cancelledQuantity == null ? 0 : cancelledQuantity;
+    }
+
+    public void setCancelledQuantity(Integer cancelledQuantity) {
+        this.cancelledQuantity = cancelledQuantity;
+    }
+
+    public Integer getReturnedQuantity() {
+        return returnedQuantity == null ? 0 : returnedQuantity;
+    }
+
+    public void setReturnedQuantity(Integer returnedQuantity) {
+        this.returnedQuantity = returnedQuantity;
+    }
+
+    @JsonProperty("fulfillableQuantity")
+    public Integer getFulfillableQuantity() {
+        return Math.max(0, quantity - getCancelledQuantity());
     }
 
     public String getName() {
@@ -88,6 +159,7 @@ public class OrderItem {
         this.quantity = quantity;
         this.image = image;
         this.product = product;
+        this.costPrice = product != null ? product.getCostPrice() : null;
     }
 
 

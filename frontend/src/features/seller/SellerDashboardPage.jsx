@@ -1,4 +1,3 @@
-import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   TrendingUp,
@@ -11,28 +10,36 @@ import {
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
-import { sellerService } from '../../services/sellerService';
+import { useAuth } from '../../context/AuthContext';
+import {
+  useGetSellerAnalyticsQuery,
+  useGetSellerOrdersQuery,
+  useGetSellerProductsQuery,
+} from '../../store/edkartApi';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
 
 export const SellerDashboardPage = () => {
-  const [analytics, setAnalytics] = useState(null);
-  const [products, setProducts] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    Promise.all([
-      sellerService.getAnalytics().catch(() => ({ totalRevenue: 0, totalOrders: 0, totalUnitsSold: 0, lowStockItemsCount: 0 })),
-      sellerService.getProducts().catch(() => []),
-      sellerService.getOrders().catch(() => []),
-    ]).then(([analyticsData, productsData, ordersData]) => {
-      setAnalytics(analyticsData);
-      setProducts(productsData);
-      setOrders(ordersData);
-      setLoading(false);
-    });
-  }, []);
+  const { user } = useAuth();
+  const sellerId = user?.id;
+  const analyticsQuery = useGetSellerAnalyticsQuery(
+    { sellerId, period: 'ALL_TIME' },
+    { skip: !sellerId }
+  );
+  const productsQuery = useGetSellerProductsQuery(sellerId, { skip: !sellerId });
+  const ordersQuery = useGetSellerOrdersQuery(sellerId, { skip: !sellerId });
+  const analytics = analyticsQuery.data;
+  const products = productsQuery.data || [];
+  const orders = ordersQuery.data || [];
+  const loading = analyticsQuery.isLoading || productsQuery.isLoading || ordersQuery.isLoading;
+  const error = [analyticsQuery.error, productsQuery.error, ordersQuery.error]
+    .map((item) => item?.data?.message || item?.message)
+    .find(Boolean);
+  const refreshData = () => {
+    analyticsQuery.refetch();
+    productsQuery.refetch();
+    ordersQuery.refetch();
+  };
 
   if (loading) {
     return (
@@ -48,6 +55,14 @@ export const SellerDashboardPage = () => {
 
   return (
     <div className="space-y-8">
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <span>{error}</span>
+          <Button variant="secondary" size="sm" onClick={refreshData}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry
+          </Button>
+        </div>
+      )}
       {/* Welcome Banner with AI Assistant Callout */}
       <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 text-white shadow-xl">
         <div className="relative z-10 max-w-2xl space-y-3">
@@ -69,6 +84,28 @@ export const SellerDashboardPage = () => {
               </Button>
             </Link>
           </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <p className="text-xs font-bold uppercase text-slate-500">Gross profit</p>
+          <p className="mt-2 text-xl font-black text-slate-900 dark:text-white">
+            {analytics?.grossProfit == null ? 'Cost data incomplete' : formatCurrency(analytics.grossProfit)}
+          </p>
+          {analytics?.grossProfit == null && <p className="text-[11px] text-amber-600 mt-1">Add unit cost for sold items to calculate profit.</p>}
+        </div>
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <p className="text-xs font-bold uppercase text-slate-500">Units in stock</p>
+          <p className="mt-2 text-xl font-black text-slate-900 dark:text-white">{analytics?.totalStock ?? 0}</p>
+          <p className="text-[11px] text-slate-500 mt-1">{analytics?.totalProducts ?? products.length} catalog products</p>
+        </div>
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <p className="text-xs font-bold uppercase text-slate-500">Inventory cost value</p>
+          <p className="mt-2 text-xl font-black text-slate-900 dark:text-white">
+            {analytics?.inventoryValue == null ? 'Cost data incomplete' : formatCurrency(analytics.inventoryValue)}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Based on seller-entered unit costs</p>
         </div>
       </div>
 

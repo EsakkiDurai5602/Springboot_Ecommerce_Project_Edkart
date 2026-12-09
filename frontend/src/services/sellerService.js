@@ -41,6 +41,36 @@ export const sellerService = {
     return res.data;
   },
 
+  confirmCodCollection: async (orderNo) => {
+    const res = await apiClient.post(`/seller/orders/${orderNo}/collect-cod`);
+    return res.data;
+  },
+
+  getAfterSalesCases: async () => {
+    const res = await apiClient.get('/seller/after-sales');
+    return res.data || [];
+  },
+
+  decideAfterSalesCase: async (caseId, approved, note = '') => {
+    const res = await apiClient.put(`/seller/after-sales/${caseId}/decision`, { approved, note });
+    return res.data;
+  },
+
+  receiveReturn: async (caseId, restock, note = '') => {
+    const res = await apiClient.put(`/seller/after-sales/${caseId}/received`, { restock, note });
+    return res.data;
+  },
+
+  recordCodRefund: async (caseId, refundReference) => {
+    const res = await apiClient.post(`/seller/after-sales/${caseId}/cod-refund`, { refundReference });
+    return res.data;
+  },
+
+  retryRefund: async (caseId) => {
+    const res = await apiClient.post(`/seller/after-sales/${caseId}/refund/retry`);
+    return res.data;
+  },
+
   getAnalytics: async (period = 'ALL_TIME') => {
     const res = await apiClient.get(`/seller/analytics?period=${period}`);
     return res.data;

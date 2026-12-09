@@ -20,6 +20,8 @@ def test_customer_intents():
     ) == "ORDER_PAYMENT"
     assert intent_classifier.classify("Find wireless noise cancelling headphones", "USER") == "PRODUCT_SEARCH"
     assert intent_classifier.classify("Compare Apple Watch and Galaxy Watch", "USER") == "PRODUCT_COMPARISON"
+    assert intent_classifier.classify("What is the status of my refund?", "USER") == "AFTER_SALES_HISTORY"
+    assert intent_classifier.classify("What is the return policy?", "USER") == "GENERAL_EDKART_FAQ"
 
 def test_seller_intents():
     assert intent_classifier.classify("Show my revenue summary for this month", "SELLER") == "SELLER_ANALYTICS"
@@ -29,3 +31,10 @@ def test_seller_intents():
     assert intent_classifier.classify("Update stock to 50 units", "SELLER") == "SELLER_INVENTORY_UPDATE"
     assert intent_classifier.classify("Show my seller orders", "SELLER") == "SELLER_ORDER_MANAGEMENT"
     assert intent_classifier.classify("View my seller profile", "SELLER") == "SELLER_PROFILE"
+    assert intent_classifier.classify("Show the status of my return requests", "SELLER") == "SELLER_AFTER_SALES"
+
+def test_admin_intents():
+    assert intent_classifier.classify("Show total sales and gross profit", "ADMIN") == "ADMIN_ANALYTICS"
+    assert intent_classifier.classify("List pending refunds", "ADMIN") == "ADMIN_AFTER_SALES"
+    assert intent_classifier.classify("Show registered user accounts", "ADMIN") == "ADMIN_USERS"
+    assert intent_classifier.classify("Show delivered orders", "ADMIN") == "ADMIN_ORDERS"

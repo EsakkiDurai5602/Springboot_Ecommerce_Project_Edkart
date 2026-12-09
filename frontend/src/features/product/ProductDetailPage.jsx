@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { productService } from '../../services/ecommerceServices';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useGetProductByIdQuery } from '../../store/edkartApi';
 import { formatCurrency, formatDate, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { StarRating } from '../../components/ui/StarRating';
 import { Button } from '../../components/ui/Button';
@@ -31,11 +32,12 @@ export const ProductDetailPage = () => {
   const { addToCart, setIsCartDrawerOpen } = useCart();
   const { isAuthenticated } = useAuth();
 
-  const [product, setProduct] = useState(null);
+  const productQuery = useGetProductByIdQuery(id);
+  const product = productQuery.data || null;
+  const loading = productQuery.isLoading;
+  const error = productQuery.error?.data?.message || productQuery.error?.message;
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
   // Review modal state
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
@@ -44,21 +46,9 @@ export const ProductDetailPage = () => {
   const [reviewerName, setReviewerName] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState(false);
 
-  const loadProduct = async () => {
-    setLoading(true);
-    try {
-      const data = await productService.getProductById(id);
-      setProduct(data);
-      setSelectedImage(0);
-    } catch (err) {
-      setError('Product not found or unavailable.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadProduct();
+    setSelectedImage(0);
+    setQuantity(1);
   }, [id]);
 
   const requireLoginForPurchase = () => {
@@ -104,7 +94,7 @@ export const ProductDetailPage = () => {
     setReviewComment('');
     setReviewerName('');
     setReviewSuccess(true);
-    await loadProduct();
+    await productQuery.refetch();
     setTimeout(() => setReviewSuccess(false), 4000);
   };
 

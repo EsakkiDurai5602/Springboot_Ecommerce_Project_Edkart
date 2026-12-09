@@ -26,6 +26,9 @@ public class Product {
     @Column(nullable = false)
     private Double price;
 
+    @PositiveOrZero(message = "Cost price must be greater than or equal to zero")
+    private Double costPrice;
+
     @NotBlank(message = "Seller is required")
     @Column(nullable = false)
     private String seller;
@@ -102,6 +105,10 @@ public class Product {
         return price;
     }
 
+    public Double getCostPrice() {
+        return costPrice;
+    }
+
     public String getSeller() {
         return seller;
     }
@@ -144,6 +151,10 @@ public class Product {
 
     public void setPrice(Double price) {
         this.price = price;
+    }
+
+    public void setCostPrice(Double costPrice) {
+        this.costPrice = costPrice;
     }
 
     public void setSeller(String seller) {

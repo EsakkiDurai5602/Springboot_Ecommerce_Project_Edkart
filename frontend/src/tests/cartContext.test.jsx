@@ -1,9 +1,12 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Provider } from 'react-redux';
 import apiClient from '../services/apiClient';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider, useCart } from '../context/CartContext';
+import { edkartApi } from '../store/edkartApi';
+import { store } from '../store/store';
 
 vi.mock('../services/apiClient', () => ({
   default: {
@@ -34,17 +37,20 @@ const CartSummary = () => {
 };
 
 const renderCart = () => render(
-  <AuthProvider>
-    <CartProvider>
-      <CartSummary />
-    </CartProvider>
-  </AuthProvider>
+  <Provider store={store}>
+    <AuthProvider>
+      <CartProvider>
+        <CartSummary />
+      </CartProvider>
+    </AuthProvider>
+  </Provider>
 );
 
 describe('Authenticated cart synchronization', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    store.dispatch(edkartApi.util.resetApiState());
     localStorage.setItem('edkart_auth_token', 'jwt-user-1');
     localStorage.setItem(
       'edkart_user',
@@ -106,8 +112,12 @@ describe('Authenticated cart synchronization', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('cart-count')).toHaveTextContent('1');
+      expect(apiClient.post).toHaveBeenCalledWith('/cart/items', { productId: 3, quantity: 1 });
     });
-    expect(apiClient.post).toHaveBeenCalledWith('/cart/items', { productId: 3, quantity: 1 });
+    await waitFor(() => expect(
+      Object.values(store.getState().edkartApi.queries)
+        .find((query) => query.endpointName === 'getCustomerCart')?.data?.totalItems
+    ).toBe(1));
     expect(screen.getByTestId('cart-names')).toHaveTextContent('Google Pixel 9 Pro 5G');
   });
 
@@ -136,6 +146,16 @@ describe('Authenticated cart synchronization', () => {
       expect(screen.getByTestId('cart-names')).toHaveTextContent('Sony PlayStation 5 Slim 1TB');
     });
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1');
+    const cartQuery = () => Object.values(store.getState().edkartApi.queries)
+      .find((query) => query.endpointName === 'getCustomerCart');
+    expect(cartQuery().data.items[0].name).toBe('Sony PlayStation 5 Slim 1TB');
+
+    store.dispatch(edkartApi.util.updateQueryData('getCustomerCart', 101, (draft) => {
+      draft.items[0].quantity = 2;
+      draft.totalItems = 2;
+      draft.subtotal = 109980;
+    }));
+    await waitFor(() => expect(screen.getByTestId('cart-count')).toHaveTextContent('2'));
   });
 
   it('persists cart additions, quantity changes, removals, and clearing', async () => {
@@ -163,16 +183,33 @@ describe('Authenticated cart synchronization', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add PS5' }));
     await waitFor(() => expect(screen.getByTestId('cart-count')).toHaveTextContent('1'));
     expect(apiClient.post).toHaveBeenCalledWith('/cart/items', { productId: 9, quantity: 1 });
+    await waitFor(() => expect(
+      Object.values(store.getState().edkartApi.queries)
+        .find((query) => query.endpointName === 'getCustomerCart')?.data?.totalItems
+    ).toBe(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Increase PS5' }));
     await waitFor(() => expect(screen.getByTestId('cart-count')).toHaveTextContent('2'));
     expect(apiClient.put).toHaveBeenCalledWith('/cart/items/71', { quantity: 2 });
+    await waitFor(() => expect(
+      Object.values(store.getState().edkartApi.queries)
+        .find((query) => query.endpointName === 'getCustomerCart')?.data?.totalItems
+    ).toBe(2));
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove PS5' }));
     await waitFor(() => expect(screen.getByTestId('cart-count')).toHaveTextContent('0'));
     expect(apiClient.delete).toHaveBeenCalledWith('/cart/items/71');
+    await waitFor(() => expect(
+      Object.values(store.getState().edkartApi.queries)
+        .find((query) => query.endpointName === 'getCustomerCart')?.data?.totalItems
+    ).toBe(0));
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear cart' }));
     expect(apiClient.delete).toHaveBeenCalledWith('/cart');
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(
+      Object.values(store.getState().edkartApi.queries)
+        .find((query) => query.endpointName === 'getCustomerCart')?.data?.totalItems
+    ).toBe(0));
   });
 });

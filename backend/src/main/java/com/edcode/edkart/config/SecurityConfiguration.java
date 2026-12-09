@@ -97,6 +97,7 @@ public class SecurityConfiguration {
                         // Public endpoints & Load Balancer / Auto-Scaling health probes
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/payments/razorpay/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/config").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/product/reviews/**").permitAll()
@@ -108,6 +109,9 @@ public class SecurityConfiguration {
                         // Delivery addresses & Razorpay payments - authenticated user only
                         .requestMatchers("/api/addresses/**").authenticated()
                         .requestMatchers("/api/payments/**").authenticated()
+                        .requestMatchers("/api/profile/**").authenticated()
+                        .requestMatchers("/api/after-sales/**").authenticated()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         // Cart operations - customer only
                         .requestMatchers("/api/cart/**").hasAnyRole("USER", "ADMIN")

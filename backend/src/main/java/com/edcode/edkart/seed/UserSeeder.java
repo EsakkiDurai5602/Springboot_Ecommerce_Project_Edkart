@@ -40,12 +40,12 @@ public class UserSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) throws Exception {
+        String defaultPassword = passwordEncoder.encode("Password@123");
         if (userRepository.count() == 0) {
-            String defaultPassword = passwordEncoder.encode("Password@123");
             String adminPassword = passwordEncoder.encode("Admin@123");
 
             // 1. Admin
-            User admin = new User(null, "esakkidurai5600+admin@gmail.com", "Store Operations Admin", adminPassword, "ADMIN", "+91 98765 00001", "Level 5, HQ Cyber Tower", "Bangalore", "Karnataka", "560100", LocalDateTime.now());
+            User admin = new User(null, "esakkidurai5600@gmail.com", "Store Operations Admin", adminPassword, "ADMIN", "+91 98765 00001", "Level 5, HQ Cyber Tower", "Bangalore", "Karnataka", "560100", LocalDateTime.now());
             admin.setEmailVerified(true);
             userRepository.save(admin);
 
@@ -92,6 +92,7 @@ public class UserSeeder implements CommandLineRunner {
         } else {
             migrateLegacySeededUsers();
         }
+        ensureNumberedSellers(defaultPassword);
     }
 
     /**
@@ -99,7 +100,8 @@ public class UserSeeder implements CommandLineRunner {
      * to the esakkidurai5600+<alias>@gmail.com format while keeping their existing passwords/IDs intact.
      */
     private void migrateLegacySeededUsers() {
-        migrateEmailAndName("admin@edkart.com", "esakkidurai5600+admin@gmail.com", null);
+        migrateEmailAndName("admin@edkart.com", "esakkidurai5600@gmail.com", null);
+        migrateEmailAndName("esakkidurai5600+admin@gmail.com", "esakkidurai5600@gmail.com", null);
         migrateEmailAndName("esakki@gmail.com", "esakkidurai5600+user1@gmail.com", "User 1");
         migrateEmailAndName("alex.turner@gmail.com", "esakkidurai5600+user2@gmail.com", "User 2");
         migrateEmailAndName("priya.sharma@gmail.com", "esakkidurai5600+user3@gmail.com", "User 3");
@@ -155,5 +157,22 @@ public class UserSeeder implements CommandLineRunner {
                 address
         );
         sellerProfileRepository.save(profile);
+    }
+
+    private void ensureNumberedSellers(String encodedPassword) {
+        for (int sellerNumber = 1; sellerNumber <= 10; sellerNumber++) {
+            String email = "esakkidurai5600+seller" + sellerNumber + "@gmail.com";
+            if (!userRepository.existsByEmail(email)) {
+                createSeller(
+                        email,
+                        "Demo Seller " + sellerNumber,
+                        "EdKart Demo Store " + sellerNumber,
+                        "Seeded merchant account for marketplace and seller dashboard testing",
+                        "+91 98765 001" + String.format("%02d", sellerNumber),
+                        "EdKart Seller Hub " + sellerNumber + ", Bangalore",
+                        encodedPassword
+                );
+            }
+        }
     }
 }

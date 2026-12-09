@@ -94,6 +94,15 @@ class BackendClient:
             resp.raise_for_status()
             return resp.json()
 
+    async def get_customer_after_sales(self, user_id: int) -> List[Dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/users/{user_id}/after-sales",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
     # =========================================================================
     # SELLER OPERATIONS
     # =========================================================================
@@ -140,6 +149,55 @@ class BackendClient:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
                 f"{self.base_url}/api/internal/sellers/{seller_id}/analytics?period={period}",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    async def get_seller_after_sales(self, seller_id: int) -> List[Dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/sellers/{seller_id}/after-sales",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    # =========================================================================
+    # ADMIN OPERATIONS
+    # =========================================================================
+
+    async def get_admin_analytics(self) -> Dict[str, Any]:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/admins/analytics",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    async def get_admin_after_sales(self) -> List[Dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/admins/after-sales",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    async def get_admin_orders(self) -> List[Dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/admins/orders",
+                headers=self._headers()
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    async def get_admin_users(self) -> List[Dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/internal/admins/users",
                 headers=self._headers()
             )
             resp.raise_for_status()

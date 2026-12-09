@@ -1,9 +1,33 @@
 import re
 
+
+AFTER_SALES_TERMS = r"\b(refunds?|returns?|cancellations?|cancelled|canceled)\b"
+
+
 class IntentClassifier:
     def classify(self, message: str, role: str) -> str:
         text = message.lower().strip()
         text = re.sub(r"\bkart\b", "cart", text)
+
+        if role == "ADMIN":
+            if re.search(AFTER_SALES_TERMS, text):
+                return "ADMIN_AFTER_SALES"
+            if re.search(r"\b(user|users|customer|customers|accounts?)\b", text) and re.search(
+                r"\b(list|show|how many|count|details?|registered|total)\b", text
+            ):
+                return "ADMIN_USERS"
+            if re.search(r"\b(order|orders|delivered|processing|shipped|failed payment)\b", text):
+                return "ADMIN_ORDERS"
+            if re.search(r"\b(sales|revenue|profit|stock|inventory|seller|product|refunds?)\b", text):
+                return "ADMIN_ANALYTICS"
+
+        if role == "SELLER" and re.search(AFTER_SALES_TERMS, text):
+            return "SELLER_AFTER_SALES"
+
+        if "policy" not in text and re.search(AFTER_SALES_TERMS, text) and re.search(
+            r"\b(my|order|product|request|status|payment|refunds?|returns?|cancellations?|cancelled|canceled)\b", text
+        ):
+            return "AFTER_SALES_HISTORY"
 
         # 1. Customer Cart Operations - ADD has higher priority than VIEW
         if re.search(r"\b(add|put|buy|insert)\b.*\b(cart|basket)\b", text) or any(w in text for w in ["add to cart", "add it to my cart", "add to my cart", "put in cart", "buy this"]):
