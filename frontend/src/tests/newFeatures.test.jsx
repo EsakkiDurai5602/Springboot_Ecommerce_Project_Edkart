@@ -1,6 +1,15 @@
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { authService, addressService, paymentService } from '../services/ecommerceServices';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import { CartProvider, useCart } from '../context/CartContext';
+import { LoginPage } from '../features/auth/LoginPage';
+import { RegisterPage } from '../features/auth/RegisterPage';
+import { OrdersPage } from '../features/orders/OrdersPage';
+import { SAMPLE_EMAIL_PLACEHOLDERS, getRandomEmailPlaceholder } from '../utils/constants';
 
 vi.mock('../services/apiClient', () => ({
   default: {
@@ -92,5 +101,90 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     apiClient.post.mockResolvedValueOnce({ data: { razorpayOrderId: 'order_abc', amountPaise: 50000 } });
     const rzpOrder = await paymentService.createRazorpayOrder({ items: [{ productId: 1, quantity: 1 }] });
     expect(rzpOrder.razorpayOrderId).toBe('order_abc');
+  });
+
+  it('uses random non-personal email placeholders on sign in and sign up', () => {
+    const sample = getRandomEmailPlaceholder();
+    expect(SAMPLE_EMAIL_PLACEHOLDERS).toContain(sample);
+    expect(sample.toLowerCase()).not.toContain('esakkidurai');
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <AuthProvider>
+          <LoginPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    const loginEmailInput = screen.getByLabelText(/email address/i);
+    expect(loginEmailInput.getAttribute('placeholder')).toMatch(/@example\.com$/);
+    expect(loginEmailInput.getAttribute('placeholder').toLowerCase()).not.toContain('esakkidurai');
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <RegisterPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    const regEmailInput = screen.getByLabelText(/email address/i);
+    expect(regEmailInput.getAttribute('placeholder')).toMatch(/@example\.com$/);
+    expect(regEmailInput.getAttribute('placeholder').toLowerCase()).not.toContain('esakkidurai');
+  });
+
+  it('clears User 1 orders and cart state immediately upon sign out', async () => {
+    localStorage.setItem('edkart_auth_token', 'jwt-user-1');
+    localStorage.setItem('edkart_user', JSON.stringify({ id: 101, fullName: 'User 1', email: 'user1@example.com', role: 'USER' }));
+    localStorage.setItem('edkart_cart', JSON.stringify([{ productId: 1, name: 'Laptop', price: 50000, quantity: 1 }]));
+
+    apiClient.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: 701,
+          orderNumber: 'ORD-USER1-701',
+          totalAmount: 50000,
+          orderStatus: 'PROCESSING',
+          orderDate: '2026-12-09T10:00:00Z',
+          orderItems: [],
+        },
+      ],
+    });
+
+    const LogoutTester = () => {
+      const { logout, isAuthenticated } = useAuth();
+      const { totalItems } = useCart();
+      return (
+        <div>
+          <span data-testid="auth-state">{isAuthenticated ? 'in' : 'out'}</span>
+          <span data-testid="cart-count">{totalItems}</span>
+          <button onClick={logout}>Trigger Sign Out</button>
+          <OrdersPage />
+        </div>
+      );
+    };
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <CartProvider>
+            <LogoutTester />
+          </CartProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('ORD-USER1-701')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('cart-count').textContent).toBe('1');
+
+    fireEvent.click(screen.getByText('Trigger Sign Out'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-state').textContent).toBe('out');
+    });
+    expect(screen.getByTestId('cart-count').textContent).toBe('0');
+    expect(screen.queryByText('ORD-USER1-701')).not.toBeInTheDocument();
+    expect(screen.getByText(/sign in to view your orders/i)).toBeInTheDocument();
   });
 });

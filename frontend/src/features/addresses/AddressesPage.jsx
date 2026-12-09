@@ -57,9 +57,14 @@ export const AddressesPage = () => {
     if (isAuthenticated) {
       loadAddresses();
     } else {
+      setAddresses([]);
+      setShowForm(false);
+      setEditingId(null);
+      setError(null);
+      setSuccessMsg(null);
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   const handleOpenNew = () => {
     setEditingId(null);

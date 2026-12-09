@@ -13,6 +13,18 @@ export const CATEGORIES = [
   { id: 'Electronics', name: 'Smart Home & Electronics', slug: 'electronics' },
 ];
 
+export const SAMPLE_EMAIL_PLACEHOLDERS = [
+  'alex.carter@example.com',
+  'maya.sharma@example.com',
+  'rohan.mehta@example.com',
+  'sophia.patel@example.com',
+  'daniel.brooks@example.com',
+  'ananya.rao@example.com',
+];
+
+export const getRandomEmailPlaceholder = () =>
+  SAMPLE_EMAIL_PLACEHOLDERS[Math.floor(Math.random() * SAMPLE_EMAIL_PLACEHOLDERS.length)];
+
 export const DEMO_USERS = {
   customer: {
     email: 'esakkidurai5600+user1@gmail.com',

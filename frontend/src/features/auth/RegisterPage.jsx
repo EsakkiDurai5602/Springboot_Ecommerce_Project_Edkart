@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/ecommerceServices';
+import { getRandomEmailPlaceholder } from '../../utils/constants';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
@@ -32,6 +33,7 @@ export const RegisterPage = () => {
   const [infoMsg, setInfoMsg] = useState(null);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [emailPlaceholder] = useState(() => getRandomEmailPlaceholder());
 
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -118,7 +120,7 @@ export const RegisterPage = () => {
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {step === 1
-                ? 'Protected with Amazon SES Email OTP verification'
+                ? 'Protected with Email OTP verification'
                 : `Enter the 6-digit code sent to ${email}`}
             </p>
           </div>
@@ -158,7 +160,7 @@ export const RegisterPage = () => {
 
               <Input
                 label="Full Name"
-                placeholder="e.g. Esakki Durai"
+                placeholder="e.g. Alex Carter"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 leftIcon={<User className="w-4 h-4" />}
@@ -179,7 +181,7 @@ export const RegisterPage = () => {
               <Input
                 label="Email Address"
                 type="email"
-                placeholder="name@gmail.com"
+                placeholder={emailPlaceholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 leftIcon={<Mail className="w-4 h-4" />}

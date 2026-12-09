@@ -6,12 +6,14 @@ import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
 import { Card, CardBody } from '../../components/ui/Card';
 import { ShoppingBag, Mail, KeyRound, ShieldCheck } from 'lucide-react';
+import { getRandomEmailPlaceholder } from '../../utils/constants';
 
 export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [emailPlaceholder] = useState(() => getRandomEmailPlaceholder());
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -75,7 +77,7 @@ export const LoginPage = () => {
             <Input
               label="Email Address"
               type="text"
-              placeholder="esakkidurai5600+user1@gmail.com"
+              placeholder={emailPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               leftIcon={<Mail className="w-4 h-4" />}

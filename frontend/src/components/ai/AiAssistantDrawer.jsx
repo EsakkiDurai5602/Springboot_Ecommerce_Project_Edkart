@@ -53,6 +53,19 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
   };
 
   useEffect(() => {
+    setConversationId(null);
+    setInputText('');
+    setMessages([
+      {
+        id: 'welcome_1',
+        role: 'assistant',
+        content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Shopping Assistant. I can help you discover laptops and smartphones, manage your cart, and track your recent orders. What are you looking for today?`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+  }, [isAuthenticated, user?.id, user?.fullName]);
+
+  useEffect(() => {
     if (isOpen) {
       scrollToBottom();
     }

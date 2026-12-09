@@ -52,6 +52,9 @@ export const AuthProvider = ({ children }) => {
     await authService.logout();
     setUser(null);
     setToken(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('edkart:logout'));
+    }
   }, []);
 
   const value = {

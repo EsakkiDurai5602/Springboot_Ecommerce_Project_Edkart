@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/ecommerceServices';
 import { formatCurrency, formatDateTime, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
@@ -15,15 +16,38 @@ import {
 } from 'lucide-react';
 
 export const OrdersPage = () => {
+  const { isAuthenticated, user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setOrders([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     orderService.getOrders().then((res) => {
       setOrders(res || []);
       setLoading(false);
+    }).catch(() => {
+      setOrders([]);
+      setLoading(false);
     });
-  }, []);
+  }, [isAuthenticated, user?.id]);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <Package className="w-12 h-12 mx-auto text-indigo-600 dark:text-indigo-400" />
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">Sign In to View Your Orders</h2>
+        <p className="text-xs text-slate-500">Track delivery status, view invoices, and manage your past purchases.</p>
+        <Link to="/login">
+          <Button variant="primary">Sign In</Button>
+        </Link>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

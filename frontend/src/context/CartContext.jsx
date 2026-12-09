@@ -20,6 +20,17 @@ export const CartProvider = ({ children }) => {
     localStorage.setItem('edkart_cart', JSON.stringify(cartItems));
   }, [cartItems]);
 
+  useEffect(() => {
+    const handleLogoutReset = () => {
+      setCartItems([]);
+      setAppliedCoupon(null);
+      setIsCartDrawerOpen(false);
+      localStorage.removeItem('edkart_cart');
+    };
+    window.addEventListener('edkart:logout', handleLogoutReset);
+    return () => window.removeEventListener('edkart:logout', handleLogoutReset);
+  }, []);
+
   const addToCart = useCallback((product, quantity = 1) => {
     setCartItems((prev) => {
       const existing = prev.find((item) => item.productId === product.id);

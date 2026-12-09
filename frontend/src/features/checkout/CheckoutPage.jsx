@@ -100,9 +100,23 @@ export const CheckoutPage = () => {
         setShowAddressForm(true);
       });
     } else {
+      setSavedAddresses([]);
+      setSelectedAddressId(null);
+      setEditingAddressId(null);
+      setShippingData({
+        label: 'Home',
+        fullName: '',
+        email: '',
+        phone: '',
+        street: '',
+        landmark: '',
+        city: '',
+        state: '',
+        pincode: '',
+      });
       setShowAddressForm(true);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   if (cartItems.length === 0) {
     return (

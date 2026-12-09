@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../../services/ecommerceServices';
+import { getRandomEmailPlaceholder } from '../../utils/constants';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
@@ -26,6 +27,7 @@ export const ForgotPasswordPage = () => {
   const [error, setError] = useState(null);
   const [infoMsg, setInfoMsg] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [emailPlaceholder] = useState(() => getRandomEmailPlaceholder());
 
   const navigate = useNavigate();
 
@@ -118,7 +120,7 @@ export const ForgotPasswordPage = () => {
               Reset Password
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {step === 1 && 'Receive a 6-digit recovery code via Amazon SES'}
+              {step === 1 && 'Receive a 6-digit recovery code on your registered email'}
               {step === 2 && `Verify the OTP sent to ${email}`}
               {step === 3 && 'Set a new strong password for your account'}
             </p>
@@ -146,7 +148,7 @@ export const ForgotPasswordPage = () => {
               <Input
                 label="Registered Email Address"
                 type="email"
-                placeholder="esakkidurai5600+user1@gmail.com"
+                placeholder={emailPlaceholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 leftIcon={<Mail className="w-4 h-4" />}

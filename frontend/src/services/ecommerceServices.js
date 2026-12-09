@@ -575,13 +575,19 @@ export const orderService = {
   },
 
   getOrders: async () => {
+    const hasToken = !!localStorage.getItem('edkart_auth_token');
+    if (!hasToken) {
+      return [];
+    }
     try {
       const res = await apiClient.get('/orders');
-      if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+      if (res.data && Array.isArray(res.data)) {
         return res.data.map(normalizeOrder);
       }
     } catch (e) {
-      // fallback
+      if (e?.status === 401 || e?.status === 403) {
+        return [];
+      }
     }
 
     await delay(60);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, NavLink } from 'react-router-dom';
+import { Link, useNavigate, useLocation, NavLink } from 'react-router-dom';
 import {
   ShoppingBag,
   Search,
@@ -44,6 +44,17 @@ export const Navbar = () => {
   const mobileSearchRef = useRef(null);
 
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleSignOut = async () => {
+    await logout();
+    setIsUserMenuOpen(false);
+    setIsMobileMenuOpen(false);
+    const privatePrefixes = ['/orders', '/addresses', '/checkout', '/seller', '/admin'];
+    if (privatePrefixes.some((p) => location.pathname.startsWith(p))) {
+      navigate('/login', { replace: true });
+    }
+  };
 
   // Load products for instant suggestion matching
   useEffect(() => {
@@ -275,14 +286,16 @@ export const Navbar = () => {
               )}
             </button>
 
-            {/* Orders Link */}
-            <Link
-              to="/orders"
-              className="hidden sm:flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-brand-600 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
-              <Package className="w-4 h-4 text-slate-500" />
-              <span>Orders</span>
-            </Link>
+            {/* Orders Link (Authenticated Customers/Users) */}
+            {isAuthenticated && (
+              <Link
+                to="/orders"
+                className="hidden sm:flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-brand-600 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Package className="w-4 h-4 text-slate-500" />
+                <span>Orders</span>
+              </Link>
+            )}
 
             {/* Shopping Cart Drawer Trigger */}
             <button
@@ -358,10 +371,7 @@ export const Navbar = () => {
                     </Link>
 
                     <button
-                      onClick={() => {
-                        logout();
-                        setIsUserMenuOpen(false);
-                      }}
+                      onClick={handleSignOut}
                       className="w-full flex items-center gap-2 px-4 py-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-left font-semibold"
                     >
                       <LogOut className="w-4 h-4" />
@@ -448,22 +458,26 @@ export const Navbar = () => {
               <Layers className="w-4 h-4 text-brand-600" />
               <span>Explore Catalog</span>
             </Link>
-            <Link
-              to="/orders"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <Package className="w-4 h-4 text-slate-500" />
-              <span>My Orders</span>
-            </Link>
-            <Link
-              to="/addresses"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <MapPin className="w-4 h-4 text-emerald-500" />
-              <span>My Addresses</span>
-            </Link>
+            {isAuthenticated && (
+              <>
+                <Link
+                  to="/orders"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Package className="w-4 h-4 text-slate-500" />
+                  <span>My Orders</span>
+                </Link>
+                <Link
+                  to="/addresses"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <MapPin className="w-4 h-4 text-emerald-500" />
+                  <span>My Addresses</span>
+                </Link>
+              </>
+            )}
             {(isSeller || isAdmin) && (
               <Link
                 to="/seller/dashboard"
@@ -486,10 +500,7 @@ export const Navbar = () => {
             )}
             {isAuthenticated ? (
               <button
-                onClick={() => {
-                  logout();
-                  setIsMobileMenuOpen(false);
-                }}
+                onClick={handleSignOut}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-left"
               >
                 <LogOut className="w-4 h-4" />
