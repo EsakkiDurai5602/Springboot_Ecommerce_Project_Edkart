@@ -13,6 +13,7 @@ import { ReduxSessionReset } from '../store/ReduxSessionReset';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
+import { AdminDashboardPage } from '../features/admin/AdminDashboardPage';
 import { CheckoutPage } from '../features/checkout/CheckoutPage';
 import { SignedOutPage } from '../features/auth/SignedOutPage';
 import { SAMPLE_EMAIL_PLACEHOLDERS, getRandomEmailPlaceholder } from '../utils/constants';
@@ -232,6 +233,55 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     expect(screen.queryByText('ORD-USER1-701')).not.toBeInTheDocument();
     expect(screen.getByText(/sign in to view your orders/i)).toBeInTheDocument();
     expect(Object.keys(store.getState().edkartApi.queries)).toHaveLength(0);
+  });
+
+  it('renders the admin performance snapshot in a responsive card layout', async () => {
+    localStorage.setItem('edkart_auth_token', 'admin-token');
+    localStorage.setItem('edkart_user', JSON.stringify({ id: 1, fullName: 'Store Admin', role: 'ADMIN' }));
+    apiClient.get.mockImplementation((path) => {
+      if (path === '/admin/analytics') {
+        return Promise.resolve({
+          data: {
+            salesRevenue: 12000,
+            completedRefunds: 500,
+            grossProfit: null,
+            totalStock: 400,
+            inventoryValue: null,
+          },
+        });
+      }
+      if (path === '/orders') {
+        return Promise.resolve({
+          data: [{
+            id: 1,
+            orderNumber: 'EDK-ADMIN-001',
+            orderStatus: 'PROCESSING',
+            totalAmount: 12000,
+            orderDate: '2026-12-09T10:00:00Z',
+            customerName: 'Test Customer',
+            orderItems: [],
+          }],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <AuthProvider>
+            <AdminDashboardPage />
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Store overview' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Store performance' })).toBeInTheDocument();
+    expect(await screen.findByText('EDK-ADMIN-001')).toBeInTheDocument();
+    expect(screen.getByText('Completed refunds')).toBeInTheDocument();
+    expect(screen.getByText('Restock recommendations')).toBeInTheDocument();
+    expect(screen.queryByText('Cost data incomplete')).not.toBeInTheDocument();
   });
 
   it('blocks checkout when signed out and shows Sign In / Sign Up options on SignedOutPage', () => {

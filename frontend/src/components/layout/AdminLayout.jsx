@@ -26,9 +26,9 @@ export const AdminLayout = () => {
   const navigate = useNavigate();
 
   const navItems = [
-    { name: 'Store Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { name: 'Product Inventory (CRUD)', path: '/admin/products', icon: Package },
-    { name: 'Product Insertion History', path: '/admin/product-logs', icon: History },
+    { name: 'Store overview', path: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Catalog & inventory', path: '/admin/products', icon: Package },
+    { name: 'Catalog activity', path: '/admin/product-logs', icon: History },
     { name: 'Customer Orders', path: '/admin/orders', icon: ShoppingBag },
   ];
 
@@ -44,14 +44,14 @@ export const AdminLayout = () => {
             </div>
             <div>
               <span className="font-extrabold text-sm text-white tracking-tight block">EdKart Store Admin</span>
-              <span className="text-[10px] uppercase font-semibold text-amber-400 tracking-wider">E-Commerce Console</span>
+              <span className="text-[10px] uppercase font-semibold text-amber-400 tracking-wider">Store management</span>
             </div>
           </div>
         </div>
 
         {/* Nav */}
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-1">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Store Management</p>
+          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Operations</p>
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -81,7 +81,7 @@ export const AdminLayout = () => {
           >
             <div className="flex items-center gap-2">
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Storefront</span>
+              <span>Visit storefront</span>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
           </Link>
@@ -89,7 +89,7 @@ export const AdminLayout = () => {
           <div className="flex items-center justify-between pt-2 border-t border-slate-800">
             <div className="overflow-hidden">
               <p className="text-xs font-bold text-white truncate">{user?.fullName || 'Store Admin'}</p>
-              <p className="text-[10px] text-amber-400">ROLE_STORE_ADMIN</p>
+              <p className="text-[10px] text-amber-400">Store administrator</p>
             </div>
             <button
               onClick={async () => {
@@ -116,7 +116,7 @@ export const AdminLayout = () => {
               <Menu className="w-5 h-5" />
             </button>
             <Badge variant="warning" size="sm">
-              STORE MANAGEMENT ACTIVE
+              STORE OPERATIONS
             </Badge>
           </div>
 
@@ -140,7 +140,7 @@ export const AdminLayout = () => {
       <Drawer
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
-        title="Store Operations Menu"
+        title="Store navigation"
       >
         <div className="space-y-1">
           {navItems.map((item) => {

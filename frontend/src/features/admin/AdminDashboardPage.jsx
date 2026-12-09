@@ -18,7 +18,13 @@ import {
   ArrowRight,
   Sparkles,
   RefreshCw,
+  RotateCcw,
+  CircleDollarSign,
+  Boxes,
 } from 'lucide-react';
+
+const formatStatus = (status = 'Processing') =>
+  status.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export const AdminDashboardPage = () => {
   const { user } = useAuth();
@@ -37,189 +43,255 @@ export const AdminDashboardPage = () => {
     analyticsQuery.refetch();
   };
 
-  const totalRevenue = analytics?.salesRevenue || 0;
-  const lowStockProducts = products.filter((p) => p.stock <= 15);
+  const lowStockProducts = products.filter((product) => product.stock <= 15);
+  const categoryCount = new Set(products.map((product) => product.category).filter(Boolean)).size;
+  const metrics = [
+    {
+      label: 'Net sales revenue',
+      value: formatCurrency(analytics?.salesRevenue || 0),
+      description: 'Delivered orders, after completed refunds',
+      icon: TrendingUp,
+      iconClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300',
+      emphasis: true,
+    },
+    {
+      label: 'Completed refunds',
+      value: formatCurrency(analytics?.completedRefunds || 0),
+      description: 'Refunds returned to customers',
+      icon: RotateCcw,
+      iconClass: 'bg-violet-50 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300',
+    },
+    {
+      label: 'Gross profit',
+      value: analytics?.grossProfit == null ? 'Not available' : formatCurrency(analytics.grossProfit),
+      description: analytics?.grossProfit == null ? 'Add product cost prices to view profit' : 'Based on recorded product costs',
+      icon: CircleDollarSign,
+      iconClass: 'bg-sky-50 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300',
+    },
+    {
+      label: 'Units in stock',
+      value: analytics?.totalStock ?? '—',
+      description: 'Units across the product catalog',
+      icon: Boxes,
+      iconClass: 'bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300',
+    },
+    {
+      label: 'Inventory cost value',
+      value: analytics?.inventoryValue == null ? 'Not available' : formatCurrency(analytics.inventoryValue),
+      description: analytics?.inventoryValue == null ? 'Add product cost prices to calculate value' : 'Based on current stock and unit costs',
+      icon: Package,
+      iconClass: 'bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300',
+    },
+    {
+      label: 'Customer orders',
+      value: orders.length,
+      description: 'Orders recorded in your store',
+      icon: ShoppingBag,
+      iconClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-400/10 dark:text-indigo-300',
+    },
+    {
+      label: 'Products in catalog',
+      value: products.length,
+      description: `${categoryCount} ${categoryCount === 1 ? 'category' : 'categories'}`,
+      icon: Package,
+      iconClass: 'bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300',
+    },
+    {
+      label: 'Low-stock products',
+      value: lowStockProducts.length,
+      description: '15 units or fewer; consider restocking',
+      icon: AlertTriangle,
+      iconClass: 'bg-orange-50 text-orange-600 dark:bg-orange-400/10 dark:text-orange-300',
+      alert: lowStockProducts.length > 0,
+    },
+  ];
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-slate-800 shadow-xl">
-        <div className="space-y-2">
-          <Badge variant="warning" size="sm">
-            STORE OPERATIONS COMMAND
-          </Badge>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            EdKart E-Commerce Overview
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-300">
-            Real-time sales revenue, inventory tracking, and pending customer order fulfillment.
-          </p>
-        </div>
+    <div className="space-y-6 sm:space-y-8 font-sans">
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-6 bg-gradient-to-br from-white via-white to-amber-50/70 p-6 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/50 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              Store operations
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
+              Store overview
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Monitor sales, orders and inventory from one place. Your latest store performance is below.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="secondary" className="bg-white/10 hover:bg-white/20 text-white border-white/20" onClick={refreshData}>
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
-          </Button>
-          <Link to="/admin/product-logs">
-            <Button variant="secondary" className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40" leftIcon={<Sparkles className="w-4 h-4" />}>
-              Product Insertion Logs
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="secondary"
+              onClick={refreshData}
+              disabled={productsQuery.isFetching || ordersQuery.isFetching || analyticsQuery.isFetching}
+              aria-label="Refresh store data"
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${(productsQuery.isFetching || ordersQuery.isFetching || analyticsQuery.isFetching) ? 'animate-spin' : ''}`} />
+              Refresh
             </Button>
-          </Link>
-          <Link to="/admin/products">
-            <Button variant="cyan" leftIcon={<Plus className="w-4 h-4" />}>
-              Add Product
-            </Button>
-          </Link>
-          <Link to="/admin/orders">
-            <Button variant="secondary" className="bg-white/10 hover:bg-white/20 text-white border-white/20">
-              Manage Orders ({orders.length})
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* KPI Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Total Sales Revenue</span>
-            <TrendingUp className="w-4 h-4 text-emerald-500" />
-          </div>
-          <span className="text-2xl font-black text-slate-900 dark:text-white block font-mono">
-            {formatCurrency(totalRevenue)}
-          </span>
-          <span className="text-[11px] text-slate-400 font-semibold">Delivered sales, less completed refunds</span>
-        </div>
-
-        {analyticsError && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{analyticsError}</p>}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-            <span className="text-xs text-slate-500">Completed customer refunds</span>
-            <span className="text-xl font-black block">{formatCurrency(analytics?.completedRefunds || 0)}</span>
-          </div>
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-            <span className="text-xs text-slate-500">Gross profit</span>
-            <span className="text-xl font-black block">
-              {analytics?.grossProfit == null ? 'Cost data incomplete' : formatCurrency(analytics.grossProfit)}
-            </span>
-          </div>
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-            <span className="text-xs text-slate-500">Units in stock</span>
-            <span className="text-xl font-black block">{analytics?.totalStock ?? '—'}</span>
-          </div>
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-            <span className="text-xs text-slate-500">Inventory cost value</span>
-            <span className="text-xl font-black block">
-              {analytics?.inventoryValue == null ? 'Cost data incomplete' : formatCurrency(analytics.inventoryValue)}
-            </span>
+            <Link to="/admin/product-logs">
+              <Button variant="secondary" leftIcon={<Sparkles className="h-4 w-4" />}>
+                Catalog activity
+              </Button>
+            </Link>
+            <Link to="/admin/products">
+              <Button variant="cyan" leftIcon={<Plus className="h-4 w-4" />}>
+                Add product
+              </Button>
+            </Link>
+            <Link to="/admin/orders">
+              <Button variant="secondary">
+                View orders <span className="ml-1 tabular-nums">({orders.length})</span>
+              </Button>
+            </Link>
           </div>
         </div>
+      </section>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Customer Orders</span>
-            <ShoppingBag className="w-4 h-4 text-brand-500" />
+      {analyticsError && (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+          Store data could not be fully loaded: {analyticsError}
+        </div>
+      )}
+
+      <section aria-labelledby="store-performance-heading">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="store-performance-heading" className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Store performance
+            </h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              A snapshot of sales, customer activity and inventory.
+            </p>
           </div>
-          <span className="text-2xl font-black text-slate-900 dark:text-white block font-mono">
-            {orders.length}
-          </span>
-          <span className="text-[11px] text-slate-400">Lifetime purchases</span>
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">All-time figures</span>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Active Products</span>
-            <Package className="w-4 h-4 text-amber-500" />
-          </div>
-          <span className="text-2xl font-black text-slate-900 dark:text-white block font-mono">
-            {products.length}
-          </span>
-          <span className="text-[11px] text-slate-400">Across 8 categories</span>
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {metrics.map((metric) => {
+            const Icon = metric.icon;
+            return (
+              <Card
+                key={metric.label}
+                className={`min-w-0 rounded-2xl p-5 shadow-sm transition-shadow hover:shadow-fintech ${metric.emphasis ? 'border-emerald-200 dark:border-emerald-900/70' : ''}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">{metric.label}</p>
+                  <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${metric.iconClass}`}>
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <p className={`mt-5 break-words text-2xl font-bold leading-tight tracking-tight tabular-nums sm:text-[1.75rem] ${metric.alert ? 'text-orange-700 dark:text-orange-300' : 'text-slate-950 dark:text-white'}`}>
+                  {metric.value}
+                </p>
+                <p className="mt-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  {metric.description}
+                </p>
+              </Card>
+            );
+          })}
         </div>
+      </section>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Low Stock Warnings</span>
-            <AlertTriangle className="w-4 h-4 text-rose-500" />
-          </div>
-          <span className="text-2xl font-black text-slate-900 dark:text-white block font-mono">
-            {lowStockProducts.length}
-          </span>
-          <span className="text-[11px] text-rose-500 font-bold">Needs restock</span>
-        </div>
-      </div>
-
-      {/* Grid: Recent Orders + Inventory status */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Recent Orders */}
-        <div className="lg:col-span-7">
-          <Card variant="default">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <section className="xl:col-span-7">
+          <Card className="h-full rounded-2xl shadow-sm">
             <CardHeader
-              title="Recent Customer Orders"
-              subtitle="Latest transactions requiring packaging & dispatch"
+              title="Recent orders"
+              subtitle="The latest orders placed by your customers"
               action={
-                <Link to="/admin/orders" className="text-xs text-brand-600 dark:text-amber-400 font-semibold hover:underline flex items-center gap-1">
-                  <span>View All</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                <Link to="/admin/orders" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-amber-400 dark:hover:text-amber-300">
+                  View all
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               }
             />
-            <CardBody className="divide-y divide-slate-100 dark:divide-slate-800 p-0">
-              {orders.slice(0, 4).map((o) => (
-                <div key={o.id} className="p-4 sm:px-6 flex items-center justify-between">
-                  <div>
-                    <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">{o.customerName}</h4>
-                    <p className="font-mono text-[10px] text-slate-400 mt-0.5">{o.orderNumber} • {formatDateTime(o.orderDate)}</p>
-                  </div>
-
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-white block">
-                      {formatCurrency(o.totalAmount)}
-                    </span>
-                    <Badge variant={o.orderStatus === 'DELIVERED' ? 'success' : 'warning'} size="sm">
-                      {o.orderStatus}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </CardBody>
-          </Card>
-        </div>
-
-        {/* Low Stock Items Alert */}
-        <div className="lg:col-span-5">
-          <Card variant="default">
-            <CardHeader
-              title="Inventory Low-Stock Alerts"
-              subtitle="Products with 15 or fewer units in warehouse"
-            />
-            <CardBody className="divide-y divide-slate-100 dark:divide-slate-800 p-0">
-              {lowStockProducts.slice(0, 4).map((p) => (
-                <div key={p.id} className="p-4 sm:px-6 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={getProductImageUrl(p)}
-                      alt={p.name}
-                      onError={(e) => {
-                        e.target.src = CATEGORY_FALLBACK_IMAGES[p.category] || CATEGORY_FALLBACK_IMAGES.default;
-                      }}
-                      className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
-                    />
+            {orders.length ? (
+              <CardBody className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
+                {orders.slice(0, 5).map((order) => (
+                  <div key={order.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <div className="min-w-0">
-                      <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">{p.name}</h4>
-                      <span className="text-[10px] text-slate-400">{p.category}</span>
+                      <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        {order.customerName || 'Customer'}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-medium text-slate-600 dark:text-slate-300">{order.orderNumber}</span>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        {formatDateTime(order.orderDate)}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+                      <span className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                        {formatCurrency(order.totalAmount)}
+                      </span>
+                      <Badge variant={order.orderStatus === 'DELIVERED' ? 'success' : 'warning'} size="sm">
+                        {formatStatus(order.orderStatus)}
+                      </Badge>
                     </div>
                   </div>
-
-                  <Badge variant="danger" size="sm">
-                    {p.stock} units left
-                  </Badge>
-                </div>
-              ))}
-            </CardBody>
+                ))}
+              </CardBody>
+            ) : (
+              <CardBody className="flex min-h-40 flex-col items-center justify-center text-center">
+                <ShoppingBag className="h-8 w-8 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">No orders yet</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">New customer orders will appear here.</p>
+              </CardBody>
+            )}
           </Card>
-        </div>
+        </section>
+
+        <section className="xl:col-span-5">
+          <Card className="h-full rounded-2xl shadow-sm">
+            <CardHeader
+              title="Restock recommendations"
+              subtitle="Products with 15 units or fewer in stock"
+              action={lowStockProducts.length > 0 ? (
+                <Badge variant="danger" size="sm">{lowStockProducts.length} items</Badge>
+              ) : null}
+            />
+            {lowStockProducts.length ? (
+              <CardBody className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
+                {lowStockProducts.slice(0, 5).map((product) => (
+                  <div key={product.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src={getProductImageUrl(product)}
+                        alt=""
+                        onError={(event) => {
+                          event.currentTarget.src = CATEGORY_FALLBACK_IMAGES[product.category] || CATEGORY_FALLBACK_IMAGES.default;
+                        }}
+                        className="h-11 w-11 flex-shrink-0 rounded-xl bg-slate-100 object-cover dark:bg-slate-800"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">{product.name}</h3>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{product.category}</p>
+                      </div>
+                    </div>
+                    <Badge variant="danger" size="sm">
+                      {product.stock} {product.stock === 1 ? 'unit' : 'units'}
+                    </Badge>
+                  </div>
+                ))}
+                {lowStockProducts.length > 5 && (
+                  <div className="px-6 py-3 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                    And {lowStockProducts.length - 5} more products to review
+                  </div>
+                )}
+              </CardBody>
+            ) : (
+              <CardBody className="flex min-h-40 flex-col items-center justify-center text-center">
+                <Package className="h-8 w-8 text-emerald-500" aria-hidden="true" />
+                <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">Stock levels look healthy</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No products currently need restocking.</p>
+              </CardBody>
+            )}
+          </Card>
+        </section>
       </div>
     </div>
   );
