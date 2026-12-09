@@ -106,7 +106,7 @@ services:
       - edkart-network
 
   # 5. React 18 + Vite Storefront & Seller Portal (Nginx Reverse Proxy)
-  # Only public entry point on EC2 (Port 80)
+  # Bound to localhost:8080 internally; Caddy handles public ports 80/443 with HTTPS
   frontend:
     build:
       context: ./frontend
@@ -114,7 +114,7 @@ services:
     container_name: edkart-frontend
     restart: always
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       backend:
         condition: service_healthy
@@ -123,11 +123,31 @@ services:
     networks:
       - edkart-network
 
+  # 6. Caddy HTTPS Reverse Proxy (Automatic Let's Encrypt SSL for edkart-shop.duckdns.org)
+  caddy:
+    image: caddy:2-alpine
+    container_name: edkart-caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    networks:
+      - edkart-network
+
 volumes:
   mysql_data:
   ollama_data:
   ai_data:
   backend_uploads:
+  caddy_data:
+  caddy_config:
 
 networks:
   edkart-network:
