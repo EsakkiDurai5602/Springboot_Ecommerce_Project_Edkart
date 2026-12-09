@@ -1,8 +1,12 @@
 package com.edcode.edkart.services;
 
+import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
@@ -16,6 +20,24 @@ import software.amazon.awssdk.services.ses.model.*;
 public class EmailService {
 
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
+
+    @Autowired(required = false)
+    private JavaMailSender mailSender;
+
+    @Value("${app.mail.smtp.enabled:true}")
+    private boolean smtpEnabled;
+
+    @Value("${app.mail.from:}")
+    private String smtpFromEmail;
+
+    @Value("${spring.mail.host:}")
+    private String mailHost;
+
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
+
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
 
     @Value("${aws.ses.enabled:false}")
     private boolean sesEnabled;
@@ -46,6 +68,14 @@ public class EmailService {
             builder.credentialsProvider(DefaultCredentialsProvider.create());
         }
         return builder.build();
+    }
+
+    public boolean isSmtpConfigured() {
+        return smtpEnabled
+                && mailSender != null
+                && mailHost != null && !mailHost.isBlank()
+                && mailUsername != null && !mailUsername.isBlank()
+                && mailPassword != null && !mailPassword.isBlank();
     }
 
     public boolean isSesConfigured() {
@@ -81,12 +111,40 @@ public class EmailService {
                 </div>
                 """, actionLabel, otpCode);
 
-        if (!isSesConfigured()) {
-            logger.warn("[SES FALLBACK - AWS_SES_ENABLED=false or from-email unset] Simulated OTP email to {} for {}: OTP={}",
-                    toEmail, purpose, otpCode);
+        if (isSmtpConfigured()) {
+            sendViaSmtp(toEmail, subject, textBody, htmlBody);
             return;
         }
 
+        if (isSesConfigured()) {
+            sendViaSes(toEmail, subject, textBody, htmlBody);
+            return;
+        }
+
+        logger.warn("[EMAIL FALLBACK - Neither SMTP nor AWS SES is configured] Simulated OTP email to {} for {}: OTP={}",
+                toEmail, purpose, otpCode);
+    }
+
+    private void sendViaSmtp(String toEmail, String subject, String textBody, String htmlBody) {
+        String senderAddress = (smtpFromEmail != null && !smtpFromEmail.isBlank())
+                ? smtpFromEmail.trim()
+                : mailUsername.trim();
+        try {
+            MimeMessage mimeMessage = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+            helper.setFrom(senderAddress);
+            helper.setTo(toEmail.trim());
+            helper.setSubject(subject);
+            helper.setText(textBody, htmlBody);
+            mailSender.send(mimeMessage);
+            logger.info("Sent SMTP OTP email to {} via {} ({})", toEmail, mailHost, senderAddress);
+        } catch (Exception ex) {
+            logger.error("SMTP failed to send email to {}: {}", toEmail, ex.getMessage(), ex);
+            throw new RuntimeException("Failed to send verification email via SMTP. Please verify MAIL_USERNAME and MAIL_PASSWORD.");
+        }
+    }
+
+    private void sendViaSes(String toEmail, String subject, String textBody, String htmlBody) {
         try (SesClient client = buildSesClient()) {
             SendEmailRequest request = SendEmailRequest.builder()
                     .source(fromEmail.trim())
