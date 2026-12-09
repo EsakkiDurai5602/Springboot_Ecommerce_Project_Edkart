@@ -31,7 +31,10 @@ def get_current_user(authorization: Optional[str] = Header(None)) -> Authenticat
 
     token = parts[1]
     try:
-        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=["HS256"])
+        secret_bytes = settings.JWT_SECRET.encode("utf-8")
+        if len(secret_bytes) < 32:
+            secret_bytes = secret_bytes.ljust(32, b"\x00")
+        payload = jwt.decode(token, secret_bytes, algorithms=["HS256"])
         user_id = payload.get("userId")
         email = payload.get("sub") or payload.get("email")
         role = payload.get("role", "USER")

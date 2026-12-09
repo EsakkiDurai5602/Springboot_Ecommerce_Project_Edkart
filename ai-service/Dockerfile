@@ -49,10 +49,10 @@ EXPOSE 8000
 
 ENV PYTHONUNBUFFERED=1 \
     ENVIRONMENT=production \
-    CHROMA_PERSIST_DIR=/app/data/chroma_db \
+    CHROMA_PERSIST_DIRECTORY=/app/data/chroma_db \
     CONVERSATION_DB_PATH=/app/data/conversations/conversations.db
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
