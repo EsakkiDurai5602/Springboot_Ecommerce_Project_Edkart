@@ -10,8 +10,10 @@ public class ProductImage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(length = 1000)
     private String publicId;
 
+    @Column(length = 1000)
     private String url;
 
     public ProductImage() {
@@ -45,6 +47,14 @@ public class ProductImage {
 
     public void setUrl(String url) {
         this.url = url;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
     }
 
     @ManyToOne(fetch = FetchType.LAZY)

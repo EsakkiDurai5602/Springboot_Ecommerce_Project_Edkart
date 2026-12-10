@@ -21,6 +21,24 @@ export const sellerService = {
     return res.data;
   },
 
+  uploadProductImage: async (file, onProgress) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post('/seller/uploads/image', formData, {
+      onUploadProgress: (event) => {
+        if (onProgress && event.total) {
+          onProgress(Math.round((event.loaded * 100) / event.total));
+        }
+      },
+    });
+    return res.data?.url;
+  },
+
+  deleteUploadedImage: async (url) => {
+    const res = await apiClient.delete('/seller/uploads/image', { params: { url } });
+    return res.data;
+  },
+
   updateStock: async (id, newStock) => {
     const res = await apiClient.put(`/seller/products/${id}/stock`, { stock: Number(newStock) });
     return res.data;

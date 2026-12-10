@@ -10,12 +10,15 @@ import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.SellerService;
 import com.edcode.edkart.services.AfterSalesService;
+import com.edcode.edkart.services.ImageStorageService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -30,6 +33,9 @@ public class SellerController {
 
     @Autowired
     private AfterSalesService afterSalesService;
+
+    @Autowired
+    private ImageStorageService imageStorageService;
 
     private Long resolveSellerId(CustomUserPrincipal principal) {
         if (principal == null) {
@@ -56,6 +62,24 @@ public class SellerController {
         Long sellerId = resolveSellerId(principal);
         List<ProductDto> products = sellerService.getSellerProducts(sellerId);
         return ResponseEntity.ok(products);
+    }
+
+    @PostMapping(value = "/uploads/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, String>> uploadProductImage(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @RequestPart("file") MultipartFile file) {
+        Long sellerId = resolveSellerId(principal);
+        String url = imageStorageService.storeSellerProductImage(sellerId, file);
+        return ResponseEntity.ok(Map.of("url", url));
+    }
+
+    @DeleteMapping("/uploads/image")
+    public ResponseEntity<Map<String, Boolean>> deleteUploadedProductImage(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @RequestParam("url") String url) {
+        Long sellerId = resolveSellerId(principal);
+        boolean deleted = imageStorageService.deleteSellerProductImage(sellerId, url);
+        return ResponseEntity.ok(Map.of("deleted", deleted));
     }
 
     @PostMapping("/products")

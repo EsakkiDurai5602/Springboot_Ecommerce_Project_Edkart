@@ -70,33 +70,21 @@ export const productLogService = {
 /* ================= PRODUCT SERVICES ================= */
 export const productService = {
   getProducts: async (params = {}) => {
-    let list = [];
+    let list = null;
     try {
       const endpoint = params.keyword || (params.category && params.category !== 'all') ? '/products/search' : '/products';
       const res = await apiClient.get(endpoint, { params });
       if (res.data) {
         const raw = res.data.products || (Array.isArray(res.data) ? res.data : []);
-        if (raw.length >= 100) {
-          list = raw.map(normalizeProduct);
-        }
+        list = raw.map(normalizeProduct);
       }
     } catch (e) {
-      // fallback to storage
+      // Offline / JSDOM fallback to local demo catalog
     }
 
-    if (!list || list.length < 100) {
+    if (list === null) {
       await delay(30);
       list = getStored('products', INITIAL_PRODUCTS).map(normalizeProduct);
-    }
-
-    // Check inventory and trigger console alert for out of stock products
-    const outOfStockItems = list.filter((p) => p.stock <= 0);
-    if (outOfStockItems.length > 0) {
-      console.warn(
-        `%c[EdKart Admin Inventory Alert] ⚠️ Found ${outOfStockItems.length} OUT OF STOCK products in catalog:`,
-        'color: #ef4444; font-weight: bold; font-size: 12px;',
-        outOfStockItems.map((p) => ({ id: p.id, name: p.name, category: p.category, stock: p.stock }))
-      );
     }
 
     if (params.category && params.category !== 'all') {
@@ -142,18 +130,10 @@ export const productService = {
     try {
       const res = await apiClient.get(`/products/${id}`);
       if (res.data) {
-        const prod = normalizeProduct(res.data);
-        const storedProducts = getStored('products', INITIAL_PRODUCTS);
-        const stored = storedProducts.find((p) => String(p.id) === String(id));
-        if (stored) {
-          prod.stock = stored.stock ?? prod.stock;
-          prod.reviews = stored.reviews || prod.reviews || [];
-          prod.numOfReviews = prod.reviews.length;
-        }
-        return prod;
+        return normalizeProduct(res.data);
       }
     } catch (e) {
-      // fallback
+      // fallback to local storage when backend is offline
     }
 
     await delay(40);

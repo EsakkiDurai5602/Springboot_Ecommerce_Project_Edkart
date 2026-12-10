@@ -1,10 +1,10 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import apiClient from '../services/apiClient';
-import { authService, addressService, paymentService } from '../services/ecommerceServices';
+import { authService, addressService, paymentService, productService } from '../services/ecommerceServices';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider, useCart } from '../context/CartContext';
 import { edkartApi } from '../store/edkartApi';
@@ -14,6 +14,8 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
 import { AdminDashboardPage } from '../features/admin/AdminDashboardPage';
+import { SellerProductsPage } from '../features/seller/SellerProductsPage';
+import { ProductDetailPage } from '../features/product/ProductDetailPage';
 import { CheckoutPage } from '../features/checkout/CheckoutPage';
 import { SignedOutPage } from '../features/auth/SignedOutPage';
 import { SAMPLE_EMAIL_PLACEHOLDERS, getRandomEmailPlaceholder } from '../utils/constants';
@@ -311,5 +313,147 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     expect(screen.getByText(/you have signed out/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign up/i })).toBeInTheDocument();
+  });
+
+  it('does not call /api/cart for SELLER accounts and avoids admin inventory console spam on public catalog', async () => {
+    localStorage.setItem('edkart_auth_token', 'seller-token');
+    localStorage.setItem('edkart_user', JSON.stringify({ id: 2, fullName: 'Apple Seller', role: 'SELLER' }));
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    apiClient.get.mockResolvedValue({ data: { products: [{ id: 1, name: 'Out item', category: 'Audio', price: 1000, stock: 0, images: [] }] } });
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <AuthProvider>
+            <CartProvider>
+              <div>Seller Session</div>
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    await productService.getProducts();
+    expect(apiClient.get).not.toHaveBeenCalledWith('/cart');
+    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('Admin Inventory Alert'), expect.anything(), expect.anything());
+    warnSpy.mockRestore();
+  });
+
+  it('supports uploading and linking 2 to 5 images with long description on SellerProductsPage', async () => {
+    apiClient.get.mockResolvedValueOnce({ data: [] });
+    apiClient.post.mockImplementation((url) => {
+      if (url === '/seller/uploads/image') {
+        return Promise.resolve({ data: { url: '/uploads/seller-2-test.png' } });
+      }
+      if (url === '/seller/products') {
+        return Promise.resolve({
+          data: {
+            id: 901,
+            name: 'Apple iPhone 18 Pro',
+            category: 'Smartphones',
+            price: 164000,
+            costPrice: 150000,
+            stock: 3,
+            images: [{ url: '/uploads/seller-2-test.png' }, { url: 'https://example.com/2.jpg' }],
+          },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(
+      <MemoryRouter>
+        <SellerProductsPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /add product/i }));
+    expect(screen.getByText(/Product Images \(Minimum 2, Maximum 5\)/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/Apple iPhone 18 Pro/i), { target: { value: 'Apple iPhone 18 Pro' } });
+    fireEvent.change(screen.getByPlaceholderText(/Selling price/i), { target: { value: '164000' } });
+    fireEvent.change(screen.getByPlaceholderText(/Your unit cost/i), { target: { value: '150000' } });
+    fireEvent.change(screen.getByPlaceholderText(/Opening stock/i), { target: { value: '3' } });
+    const longDesc = 'A'.repeat(300);
+    fireEvent.change(screen.getByPlaceholderText(/Full product description/i), { target: { value: longDesc } });
+
+    // Upload 1 file
+    const fileInput = screen.getByTestId('seller-image-file-input');
+    const pngFile = new File(['png'], 'front.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [pngFile] } });
+    await waitFor(() => {
+      expect(screen.getByTestId('image-count-badge').textContent).toBe('1/5 Images');
+    });
+
+    // Validation blocks submit when only 1 image added
+    fireEvent.click(screen.getByRole('button', { name: /list product/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/at least 2 product images/i);
+
+    // Add 2nd image via URL
+    fireEvent.change(screen.getByLabelText('Add image URL'), { target: { value: 'https://example.com/2.jpg' } });
+    fireEvent.click(screen.getByRole('button', { name: /add image url/i }));
+    expect(screen.getByTestId('image-count-badge').textContent).toBe('2/5 Images');
+
+    fireEvent.click(screen.getByRole('button', { name: /list product/i }));
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/seller/products',
+        expect.objectContaining({
+          name: 'Apple iPhone 18 Pro',
+          description: longDesc,
+          images: [{ url: '/uploads/seller-2-test.png' }, { url: 'https://example.com/2.jpg' }],
+        })
+      );
+    });
+  });
+
+  it('navigates product images and opens zoom modal on ProductDetailPage', async () => {
+    apiClient.get.mockImplementation((path) => {
+      if (path === '/products/77') {
+        return Promise.resolve({
+          data: {
+            id: 77,
+            name: 'Gallery Test Phone',
+            category: 'Smartphones',
+            price: 75000,
+            stock: 5,
+            rating: 4.9,
+            numOfReviews: 0,
+            description: 'Gallery product test',
+            images: [
+              { url: 'https://example.com/front.jpg' },
+              { url: 'https://example.com/side.jpg' },
+              { url: 'https://example.com/back.jpg' },
+            ],
+            reviews: [],
+          },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/product/77']}>
+          <AuthProvider>
+            <CartProvider>
+              <Routes>
+                <Route path="/product/:id" element={<ProductDetailPage />} />
+              </Routes>
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByText('Gallery Test Phone')).toBeInTheDocument();
+    expect(screen.getByText(/1\/3/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    expect(screen.getByText(/2\/3/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge product image' }));
+    expect(await screen.findByText(/Gallery Test Phone \(2\/3\)/i)).toBeInTheDocument();
   });
 });

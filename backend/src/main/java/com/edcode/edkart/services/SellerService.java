@@ -5,6 +5,7 @@ import com.edcode.edkart.dto.SellerAnalyticsDto;
 import com.edcode.edkart.entity.Order;
 import com.edcode.edkart.entity.OrderItem;
 import com.edcode.edkart.entity.Product;
+import com.edcode.edkart.entity.ProductImage;
 import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.repository.OrderRepository;
 import com.edcode.edkart.repository.ProductRepository;
@@ -64,12 +65,19 @@ public class SellerService {
                 || (product.getCostPrice() != null && product.getCostPrice() < 0)) {
             throw new IllegalArgumentException("Provide a product name, category, description, non-negative price, and non-negative stock and cost.");
         }
+        if (product.getName().trim().length() > 255) {
+            throw new IllegalArgumentException("Product name must be 255 characters or fewer.");
+        }
+        if (product.getDescription().trim().length() > 5000) {
+            throw new IllegalArgumentException("Product description must be 5000 characters or fewer.");
+        }
         SellerProfile seller = getProfileById(sellerId);
         product.setSellerProfile(seller);
         product.setSeller(seller.getBusinessName());
         product.setStatus("ACTIVE");
         product.setCreatedAt(LocalDateTime.now());
         product.setUpdatedAt(LocalDateTime.now());
+        product.setImages(normalizeSellerImages(product, product.getImages(), true));
 
         Product saved = productRepository.save(product);
         return convertSellerProduct(saved);
@@ -92,7 +100,15 @@ public class SellerService {
             }
             product.setCostPrice(productDetails.getCostPrice());
         }
-        if (productDetails.getDescription() != null) product.setDescription(productDetails.getDescription());
+        if (productDetails.getDescription() != null) {
+            if (productDetails.getDescription().isBlank()) {
+                throw new IllegalArgumentException("Product description cannot be blank.");
+            }
+            if (productDetails.getDescription().trim().length() > 5000) {
+                throw new IllegalArgumentException("Product description must be 5000 characters or fewer.");
+            }
+            product.setDescription(productDetails.getDescription().trim());
+        }
         if (productDetails.getCategory() != null) product.setCategory(productDetails.getCategory());
         if (productDetails.getStock() != null) {
             product.setStock(productDetails.getStock());
@@ -103,13 +119,43 @@ public class SellerService {
             }
         }
         if (productDetails.getStatus() != null) product.setStatus(productDetails.getStatus());
-        if (productDetails.getImages() != null && !productDetails.getImages().isEmpty()) {
-            product.setImages(productDetails.getImages());
+        if (productDetails.getImages() != null) {
+            product.setImages(normalizeSellerImages(product, productDetails.getImages(), true));
         }
         product.setUpdatedAt(LocalDateTime.now());
 
         Product updated = productRepository.save(product);
         return convertSellerProduct(updated);
+    }
+
+    private List<ProductImage> normalizeSellerImages(Product owner, List<ProductImage> rawImages, boolean enforceBounds) {
+        List<ProductImage> cleaned = new ArrayList<>();
+        Set<String> seenUrls = new HashSet<>();
+        if (rawImages != null) {
+            for (ProductImage img : rawImages) {
+                if (img == null || img.getUrl() == null || img.getUrl().isBlank()) {
+                    continue;
+                }
+                String url = img.getUrl().trim();
+                if (url.length() > 1000) {
+                    throw new IllegalArgumentException("Image URL must be 1000 characters or fewer.");
+                }
+                boolean safeScheme = url.startsWith("https://")
+                        || url.startsWith("http://")
+                        || url.startsWith("/uploads/")
+                        || url.startsWith("/assets/");
+                if (!safeScheme) {
+                    throw new IllegalArgumentException("Each product image must be an uploaded file or an http(s):// image URL.");
+                }
+                if (seenUrls.add(url)) {
+                    cleaned.add(new ProductImage(url, owner));
+                }
+            }
+        }
+        if (enforceBounds && (cleaned.size() < 2 || cleaned.size() > 5)) {
+            throw new IllegalArgumentException("Please provide between 2 and 5 unique product images (uploaded files or image links).");
+        }
+        return cleaned;
     }
 
     @Transactional

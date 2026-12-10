@@ -24,8 +24,8 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public Product getSingleProduct(@PathVariable Long id){
-        return productServices.getProductById(id);
+    public ProductDto getSingleProduct(@PathVariable Long id){
+        return productServices.convertToDto(productServices.getProductById(id));
     }
 
     @GetMapping("/search")

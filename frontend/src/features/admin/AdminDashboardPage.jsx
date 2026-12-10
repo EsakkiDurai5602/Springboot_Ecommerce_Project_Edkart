@@ -273,7 +273,7 @@ export const AdminDashboardPage = () => {
                       </div>
                     </div>
                     <Badge variant="danger" size="sm">
-                      {product.stock} {product.stock === 1 ? 'unit' : 'units'}
+                      {product.stock <= 0 ? 'Out of stock' : `${product.stock} ${product.stock === 1 ? 'unit' : 'units'}`}
                     </Badge>
                   </div>
                 ))}

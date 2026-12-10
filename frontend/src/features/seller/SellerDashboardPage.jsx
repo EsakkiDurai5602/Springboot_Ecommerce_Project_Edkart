@@ -191,7 +191,7 @@ export const SellerDashboardPage = () => {
                     <p className="text-[11px] text-slate-400">{formatCurrency(p.price)}</p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-                    {p.stock} units
+                    {(p.stock || 0) <= 0 ? 'Out of stock' : `${p.stock} units`}
                   </span>
                 </div>
               ))}

@@ -23,6 +23,7 @@ import {
   ArrowLeft,
   Share2,
   Heart,
+  ZoomIn,
 } from 'lucide-react';
 
 export const ProductDetailPage = () => {
@@ -37,6 +38,8 @@ export const ProductDetailPage = () => {
   const loading = productQuery.isLoading;
   const error = productQuery.error?.data?.message || productQuery.error?.message;
   const [selectedImage, setSelectedImage] = useState(0);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [touchStartX, setTouchStartX] = useState(null);
   const [quantity, setQuantity] = useState(1);
 
   // Review modal state
@@ -123,6 +126,25 @@ export const ProductDetailPage = () => {
   }
 
   const inStock = product.stock > 0;
+  const totalImages = product.images?.length || 1;
+  const goToPrevImage = () => setSelectedImage((prev) => (prev > 0 ? prev - 1 : totalImages - 1));
+  const goToNextImage = () => setSelectedImage((prev) => (prev < totalImages - 1 ? prev + 1 : 0));
+
+  const handleTouchStart = (e) => {
+    setTouchStartX(e.touches?.[0]?.clientX ?? null);
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX == null || totalImages <= 1) return;
+    const endX = e.changedTouches?.[0]?.clientX;
+    if (typeof endX !== 'number') return;
+    const delta = touchStartX - endX;
+    if (Math.abs(delta) >= 40) {
+      if (delta > 0) goToNextImage();
+      else goToPrevImage();
+    }
+    setTouchStartX(null);
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
@@ -144,7 +166,7 @@ export const ProductDetailPage = () => {
       {/* Main Product Hero Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Left Gallery - Amazon-Style Multi-Side Image Slider */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-6">
           <div className="flex flex-col-reverse md:flex-row gap-4 items-start">
             {/* Left Vertical Thumbnail Rail (Amazon Style) */}
             {product.images && product.images.length > 1 && (
@@ -182,17 +204,38 @@ export const ProductDetailPage = () => {
               </div>
             )}
 
-            {/* Main High-Res Image Stage with Slide Navigation Controls */}
-            <div className="flex-1 w-full relative aspect-square sm:aspect-[4/3] md:aspect-square rounded-3xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl group">
+            {/* Main High-Res Image Stage with Slide Navigation Controls & Touch Swipe */}
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              onKeyDown={(e) => {
+                if (totalImages <= 1) return;
+                if (e.key === 'ArrowLeft') goToPrevImage();
+                if (e.key === 'ArrowRight') goToNextImage();
+              }}
+              tabIndex={0}
+              className="flex-1 w-full relative aspect-square sm:aspect-[4/3] md:aspect-square rounded-3xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl group focus:outline-none"
+            >
               <img
                 src={getProductImageUrl(product, selectedImage)}
-                alt={product.name}
+                alt={`${product.name} view ${selectedImage + 1}`}
+                onClick={() => setIsZoomOpen(true)}
                 onError={(e) => {
                   e.target.onerror = null;
                   e.target.src = CATEGORY_FALLBACK_IMAGES[product.category] || getCategorySvgFallback(product.category, product.name);
                 }}
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                className="w-full h-full object-cover cursor-zoom-in transition-transform duration-300 group-hover:scale-105"
               />
+
+              {/* Zoom Button */}
+              <button
+                type="button"
+                onClick={() => setIsZoomOpen(true)}
+                aria-label="Enlarge product image"
+                className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-white shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
 
               {/* Badge Overlay */}
               {product.badge && (
@@ -207,34 +250,53 @@ export const ProductDetailPage = () => {
               <div className="absolute bottom-4 left-4 z-10 bg-slate-950/80 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg">
                 <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
                 <span>
-                  Side {selectedImage + 1} of {product.images?.length || 1}:{' '}
+                  {selectedImage + 1}/{totalImages} ·{' '}
                   {['Front View', 'Side Profile', 'Rear / Visor', 'Close-Up Details', 'Lifestyle / In-Box'][selectedImage] || `Angle ${selectedImage + 1}`}
                 </span>
               </div>
 
-              {/* Slide Left / Previous Button */}
-              {product.images && product.images.length > 1 && (
+              {/* Slide Dots */}
+              {totalImages > 1 && (
+                <div className="absolute bottom-4 right-4 z-10 flex items-center gap-1.5 bg-slate-950/70 backdrop-blur-md px-2.5 py-1.5 rounded-full">
+                  {product.images.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      aria-label={`Go to image ${idx + 1}`}
+                      onClick={() => setSelectedImage(idx)}
+                      className={`h-2 rounded-full transition-all ${
+                        selectedImage === idx ? 'w-5 bg-amber-400' : 'w-2 bg-white/50 hover:bg-white'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Slide Left / Next Buttons */}
+              {totalImages > 1 && (
                 <>
                   <button
                     type="button"
+                    aria-label="Previous image"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedImage((prev) => (prev > 0 ? prev - 1 : product.images.length - 1));
+                      goToPrevImage();
                     }}
                     className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white shadow-xl flex items-center justify-center transition-all opacity-80 hover:opacity-100 hover:scale-110 z-10"
-                    title="Previous side"
+                    title="Previous image"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
 
                   <button
                     type="button"
+                    aria-label="Next image"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedImage((prev) => (prev < product.images.length - 1 ? prev + 1 : 0));
+                      goToNextImage();
                     }}
                     className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white shadow-xl flex items-center justify-center transition-all opacity-80 hover:opacity-100 hover:scale-110 z-10"
-                    title="Next side"
+                    title="Next image"
                   >
                     <ArrowLeft className="w-4 h-4 rotate-180" />
                   </button>
@@ -464,6 +526,47 @@ export const ProductDetailPage = () => {
             Submit Verified Review
           </Button>
         </form>
+      </Modal>
+
+      {/* Enlarged Image Zoom Modal */}
+      <Modal
+        isOpen={isZoomOpen}
+        onClose={() => setIsZoomOpen(false)}
+        title={`${product.name} (${selectedImage + 1}/${totalImages})`}
+      >
+        <div className="relative flex flex-col items-center gap-4">
+          <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900">
+            <img
+              src={getProductImageUrl(product, selectedImage)}
+              alt={`${product.name} enlarged ${selectedImage + 1}`}
+              onError={(e) => {
+                e.target.onerror = null;
+                e.target.src = CATEGORY_FALLBACK_IMAGES[product.category] || getCategorySvgFallback(product.category, product.name);
+              }}
+              className="w-full h-full object-contain"
+            />
+            {totalImages > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Zoom previous image"
+                  onClick={goToPrevImage}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-slate-800 text-slate-900 dark:text-white shadow-lg flex items-center justify-center"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom next image"
+                  onClick={goToNextImage}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-slate-800 text-slate-900 dark:text-white shadow-lg flex items-center justify-center"
+                >
+                  <ArrowLeft className="w-4 h-4 rotate-180" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       </Modal>
     </div>
   );

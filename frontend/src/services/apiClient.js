@@ -21,6 +21,9 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => {
@@ -50,7 +53,7 @@ apiClient.interceptors.response.use(
     } else if (error.request) {
       return Promise.reject({
         status: 0,
-        message: 'Unable to reach the banking server. Please check your connection.',
+        message: 'Unable to reach the EdKart server. Please check your connection.',
       });
     } else {
       return Promise.reject({

@@ -27,6 +27,7 @@ public class Product {
     private Double price;
 
     @PositiveOrZero(message = "Cost price must be greater than or equal to zero")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Double costPrice;
 
     @NotBlank(message = "Seller is required")
@@ -34,6 +35,8 @@ public class Product {
     private String seller;
 
     @NotBlank(message = "Description is required")
+    @Size(max = 5000, message = "Description must be 5000 characters or fewer")
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
     @NotBlank(message = "Category is required")
@@ -63,6 +66,7 @@ public class Product {
             orphanRemoval = true
     )
     @JoinColumn(name = "product_id")
+    @OrderBy("id ASC")
     private List<ProductImage> images = new ArrayList<>();
 
     @OneToMany(
@@ -75,12 +79,13 @@ public class Product {
     public Product() {
     }
 
-    public Product(Long id, String name, Double price, String seller,
+    public Product(Long id, String name, Double price, Double costPrice, String seller,
                    String description, String category,
                    Integer stock, Double rating, List<String> images) {
         this.id = id;
         this.name = name;
         this.price = price;
+        this.costPrice = costPrice;
         this.seller = seller;
         this.description = description;
         this.category = category;
@@ -91,6 +96,13 @@ public class Product {
         } else {
             this.images = new ArrayList<>();
         }
+    }
+
+    public Product(Long id, String name, Double price, String seller,
+                   String description, String category,
+                   Integer stock, Double rating, List<String> images) {
+        this(id, name, price, price != null ? Math.round(price * 0.80 * 100.0) / 100.0 : null,
+                seller, description, category, stock, rating, images);
     }
 
     public Long getId() {
@@ -181,7 +193,18 @@ public class Product {
         this.numOfReviews = numOfReviews;
     }
     public void setImages(List<ProductImage> images) {
-        this.images = images;
+        if (this.images == null) {
+            this.images = new ArrayList<>();
+        }
+        this.images.clear();
+        if (images != null) {
+            for (ProductImage img : images) {
+                if (img != null && img.getUrl() != null && !img.getUrl().isBlank()) {
+                    ProductImage normalized = new ProductImage(img.getUrl().trim(), this);
+                    this.images.add(normalized);
+                }
+            }
+        }
     }
 
     public void setReviews(List<ProductReview> reviews) {

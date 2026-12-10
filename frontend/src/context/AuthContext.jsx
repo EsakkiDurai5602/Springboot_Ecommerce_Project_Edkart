@@ -24,6 +24,16 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+      setToken(null);
+      window.dispatchEvent(new CustomEvent('edkart:logout'));
+    };
+    window.addEventListener('edkart:session_expired', handleSessionExpired);
+    return () => window.removeEventListener('edkart:session_expired', handleSessionExpired);
+  }, []);
+
   const login = useCallback(async (email, password) => {
     setLoading(true);
     try {
