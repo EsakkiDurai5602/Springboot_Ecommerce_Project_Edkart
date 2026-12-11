@@ -5,7 +5,7 @@ from app.api.routes import router as ai_router
 
 app = FastAPI(
     title="EdKart AI E-Commerce Assistant Service",
-    description="Multi-Tenant RAG & Tool Execution Microservice with Local Ollama Inference",
+    description="Multi-Tenant RAG & Tool Execution Microservice with Gemini generation and Ollama embeddings",
     version="1.0.0"
 )
 
@@ -26,7 +26,7 @@ async def health_check():
     return {
         "status": "UP",
         "service": "edkart-ai-service",
-        "ollama_model": settings.OLLAMA_LLM_MODEL,
+        "gemini_model": settings.GEMINI_MODEL,
         "embedding_model": settings.OLLAMA_EMBEDDING_MODEL,
         "chroma_storage": settings.CHROMA_PERSIST_DIRECTORY
     }

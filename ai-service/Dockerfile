@@ -1,6 +1,6 @@
 # ==============================================================================
 # EdKart AI Microservice Dockerfile
-# Production-ready Python FastAPI container with ChromaDB and Ollama integration
+# Production-ready Python FastAPI container with Gemini generation and Ollama embeddings
 # ==============================================================================
 
 FROM python:3.11-slim AS builder

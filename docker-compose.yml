@@ -24,7 +24,7 @@ services:
       retries: 5
       start_period: 20s
 
-  # 2. Ollama Local LLM & Embeddings Server (Internal + localhost debug only)
+  # 2. Ollama Embeddings Server (Internal + localhost debug only)
   ollama:
     image: ollama/ollama:latest
     container_name: edkart-ollama
@@ -90,7 +90,7 @@ services:
     networks:
       - edkart-network
 
-  # 4. Python FastAPI AI Microservice (RAG + ChromaDB + Ollama)
+  # 4. Python FastAPI AI Microservice (Gemini generation + Ollama embeddings)
   ai-service:
     build:
       context: ./ai-service
@@ -104,8 +104,9 @@ services:
       BACKEND_BASE_URL: http://backend:8085
       AI_SERVICE_SECRET: ${EDKART_INTERNAL_SECRET:-edkart-ai-internal-secret-key-2026}
       JWT_SECRET: ${JWT_SECRET:-9a4f2c5e7b8a1c3d9e0f2a4b6c8d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
       OLLAMA_BASE_URL: http://ollama:11434
-      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-llama3.2}
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
       CHROMA_PERSIST_DIRECTORY: /app/data/chroma_db
       CONVERSATION_DB_PATH: /app/data/conversations/conversations.db

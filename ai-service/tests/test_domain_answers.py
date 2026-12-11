@@ -14,7 +14,7 @@ def stub_conversation(monkeypatch):
     monkeypatch.setattr(conversation_manager, "get_recent_history", lambda *args, **kwargs: [])
     monkeypatch.setattr(
         rag_service,
-        "_call_ollama_or_fallback",
+        "_call_gemini",
         AsyncMock(side_effect=AssertionError("verified account data should be returned directly")),
     )
 

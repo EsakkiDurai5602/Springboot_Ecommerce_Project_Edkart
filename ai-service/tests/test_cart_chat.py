@@ -46,7 +46,7 @@ async def test_cart_question_lists_exact_products_and_does_not_use_llm(monkeypat
     )
     monkeypatch.setattr(
         rag_service,
-        "_call_ollama_or_fallback",
+        "_call_gemini",
         AsyncMock(side_effect=AssertionError("cart responses must use verified data directly")),
     )
 

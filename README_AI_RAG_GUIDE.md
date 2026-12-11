@@ -12,24 +12,28 @@ The project consists of three primary tiers:
    - Authorizes requests by role (`USER`, `SELLER`, `ADMIN`).
    - Validates cart and order modifications server-side.
    - Exposes an internal programmatic bridge at `/api/internal/**` protected with `X-Internal-Token`.
-3. **AI Microservice**: Python FastAPI, ChromaDB, and Ollama.
+3. **AI Microservice**: Python FastAPI, ChromaDB, Gemini API for text generation, and Ollama for embeddings.
    - Implements intent detection, conversational memory (SQLite), guardrails (prompt injection and out-of-scope filters), and RAG vector search.
    - Executes business actions strictly through the Spring Boot internal bridge.
 
 ## Quick Start with Docker Compose
 
-1. Pull the Ollama models:
+1. Create a Gemini API key at https://aistudio.google.com/apikey. Copy the root template to `.env`, then set `GEMINI_API_KEY` there. Do not commit the key.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Pull the Ollama embedding model:
    ```bash
-   ollama pull llama3.2
    ollama pull nomic-embed-text
    ```
 
-2. Start the application:
+3. Start the application:
    ```bash
    docker-compose up -d --build
    ```
 
-3. Access the application:
+4. Access the application:
    - Frontend: http://localhost:80 (or http://localhost:3000)
    - Spring Boot Backend: http://localhost:8085
    - FastAPI AI Service: http://localhost:8000
@@ -37,27 +41,34 @@ The project consists of three primary tiers:
 
 ## Running in Development Mode
 
-### 1. Ollama
+### 1. Gemini API key
+Create a key at https://aistudio.google.com/apikey. In PowerShell, from the `ai-service` directory, create a local environment file from the template:
+```powershell
+Copy-Item .env.example .env
+```
+Set `GEMINI_API_KEY` in `ai-service/.env` to your key. The `.env` file is ignored by Git. The root `.env` file is used by Docker Compose and passes the key to the AI service.
+
+### 2. Ollama embeddings
 ```bash
 ollama serve
-ollama pull llama3.2
 ollama pull nomic-embed-text
 ```
 
-### 2. Spring Boot Backend
+### 3. Spring Boot Backend
 ```bash
 cd backend
 ./mvnw.cmd spring-boot:run
 ```
 
-### 3. Python AI Microservice
+### 4. Python AI Microservice
 ```bash
 cd ai-service
 .\venv\Scripts\activate
+python -m pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 4. React Frontend
+### 5. React Frontend
 ```bash
 cd frontend
 npm run dev

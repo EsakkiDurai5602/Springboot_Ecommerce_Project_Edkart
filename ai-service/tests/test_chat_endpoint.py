@@ -65,3 +65,4 @@ def test_health_check():
     data = resp.json()
     assert data["status"] == "UP"
     assert data["service"] == "edkart-ai-service"
+    assert data["gemini_model"] == settings.GEMINI_MODEL

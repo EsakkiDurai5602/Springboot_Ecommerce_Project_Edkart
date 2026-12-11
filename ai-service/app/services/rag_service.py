@@ -1,5 +1,5 @@
 import re
-import httpx
+from google import genai
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 from app.config.settings import settings
@@ -15,8 +15,11 @@ from app.prompts.system_prompts import CUSTOMER_SYSTEM_PROMPT, SELLER_SYSTEM_PRO
 
 class RAGService:
     def __init__(self):
-        self.ollama_base = settings.OLLAMA_BASE_URL.rstrip("/")
-        self.model = settings.OLLAMA_LLM_MODEL
+        self.gemini_client = (
+            genai.Client(api_key=settings.GEMINI_API_KEY)
+            if settings.GEMINI_API_KEY.strip()
+            else None
+        )
 
     async def process_chat(self, user: AuthenticatedUser, message: str, conversation_id: Optional[str] = None) -> ChatResponse:
         # 1. Resolve or initialize conversation ID
@@ -350,7 +353,7 @@ class RAGService:
                     grounded_context = self._format_products_response(prods, category, max_price)
                 suggested_queries = ["Add the first one to my cart", "Compare the top two", "Check delivery time"]
 
-        # 5. Synthesize Natural-Language Response via Ollama (or Safe Fallback)
+        # 5. Synthesize Natural-Language Response via Gemini
         system_prompt = SELLER_SYSTEM_PROMPT if user.role in ["SELLER", "ADMIN"] else CUSTOMER_SYSTEM_PROMPT
         recent_history = conversation_manager.get_recent_history(conv_id, user.user_id, limit=4)
         
@@ -379,7 +382,7 @@ class RAGService:
         }:
             final_response = grounded_context
         else:
-            final_response = await self._call_ollama_or_fallback(
+            final_response = await self._call_gemini(
                 system_prompt=system_prompt,
                 history=recent_history,
                 user_message=message,
@@ -758,7 +761,7 @@ class RAGService:
         ]
         return matches[0] if len(matches) == 1 else None
 
-    async def _call_ollama_or_fallback(
+    async def _call_gemini(
         self,
         system_prompt: str,
         history: List[Dict[str, str]],
@@ -766,39 +769,28 @@ class RAGService:
         grounded_context: str
     ) -> str:
         """
-        Invokes local Ollama LLM with context.
-        If Ollama is unreachable, returns a deterministic, accurate response generated from the grounded context.
+        Generates a response with Gemini using the configured API key.
         """
+        if self.gemini_client is None:
+            raise RuntimeError(
+                "GEMINI_API_KEY is not configured. Set it in the AI service environment."
+            )
+
         prompt_with_context = (
-            f"{system_prompt}\n\n"
             f"GROUNDED DATABASE CONTEXT & TOOL RESULTS:\n{grounded_context}\n\n"
             f"CUSTOMER / SELLER QUESTION: {user_message}\n\n"
             f"Provide a direct, helpful, and concise response:"
         )
 
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                payload = {
-                    "model": self.model,
-                    "prompt": prompt_with_context,
-                    "stream": False,
-                    "options": {
-                        "temperature": 0.2
-                    }
-                }
-                resp = await client.post(f"{self.ollama_base}/api/generate", json=payload)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    response_text = data.get("response", "").strip()
-                    if response_text:
-                        return response_text
-        except Exception:
-            # Fallback when Ollama is offline or model is downloading
-            pass
-
-        # High-integrity deterministic response based on grounded data
-        if grounded_context:
-            return f"{grounded_context}\n\nIs there anything specific you would like me to assist you with next?"
-        return "I am EdKart's intelligent assistant. I am connected and ready to help you with products, your cart, and order tracking. What would you like to explore?"
+        interaction = await self.gemini_client.aio.interactions.create(
+            model=settings.GEMINI_MODEL,
+            system_instruction=system_prompt,
+            input=prompt_with_context,
+            generation_config={"temperature": 0.2},
+        )
+        response_text = (interaction.output_text or "").strip()
+        if not response_text:
+            raise RuntimeError("Gemini returned an empty response.")
+        return response_text
 
 rag_service = RAGService()
