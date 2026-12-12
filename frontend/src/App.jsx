@@ -27,6 +27,7 @@ import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SignedOutPage } from './features/auth/SignedOutPage';
 import { AddressesPage } from './features/addresses/AddressesPage';
 import { ProfilePage } from './features/profile/ProfilePage';
+import { WishlistPage } from './features/wishlist/WishlistPage';
 
 // Admin Pages
 import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
@@ -71,6 +72,7 @@ export const App = () => {
                   <Route path="/signed-out" element={<SignedOutPage />} />
                   <Route path="/addresses" element={<AddressesPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/wishlist" element={<WishlistPage />} />
                 </Route>
 
                 {/* Operations Admin Portal Routes */}

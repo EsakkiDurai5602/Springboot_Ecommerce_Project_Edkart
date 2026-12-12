@@ -15,14 +15,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -41,7 +47,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-public class OtpAddressAndRazorpayIntegrationTest {
+public class OtpAddressAndRazorpayIntegrationTest extends TestSecurityProperties {
+
+    @Value("${edkart.internal.secret}")
+    private String internalSecret;
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -303,9 +312,108 @@ public class OtpAddressAndRazorpayIntegrationTest {
                 .andExpect(content().json("[]"));
 
         mockMvc.perform(get("/api/internal/users/" + customer.getId() + "/payment-attempts")
-                        .header("X-Internal-Token", "edkart-internal-ai-service-token-secret-xyz-987654321"))
+                        .header("X-Internal-Token", internalSecret))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status", is("FAILED")));
+    }
+
+    @Test
+    void testCategorySynonymKeywordInStockAndSortFiltering() throws Exception {
+        // Previously category=Smartphones without ratings returned 0 products due to rating >= NULL
+        String smartphonesJson = mockMvc.perform(get("/api/products/search")
+                        .param("category", "Smartphones"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", not(empty())))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode smartphones = objectMapper.readTree(smartphonesJson);
+        for (JsonNode p : smartphones) {
+            assertEquals("Smartphones", p.get("category").asText());
+        }
+
+        // Case-insensitive synonym "mobile" resolves to Smartphones
+        mockMvc.perform(get("/api/products/search")
+                        .param("category", "mobile"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", not(empty())))
+                .andExpect(jsonPath("$[0].category", is("Smartphones")));
+
+        // Category="All" + inStock=true + sortBy=price_desc returns non-empty sorted active products with stock > 0
+        String sortedJson = mockMvc.perform(get("/api/products/search")
+                        .param("category", "All")
+                        .param("inStock", "true")
+                        .param("sortBy", "price_desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", not(empty())))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode sorted = objectMapper.readTree(sortedJson);
+        double prevPrice = Double.MAX_VALUE;
+        for (JsonNode p : sorted) {
+            assertTrue(p.get("stock").asInt() > 0, "Expected only in-stock items when inStock=true");
+            double price = p.get("price").asDouble();
+            assertTrue(price <= prevPrice, "Expected descending price sort");
+            prevPrice = price;
+        }
+    }
+
+    @Test
+    void testRazorpayConfigExposesLimitsAndHandlesLargeAmountErrorGracefully() throws Exception {
+        // Config endpoint exposes limits safely
+        mockMvc.perform(get("/api/payments/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxOrderAmountInr", greaterThan(0.0)))
+                .andExpect(jsonPath("$.upiMaxAmountInr", is(100000.0)))
+                .andExpect(jsonPath("$.keySecret").doesNotExist());
+
+        // Translate simulated Razorpay gateway 400 error into clean HTTP 400 guidance
+        HttpClientErrorException gateway400 = HttpClientErrorException.create(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                HttpHeaders.EMPTY,
+                "{\"error\":{\"code\":\"BAD_REQUEST_ERROR\",\"description\":\"Amount exceeds maximum amount allowed.\"}}"
+                        .getBytes(StandardCharsets.UTF_8),
+                StandardCharsets.UTF_8
+        );
+        ResponseStatusException translated = razorpayService.translateRazorpayHttpError(gateway400, 750000.0);
+        assertEquals(HttpStatus.BAD_REQUEST, translated.getStatusCode());
+        assertNotNull(translated.getReason());
+        assertTrue(translated.getReason().contains("Amount exceeds maximum amount allowed."));
+        assertTrue(translated.getReason().contains("Cash on Delivery"));
+
+        // Proactive create-order rejection returns HTTP 400 instead of 500 when order > maxAmountInr
+        String token = loginAndGetToken("esakkidurai5600+user1@gmail.com", "Password@123");
+        Product product = productRepository.findAll().stream()
+                .filter(p -> p.getPrice() > 10000 && p.getStock() >= 10)
+                .findFirst()
+                .orElseThrow();
+
+        int qtyForOverLimit = (int) Math.ceil(600000.0 / product.getPrice());
+        int originalStock = product.getStock();
+        String prevKeyId = (String) ReflectionTestUtils.getField(razorpayService, "keyId");
+        String prevKeySecret = (String) ReflectionTestUtils.getField(razorpayService, "keySecret");
+        try {
+            if (originalStock < qtyForOverLimit) {
+                product.setStock(qtyForOverLimit + 5);
+                productRepository.save(product);
+            }
+            ReflectionTestUtils.setField(razorpayService, "keyId", "rzp_test_mocklimit123");
+            ReflectionTestUtils.setField(razorpayService, "keySecret", "secret_mocklimit123");
+
+            mockMvc.perform(post("/api/payments/razorpay/create-order")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "items", List.of(Map.of("productId", product.getId(), "quantity", qtyForOverLimit))
+                            ))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message", containsString("exceeds the single-transaction Razorpay limit")));
+        } finally {
+            ReflectionTestUtils.setField(razorpayService, "keyId", prevKeyId);
+            ReflectionTestUtils.setField(razorpayService, "keySecret", prevKeySecret);
+            if (product.getStock() != originalStock) {
+                product.setStock(originalStock);
+                productRepository.save(product);
+            }
+        }
     }
 
     private String loginAndGetToken(String email, String password) throws Exception {

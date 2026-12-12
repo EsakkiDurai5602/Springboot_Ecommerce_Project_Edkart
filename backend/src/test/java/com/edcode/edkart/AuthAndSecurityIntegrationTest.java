@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
@@ -20,7 +21,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-public class AuthAndSecurityIntegrationTest {
+public class AuthAndSecurityIntegrationTest extends TestSecurityProperties {
+
+    @Value("${edkart.internal.secret}")
+    private String internalSecret;
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -126,7 +130,7 @@ public class AuthAndSecurityIntegrationTest {
     @Test
     void testInternalBridgeAcceptsValidInternalToken() throws Exception {
         mockMvc.perform(get("/api/internal/catalog/sync")
-                        .header("X-Internal-Token", "edkart-internal-ai-service-token-secret-xyz-987654321"))
+                        .header("X-Internal-Token", internalSecret))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", not(empty())));
     }

@@ -18,6 +18,8 @@ import {
   Plus,
   Pencil,
   Sparkles,
+  Tag,
+  X,
 } from 'lucide-react';
 
 const loadRazorpayScript = () => {
@@ -35,10 +37,12 @@ const loadRazorpayScript = () => {
 };
 
 export const CheckoutPage = () => {
-  const { cartItems, subtotal, discountAmount, shippingFee, totalAmount, clearCart } = useCart();
+  const { cartItems, subtotal, discountAmount, shippingFee, totalAmount, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [couponCode, setCouponCode] = useState('');
+  const [couponFeedback, setCouponFeedback] = useState(null);
 
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
@@ -57,7 +61,13 @@ export const CheckoutPage = () => {
     pincode: user?.pincode || '',
   });
 
-  const [razorpayConfig, setRazorpayConfig] = useState({ enabled: false, testMode: true, keyId: null });
+  const [razorpayConfig, setRazorpayConfig] = useState({
+    enabled: false,
+    testMode: true,
+    keyId: null,
+    maxOrderAmountInr: 500000,
+    upiMaxAmountInr: 100000,
+  });
   const [selectedPayment, setSelectedPayment] = useState('razorpay');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
@@ -238,6 +248,14 @@ export const CheckoutPage = () => {
     if (selectedPayment === 'razorpay') {
       if (!razorpayConfig.enabled) {
         setError('Razorpay Test credentials (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET) are not yet added to .env. Select Cash on Delivery or add your keys.');
+        return;
+      }
+
+      const maxOnlineLimit = razorpayConfig.maxOrderAmountInr || 500000;
+      if (totalAmount > maxOnlineLimit) {
+        setError(
+          `Order total ${formatCurrency(totalAmount)} exceeds Razorpay's single-transaction online limit (${formatCurrency(maxOnlineLimit)}). Please split your order, adjust cart quantities, or switch to Cash on Delivery.`
+        );
         return;
       }
 
@@ -556,6 +574,41 @@ export const CheckoutPage = () => {
               </Alert>
             )}
 
+            {razorpayConfig.enabled && totalAmount > (razorpayConfig.maxOrderAmountInr || 500000) && (
+              <Alert variant="warning" title="Amount exceeds single Razorpay transaction limit">
+                <div className="space-y-2 text-xs">
+                  <p>
+                    Your order total ({formatCurrency(totalAmount)}) exceeds the single-order Razorpay limit of{' '}
+                    <strong>{formatCurrency(razorpayConfig.maxOrderAmountInr || 500000)}</strong>.
+                    Split your order into smaller purchases or pay via Cash on Delivery.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setSelectedPayment('cod')}
+                    >
+                      Switch to Cash on Delivery
+                    </Button>
+                    <Link to="/cart">
+                      <Button type="button" size="sm" variant="secondary">
+                        Adjust Cart Quantities
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </Alert>
+            )}
+
+            {razorpayConfig.enabled &&
+              totalAmount > (razorpayConfig.upiMaxAmountInr || 100000) &&
+              totalAmount <= (razorpayConfig.maxOrderAmountInr || 500000) && (
+                <Alert variant="info">
+                  Orders above {formatCurrency(razorpayConfig.upiMaxAmountInr || 100000)} exceed UPI daily transaction caps. Inside Razorpay, choose <strong>Card</strong> or <strong>NetBanking</strong>.
+                </Alert>
+              )}
+
             <div className="space-y-3">
               {PAYMENT_METHODS.map((method) => {
                 const isSelected = selectedPayment === method.id;
@@ -643,6 +696,58 @@ export const CheckoutPage = () => {
                 <span>Total Amount</span>
                 <span className="text-indigo-600 dark:text-indigo-400">{formatCurrency(totalAmount)}</span>
               </div>
+            </div>
+
+            {/* In-Checkout Promo Code */}
+            <div className="pt-2 space-y-2">
+              {appliedCoupon ? (
+                <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5" />
+                    {appliedCoupon.code} ({appliedCoupon.discountPercent}% OFF)
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Remove coupon"
+                    onClick={() => {
+                      removeCoupon();
+                      setCouponFeedback(null);
+                    }}
+                    className="text-slate-400 hover:text-rose-500"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    placeholder="Promo code (try EDKART10)"
+                    aria-label="Checkout promo code"
+                    className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono uppercase focus:outline-none"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      if (!couponCode.trim()) return;
+                      const res = applyCoupon(couponCode);
+                      setCouponFeedback(res);
+                      if (res.success) setCouponCode('');
+                    }}
+                  >
+                    Apply
+                  </Button>
+                </div>
+              )}
+              {couponFeedback && (
+                <p className={`text-[11px] font-semibold ${couponFeedback.success ? 'text-emerald-600' : 'text-rose-500'}`}>
+                  {couponFeedback.message}
+                </p>
+              )}
             </div>
 
             <Button

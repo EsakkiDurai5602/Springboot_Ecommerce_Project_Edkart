@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-public class SellerProductMediaAndCostIntegrationTest {
+public class SellerProductMediaAndCostIntegrationTest extends TestSecurityProperties {
 
     @Autowired
     private WebApplicationContext webApplicationContext;

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
@@ -25,7 +26,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-public class MultiUserIsolationIntegrationTest {
+public class MultiUserIsolationIntegrationTest extends TestSecurityProperties {
+
+    @Value("${edkart.internal.secret}")
+    private String internalSecret;
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -121,12 +125,12 @@ public class MultiUserIsolationIntegrationTest {
     void testInternalBridgeEnforcesStrictUserScoping() throws Exception {
         // AI Bridge retrieves Customer 1's cart
         mockMvc.perform(get("/api/internal/customer/" + customer1Id + "/cart")
-                        .header("X-Internal-Token", "edkart-internal-ai-service-token-secret-xyz-987654321"))
+                        .header("X-Internal-Token", internalSecret))
                 .andExpect(status().isOk());
 
         // AI Bridge retrieves Customer 2's cart independently
         mockMvc.perform(get("/api/internal/customer/" + customer2Id + "/cart")
-                        .header("X-Internal-Token", "edkart-internal-ai-service-token-secret-xyz-987654321"))
+                        .header("X-Internal-Token", internalSecret))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId", is(customer2Id.intValue())));
     }

@@ -44,14 +44,37 @@ public class ProductServices {
         return productRepository.findById(id).orElseThrow(()-> new RuntimeException("Product not found"));
     }
 
-    public List<ProductDto> filterProducts(String category, Double minPrice, Double maxPrice, String keyword, Double ratings){
+    public List<ProductDto> filterProducts(String category, Double minPrice, Double maxPrice, String keyword, Double ratings) {
+        return filterProducts(category, minPrice, maxPrice, keyword, ratings, false, "featured");
+    }
+
+    public List<ProductDto> filterProducts(
+            String category,
+            Double minPrice,
+            Double maxPrice,
+            String keyword,
+            Double ratings,
+            Boolean inStock,
+            String sortBy) {
         Specification<Product> spec =
                 Specification.where(ProductSpecification.hasCategory(category))
                         .and(ProductSpecification.hasPrice(minPrice, maxPrice))
                         .and(ProductSpecification.hasKeyword(keyword))
-                        .and(ProductSpecification.hasRatings(ratings));
+                        .and(ProductSpecification.hasRatings(ratings))
+                        .and(ProductSpecification.isInStock(inStock));
 
-        return productRepository.findAll(spec)
+        org.springframework.data.domain.Sort sort = org.springframework.data.domain.Sort.unsorted();
+        if ("price_asc".equalsIgnoreCase(sortBy)) {
+            sort = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "price");
+        } else if ("price_desc".equalsIgnoreCase(sortBy)) {
+            sort = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "price");
+        } else if ("rating".equalsIgnoreCase(sortBy)) {
+            sort = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "rating");
+        } else if ("newest".equalsIgnoreCase(sortBy)) {
+            sort = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt");
+        }
+
+        return productRepository.findAll(spec, sort)
                 .stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());

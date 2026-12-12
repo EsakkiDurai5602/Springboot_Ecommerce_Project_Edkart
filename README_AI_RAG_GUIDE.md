@@ -22,6 +22,7 @@ The project consists of three primary tiers:
    ```powershell
    Copy-Item .env.example .env
    ```
+   Set strong, unique values for `DB_ROOT_PASSWORD` and `DB_PASSWORD`. Generate `JWT_SECRET` and `EDKART_INTERNAL_SECRET` with `openssl rand -hex 32`; these values are required and must be kept in the ignored `.env` file. Share the corresponding values with the AI service through its environment, not source files.
 
 2. Pull the Ollama embedding model:
    ```bash
@@ -46,7 +47,7 @@ Create a key at https://aistudio.google.com/apikey. In PowerShell, from the `ai-
 ```powershell
 Copy-Item .env.example .env
 ```
-Set `GEMINI_API_KEY` in `ai-service/.env` to your key. The `.env` file is ignored by Git. The root `.env` file is used by Docker Compose and passes the key to the AI service.
+Set `GEMINI_API_KEY`, `JWT_SECRET`, and `AI_SERVICE_SECRET` in `ai-service/.env`. Use the same JWT value as the backend and the same internal secret as `EDKART_INTERNAL_SECRET`. Both secret values must be at least 32 characters. The `.env` file is ignored by Git. The root `.env` file is used by Docker Compose and passes these settings to the services.
 
 ### 2. Ollama embeddings
 ```bash

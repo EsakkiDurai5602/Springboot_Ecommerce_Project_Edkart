@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import apiClient from '../services/apiClient';
-import { authService, addressService, paymentService, productService } from '../services/ecommerceServices';
+import { authService, addressService, paymentService, productService, wishlistService } from '../services/ecommerceServices';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider, useCart } from '../context/CartContext';
 import { edkartApi } from '../store/edkartApi';
@@ -17,6 +17,8 @@ import { AdminDashboardPage } from '../features/admin/AdminDashboardPage';
 import { SellerProductsPage } from '../features/seller/SellerProductsPage';
 import { ProductDetailPage } from '../features/product/ProductDetailPage';
 import { CheckoutPage } from '../features/checkout/CheckoutPage';
+import { ShopPage } from '../features/shop/ShopPage';
+import { WishlistPage } from '../features/wishlist/WishlistPage';
 import { SignedOutPage } from '../features/auth/SignedOutPage';
 import { SAMPLE_EMAIL_PLACEHOLDERS, getRandomEmailPlaceholder } from '../utils/constants';
 
@@ -455,5 +457,197 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Enlarge product image' }));
     expect(await screen.findByText(/Gallery Test Phone \(2\/3\)/i)).toBeInTheDocument();
+  });
+
+  it('sends clean category/inStock/sortBy params in productService.getProducts and filters in ShopPage', async () => {
+    apiClient.get.mockImplementation((path) => {
+      if (String(path).startsWith('/products/search')) {
+        return Promise.resolve({
+          data: {
+            products: [
+              {
+                id: 101,
+                name: 'Google Pixel 9 Pro',
+                category: 'Smartphones',
+                price: 89999,
+                stock: 6,
+                rating: 4.8,
+                numOfReviews: 12,
+                seller: 'EdKart Direct',
+                images: [{ url: 'https://example.com/pixel.jpg' }],
+              },
+            ],
+            totalItems: 1,
+            totalPages: 1,
+          },
+        });
+      }
+      return Promise.resolve({ data: { products: [] } });
+    });
+
+    await productService.getProducts({ category: 'Smartphones', rating: 0, inStock: true, sortBy: 'price_asc' });
+    const searchCall = apiClient.get.mock.calls.find(([p]) => p === '/products/search');
+    expect(searchCall?.[1]?.params).toEqual(
+      expect.objectContaining({
+        category: 'Smartphones',
+        inStock: true,
+        sortBy: 'price_asc',
+      })
+    );
+    expect(searchCall?.[1]?.params?.ratings).toBeUndefined();
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/shop?category=Smartphones']}>
+          <AuthProvider>
+            <CartProvider>
+              <ShopPage />
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByText('Google Pixel 9 Pro')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /add to cart/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /buy now/i })).toBeInTheDocument();
+  });
+
+  it('toggles wishlist items and checks delivery PIN code on ProductDetailPage', async () => {
+    apiClient.get.mockImplementation((path) => {
+      if (path === '/products/88') {
+        return Promise.resolve({
+          data: {
+            id: 88,
+            name: 'MacBook Pro 16 M4',
+            category: 'Laptops',
+            price: 249900,
+            stock: 4,
+            rating: 4.9,
+            numOfReviews: 8,
+            seller: 'Apple Official',
+            description: 'Workstation laptop',
+            images: [{ url: 'https://example.com/mbp.jpg' }],
+            reviews: [],
+          },
+        });
+      }
+      if (String(path).startsWith('/products/search')) {
+        return Promise.resolve({ data: { products: [] } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/product/88']}>
+          <AuthProvider>
+            <CartProvider>
+              <Routes>
+                <Route path="/product/:id" element={<ProductDetailPage />} />
+              </Routes>
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByText('MacBook Pro 16 M4')).toBeInTheDocument();
+
+    const saveBtn = screen.getByRole('button', { name: /add to wishlist/i });
+    fireEvent.click(saveBtn);
+    expect(wishlistService.isSaved(88)).toBe(true);
+
+    const pinInput = screen.getByLabelText(/check delivery & cod availability/i);
+    fireEvent.change(pinInput, { target: { value: '560001' } });
+    fireEvent.click(screen.getByRole('button', { name: /^check$/i }));
+    expect(await screen.findByText(/free express delivery by/i)).toBeInTheDocument();
+  });
+
+  it('warns on large Checkout totals exceeding Razorpay ₹5,00,000 limit and lets user switch to COD', async () => {
+    localStorage.setItem('edkart_auth_token', 'buyer-token');
+    localStorage.setItem('edkart_user', JSON.stringify({ id: 5, fullName: 'Buyer One', role: 'USER' }));
+    apiClient.get.mockImplementation((path) => {
+      if (path === '/cart') {
+        return Promise.resolve({
+          data: {
+            items: [
+              {
+                id: 900,
+                productId: 90,
+                name: 'Pro Workstation Rig',
+                price: 300000,
+                quantity: 2,
+                category: 'Laptops',
+                stock: 5,
+                images: [{ url: 'https://example.com/rig.jpg' }],
+              },
+            ],
+            subtotal: 600000,
+            totalItems: 2,
+          },
+        });
+      }
+      if (path === '/addresses') {
+        return Promise.resolve({
+          data: [
+            {
+              id: 11,
+              label: 'Home',
+              fullName: 'Buyer One',
+              phone: '9876543210',
+              street: '10 MG Road',
+              city: 'Bengaluru',
+              state: 'Karnataka',
+              pincode: '560001',
+              default: true,
+            },
+          ],
+        });
+      }
+      if (path === '/payments/config') {
+        return Promise.resolve({
+          data: { enabled: true, testMode: true, keyId: 'rzp_test_abc', maxOrderAmountInr: 500000, upiMaxAmountInr: 100000 },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/checkout']}>
+          <AuthProvider>
+            <CartProvider>
+              <CheckoutPage />
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByText(/exceeds single razorpay transaction limit/i)).toBeInTheDocument();
+    const switchBtn = screen.getByRole('button', { name: /switch to cash on delivery/i });
+    fireEvent.click(switchBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /place order/i })).toBeInTheDocument();
+    });
+  });
+
+  it('renders saved wishlist items and removes them on WishlistPage', async () => {
+    wishlistService.toggleItem({ id: 55, name: 'Sony WH-1000XM5', category: 'Audio', price: 29990, stock: 8 });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/wishlist']}>
+          <AuthProvider>
+            <CartProvider>
+              <WishlistPage />
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByText('Sony WH-1000XM5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /remove sony wh-1000xm5 from wishlist/i }));
+    expect(await screen.findByText(/your wishlist is empty/i)).toBeInTheDocument();
   });
 });

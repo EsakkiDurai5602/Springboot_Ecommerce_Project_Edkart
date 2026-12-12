@@ -353,11 +353,21 @@ class RAGService:
                     grounded_context = self._format_products_response(prods, category, max_price)
                 suggested_queries = ["Add the first one to my cart", "Compare the top two", "Check delivery time"]
 
+            elif intent == "GENERAL_EDKART_FAQ":
+                grounded_context = (
+                    "EdKart Store Policies & Shopping Info:\n"
+                    "- Delivery: Free 2-day Express Insured Shipping on orders above ₹1,000 (₹99 under ₹1,000).\n"
+                    "- Returns & Refunds: 30-day return & cancellation window; verified refunds tracked in My Orders.\n"
+                    "- Payments: Razorpay Online (UPI up to ₹1,00,000; Cards/NetBanking up to ₹5,00,000 per order) & Cash on Delivery (COD).\n"
+                    "- Active Promo Code: EDKART10 for 10% off eligible orders."
+                )
+                suggested_queries = ["Find flagship smartphones", "Show laptops under ₹2,50,000", "Track my recent order"]
+
         # 5. Synthesize Natural-Language Response via Gemini
         system_prompt = SELLER_SYSTEM_PROMPT if user.role in ["SELLER", "ADMIN"] else CUSTOMER_SYSTEM_PROMPT
-        recent_history = conversation_manager.get_recent_history(conv_id, user.user_id, limit=4)
-        
-        if intent in {
+        recent_history = conversation_manager.get_recent_history(conv_id, user.user_id, limit=6)
+
+        direct_only_intents = {
             "CART_VIEW",
             "CART_ADD",
             "CART_REMOVE",
@@ -377,17 +387,22 @@ class RAGService:
             "ADMIN_AFTER_SALES",
             "ADMIN_USERS",
             "ADMIN_ORDERS",
-            "PRODUCT_SEARCH",
-            "PRODUCT_DETAILS",
-        }:
+        }
+        if intent in direct_only_intents or (self.gemini_client is None and intent in {"PRODUCT_SEARCH", "PRODUCT_DETAILS"}):
             final_response = grounded_context
         else:
-            final_response = await self._call_gemini(
-                system_prompt=system_prompt,
-                history=recent_history,
-                user_message=message,
-                grounded_context=grounded_context
-            )
+            try:
+                final_response = await self._call_gemini(
+                    system_prompt=system_prompt,
+                    history=recent_history,
+                    user_message=message,
+                    grounded_context=grounded_context
+                )
+            except Exception:
+                if grounded_context:
+                    final_response = grounded_context
+                else:
+                    raise
 
         # 6. Save Assistant Response in Conversation Memory
         conversation_manager.add_message(
@@ -776,21 +791,52 @@ class RAGService:
                 "GEMINI_API_KEY is not configured. Set it in the AI service environment."
             )
 
+        history_block = ""
+        if history:
+            formatted_turns = [
+                f"{str(turn.get('role', 'user')).upper()}: {turn.get('content', '')}"
+                for turn in history
+                if turn.get("content")
+            ]
+            if formatted_turns:
+                history_block = "RECENT CONVERSATION:\n" + "\n".join(formatted_turns) + "\n\n"
+
         prompt_with_context = (
+            f"{history_block}"
             f"GROUNDED DATABASE CONTEXT & TOOL RESULTS:\n{grounded_context}\n\n"
             f"CUSTOMER / SELLER QUESTION: {user_message}\n\n"
             f"Provide a direct, helpful, and concise response:"
         )
 
-        interaction = await self.gemini_client.aio.interactions.create(
-            model=settings.GEMINI_MODEL,
-            system_instruction=system_prompt,
-            input=prompt_with_context,
-            generation_config={"temperature": 0.2},
-        )
-        response_text = (interaction.output_text or "").strip()
-        if not response_text:
-            raise RuntimeError("Gemini returned an empty response.")
-        return response_text
+        interactions_api = getattr(getattr(self.gemini_client, "aio", None), "interactions", None)
+        if interactions_api is not None:
+            try:
+                interaction = await interactions_api.create(
+                    model=settings.GEMINI_MODEL,
+                    system_instruction=system_prompt,
+                    input=prompt_with_context,
+                    generation_config={"temperature": 0.2},
+                )
+                response_text = (getattr(interaction, "output_text", None) or "").strip()
+                if response_text:
+                    return response_text
+            except Exception:
+                # Fall back to standard generate_content when interactions endpoint is unsupported for the selected model
+                models_api = getattr(getattr(self.gemini_client, "aio", None), "models", None)
+                if models_api is None:
+                    raise
+
+        models_api = getattr(getattr(self.gemini_client, "aio", None), "models", None)
+        if models_api is not None:
+            generated = await models_api.generate_content(
+                model=settings.GEMINI_MODEL,
+                contents=prompt_with_context,
+                config={"system_instruction": system_prompt, "temperature": 0.25},
+            )
+            response_text = (getattr(generated, "text", None) or "").strip()
+            if response_text:
+                return response_text
+
+        raise RuntimeError("Gemini returned an empty response.")
 
 rag_service = RAGService()

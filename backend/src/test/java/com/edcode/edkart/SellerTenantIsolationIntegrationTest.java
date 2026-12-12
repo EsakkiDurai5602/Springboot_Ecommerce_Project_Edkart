@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-public class SellerTenantIsolationIntegrationTest {
+public class SellerTenantIsolationIntegrationTest extends TestSecurityProperties {
 
     @Autowired
     private WebApplicationContext webApplicationContext;

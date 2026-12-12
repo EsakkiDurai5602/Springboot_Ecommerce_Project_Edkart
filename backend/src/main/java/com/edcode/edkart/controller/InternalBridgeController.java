@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/internal")
 public class InternalBridgeController {
 
-    @Value("${edkart.internal.secret:edkart-ai-internal-secret-key-2026}")
+    @Value("${edkart.internal.secret}")
     private String internalSecret;
 
     @Autowired

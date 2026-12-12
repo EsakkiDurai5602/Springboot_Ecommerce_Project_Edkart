@@ -18,12 +18,13 @@ import {
   ArrowRight,
   Store,
   MapPin,
+  Heart,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CATEGORIES } from '../../utils/constants';
-import { productService } from '../../services/ecommerceServices';
+import { productService, wishlistService } from '../../services/ecommerceServices';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 
 export const Navbar = () => {
@@ -35,6 +36,19 @@ export const Navbar = () => {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [wishlistCount, setWishlistCount] = useState(() => wishlistService.getItems().length);
+
+  useEffect(() => {
+    const updateWishlistCount = () => setWishlistCount(wishlistService.getItems().length);
+    window.addEventListener('edkart:wishlist_updated', updateWishlistCount);
+    window.addEventListener('edkart:login', updateWishlistCount);
+    window.addEventListener('edkart:logout', updateWishlistCount);
+    return () => {
+      window.removeEventListener('edkart:wishlist_updated', updateWishlistCount);
+      window.removeEventListener('edkart:login', updateWishlistCount);
+      window.removeEventListener('edkart:logout', updateWishlistCount);
+    };
+  }, []);
 
   // Live search suggestion state
   const [suggestions, setSuggestions] = useState([]);
@@ -293,6 +307,21 @@ export const Navbar = () => {
                 <span>Orders</span>
               </Link>
             )}
+
+            {/* Wishlist Link */}
+            <Link
+              to="/wishlist"
+              aria-label="Wishlist"
+              title="Saved Wishlist"
+              className="relative p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-500 transition-colors flex items-center"
+            >
+              <Heart className="w-4 h-4" />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 bg-indigo-600 text-white text-[10px] font-black h-5 min-w-[20px] px-1 rounded-full flex items-center justify-center shadow-md">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
 
             {/* Shopping Cart Drawer Trigger */}
             <button

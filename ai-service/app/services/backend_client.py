@@ -216,4 +216,22 @@ class BackendClient:
             resp.raise_for_status()
             return resp.json()
 
+    async def search_public_catalog(
+        self,
+        keyword: Optional[str] = None,
+        category: Optional[str] = None,
+        max_price: Optional[float] = None,
+    ) -> List[Dict[str, Any]]:
+        params: Dict[str, Any] = {"inStock": "true"}
+        if category:
+            params["category"] = category
+        if max_price is not None:
+            params["maxPrice"] = max_price
+        if keyword:
+            params["keyword"] = keyword
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(f"{self.base_url}/api/products/search", params=params)
+            resp.raise_for_status()
+            return resp.json()
+
 backend_client = BackendClient()

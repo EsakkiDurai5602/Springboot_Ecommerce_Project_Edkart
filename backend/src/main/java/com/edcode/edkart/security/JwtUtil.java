@@ -16,7 +16,7 @@ import java.util.function.Function;
 @Component
 public class JwtUtil {
 
-    @Value("${edkart.security.jwt.secret:9a4f2c5e7b8a1c3d9e0f2a4b6c8d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d}")
+    @Value("${edkart.security.jwt.secret}")
     private String jwtSecret;
 
     @Value("${edkart.security.jwt.expiration:86400000}")

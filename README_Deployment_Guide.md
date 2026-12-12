@@ -16,22 +16,7 @@ CREATE DATABASE edkart;
 
 ### Step 2: Configure Environment Settings
 By default, the application runs under the `dev` profile (specified in `application.properties`). If you need to override the local database credentials without modifying files, define them as environment variables in your local terminal session:
-```powershell
-# PowerShell
-$env:DB_HOST="localhost"
-$env:DB_PORT="3306"
-$env:DB_NAME="edkart"
-$env:DB_USERNAME="root"
-$env:DB_PASSWORD="Durai5602.$"
-```
-```bash
-# Bash
-export DB_HOST="localhost"
-export DB_PORT="3306"
-export DB_NAME="edkart"
-export DB_USERNAME="root"
-export DB_PASSWORD="Durai5602.$"
-```
+Set `DB_HOST`, `DB_PORT`, `DB_NAME`, and `DB_USERNAME` for your local database, and provide `DB_PASSWORD`, `JWT_SECRET`, and `EDKART_INTERNAL_SECRET` through your shell or a secret manager. Generate both secrets with `openssl rand -hex 32`; use the same JWT and internal secret values for the backend and AI service. Do not put real values in tracked files.
 
 ### Step 3: Package and Compile the JAR
 Execute the Maven build command using the provided wrapper script:
@@ -73,8 +58,9 @@ docker run -d \
   -e DB_HOST=host.docker.internal \
   -e DB_NAME=edkart \
   -e DB_USERNAME=root \
-  -e DB_PASSWORD=Durai5602.$ \
-  -e JWT_SECRET=9a4f2c5e7b8a1c3d9e0f2a4b6c8d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d \
+  -e DB_PASSWORD="$DB_PASSWORD" \
+  -e JWT_SECRET="$JWT_SECRET" \
+  -e EDKART_INTERNAL_SECRET="$EDKART_INTERNAL_SECRET" \
   edkart-app:latest
 ```
 *Note: `host.docker.internal` allows containers to access database instances running directly on the host computer.*

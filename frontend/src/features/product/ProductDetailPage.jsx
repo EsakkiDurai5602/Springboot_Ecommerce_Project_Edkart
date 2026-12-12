@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { productService } from '../../services/ecommerceServices';
+import {
+  productService,
+  wishlistService,
+  recentlyViewedService,
+} from '../../services/ecommerceServices';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useGetProductByIdQuery } from '../../store/edkartApi';
@@ -24,6 +28,10 @@ import {
   Share2,
   Heart,
   ZoomIn,
+  Zap,
+  MapPin,
+  Tag,
+  Sparkles,
 } from 'lucide-react';
 
 export const ProductDetailPage = () => {
@@ -42,6 +50,15 @@ export const ProductDetailPage = () => {
   const [touchStartX, setTouchStartX] = useState(null);
   const [quantity, setQuantity] = useState(1);
 
+  // Real-world PDP enhancements
+  const [isWishlisted, setIsWishlisted] = useState(false);
+  const [pincode, setPincode] = useState('');
+  const [deliveryEstimate, setDeliveryEstimate] = useState(null);
+  const [pincodeError, setPincodeError] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [recentProducts, setRecentProducts] = useState([]);
+
   // Review modal state
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
@@ -52,7 +69,68 @@ export const ProductDetailPage = () => {
   useEffect(() => {
     setSelectedImage(0);
     setQuantity(1);
+    setDeliveryEstimate(null);
+    setPincodeError('');
   }, [id]);
+
+  useEffect(() => {
+    if (!product?.id) return;
+    setIsWishlisted(wishlistService.isSaved(product.id));
+    recentlyViewedService.trackView(product);
+    setRecentProducts(recentlyViewedService.getRecent(product.id).slice(0, 4));
+
+    let cancelled = false;
+    productService
+      .getProducts({ category: product.category, size: 5 })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.products) ? res.products : [];
+        setRelatedProducts(list.filter((p) => String(p.id) !== String(product.id)).slice(0, 4));
+      })
+      .catch(() => {
+        if (!cancelled) setRelatedProducts([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.category]);
+
+  const handleToggleWishlist = () => {
+    if (!product) return;
+    const nextList = wishlistService.toggleItem(product);
+    setIsWishlisted(nextList.some((p) => String(p.id) === String(product.id)));
+  };
+
+  const handleCheckPincode = (e) => {
+    e.preventDefault();
+    const cleaned = pincode.trim();
+    if (!/^[1-9][0-9]{5}$/.test(cleaned)) {
+      setDeliveryEstimate(null);
+      setPincodeError('Enter a valid 6-digit Indian PIN code (e.g., 560001).');
+      return;
+    }
+    setPincodeError('');
+    const fastMetro = ['1', '4', '5', '6'].includes(cleaned[0]);
+    const etaDate = new Date(Date.now() + (fastMetro ? 2 : 4) * 86400000).toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    setDeliveryEstimate(
+      `Free Express Delivery by ${etaDate} to ${cleaned} • Cash on Delivery & Easy 7-day replacement available`
+    );
+  };
+
+  const handleShareProduct = async () => {
+    try {
+      await navigator.clipboard?.writeText(window.location.href);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2500);
+    } catch {
+      setCopiedShare(false);
+    }
+  };
 
   const requireLoginForPurchase = () => {
     navigate('/login', {
@@ -309,9 +387,35 @@ export const ProductDetailPage = () => {
         {/* Right Product Details */}
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-2">
-            <Badge variant="brand" size="sm">
-              {product.category.toUpperCase()}
-            </Badge>
+            <div className="flex items-center justify-between gap-3">
+              <Badge variant="brand" size="sm">
+                {product.category.toUpperCase()}
+              </Badge>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleWishlist}
+                  aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                    isWishlisted
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-300'
+                  }`}
+                >
+                  <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+                  {isWishlisted ? 'Wishlisted' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareProduct}
+                  aria-label="Share product"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-brand-300"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  {copiedShare ? 'Copied' : 'Share'}
+                </button>
+              </div>
+            </div>
 
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
               {product.name}
@@ -332,7 +436,7 @@ export const ProductDetailPage = () => {
           </div>
 
           {/* Price Box */}
-          <div className="p-5 rounded-3xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+          <div className="p-5 rounded-3xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
             <div className="flex items-baseline gap-3">
               <span className="text-3xl font-black text-slate-900 dark:text-white">
                 {formatCurrency(product.price)}
@@ -346,7 +450,50 @@ export const ProductDetailPage = () => {
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
               Inclusive of all taxes & free express insured shipping
             </p>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-2">
+                <Tag className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                <span>
+                  Promo codes available in checkout: <strong className="font-mono">EDKART10</strong> (10% off up to ₹2,500) &amp; <strong className="font-mono">SAVE500</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>
+                  No-Cost EMI starts at <strong>{formatCurrency(Math.ceil((product.price || 0) / 12))}/mo</strong> for 12 months
+                </span>
+              </div>
+              {Number(product.price || 0) * quantity > 500000 && (
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                  Order value exceeds ₹5,00,000 Razorpay single-transaction limit — Cash on Delivery (COD) will be available at checkout.
+                </p>
+              )}
+            </div>
           </div>
+
+          {/* Delivery Pincode Checker */}
+          <form onSubmit={handleCheckPincode} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+            <label htmlFor="delivery-pincode" className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+              <MapPin className="w-3.5 h-3.5 text-brand-500" />
+              Check Delivery &amp; COD Availability
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="delivery-pincode"
+                type="text"
+                maxLength={6}
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value)}
+                placeholder="Enter 6-digit PIN code"
+                className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+              />
+              <Button type="submit" variant="secondary" size="sm">
+                Check
+              </Button>
+            </div>
+            {pincodeError && <p className="text-[11px] font-semibold text-rose-500">{pincodeError}</p>}
+            {deliveryEstimate && <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">{deliveryEstimate}</p>}
+          </form>
 
           {/* Description */}
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -398,6 +545,7 @@ export const ProductDetailPage = () => {
                     variant="primary"
                     size="lg"
                     fullWidth
+                    leftIcon={<Zap className="w-4 h-4" />}
                   >
                     Buy Now
                   </Button>
@@ -426,6 +574,77 @@ export const ProductDetailPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Similar Products & Recently Viewed */}
+      {(relatedProducts.length > 0 || recentProducts.length > 0) && (
+        <div className="space-y-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+          {relatedProducts.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                  Similar in {product.category}
+                </h2>
+                <Link
+                  to={`/shop?category=${encodeURIComponent(product.category)}`}
+                  className="text-xs font-bold text-brand-600 dark:text-amber-400 hover:underline"
+                >
+                  View All
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {relatedProducts.map((rel) => (
+                  <Link
+                    key={rel.id}
+                    to={`/products/${rel.id}`}
+                    className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-300 transition-colors flex flex-col gap-2"
+                  >
+                    <img
+                      src={getProductImageUrl(rel, 0)}
+                      alt={rel.name}
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = CATEGORY_FALLBACK_IMAGES[rel.category] || getCategorySvgFallback(rel.category, rel.name);
+                      }}
+                      className="w-full h-32 object-cover rounded-xl bg-slate-100 dark:bg-slate-800"
+                    />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">{rel.name}</span>
+                    <span className="text-xs font-black text-brand-600 dark:text-amber-400">{formatCurrency(rel.price)}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {recentProducts.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                Recently Viewed
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {recentProducts.map((rec) => (
+                  <Link
+                    key={rec.id}
+                    to={`/products/${rec.id}`}
+                    className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 hover:border-brand-300 transition-colors flex flex-col gap-2"
+                  >
+                    <img
+                      src={getProductImageUrl(rec, 0)}
+                      alt={rec.name}
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = CATEGORY_FALLBACK_IMAGES[rec.category] || getCategorySvgFallback(rec.category, rec.name);
+                      }}
+                      className="w-full h-24 object-cover rounded-xl bg-slate-100 dark:bg-slate-800"
+                    />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">{rec.name}</span>
+                    <span className="text-xs font-black text-slate-700 dark:text-slate-300">{formatCurrency(rec.price)}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
 
       {/* Customer Reviews Section */}
       <section id="reviews" className="pt-8 border-t border-slate-200 dark:border-slate-800 space-y-8">

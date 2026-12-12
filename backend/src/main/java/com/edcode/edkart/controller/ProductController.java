@@ -29,12 +29,17 @@ public class ProductController {
     }
 
     @GetMapping("/search")
-    public List<ProductDto> getThisCategory
-            (@RequestParam(required = false) String category, @RequestParam(required = false)
-            Double minPrice, @RequestParam(required = false) Double maxPrice, @RequestParam(required = false) String keyword,
-            @RequestParam(required=false) Double ratings){
-        List<ProductDto> products = productServices.filterProducts(category,minPrice,maxPrice,keyword,ratings);
-        return products;
+    public List<ProductDto> getThisCategory(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Double ratings,
+            @RequestParam(required = false) Double rating,
+            @RequestParam(required = false) Boolean inStock,
+            @RequestParam(required = false) String sortBy) {
+        Double effectiveRating = ratings != null ? ratings : rating;
+        return productServices.filterProducts(category, minPrice, maxPrice, keyword, effectiveRating, inStock, sortBy);
     }
 
     @PostMapping

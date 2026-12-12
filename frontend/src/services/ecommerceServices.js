@@ -71,9 +71,33 @@ export const productLogService = {
 export const productService = {
   getProducts: async (params = {}) => {
     let list = null;
+    const category = params.category && params.category !== 'all' ? String(params.category).trim() : '';
+    const keyword = params.keyword ? String(params.keyword).trim() : '';
+    const minPrice = params.minPrice ? Number(params.minPrice) : 0;
+    const maxPrice = params.maxPrice ? Number(params.maxPrice) : 0;
+    const rating = params.rating ? Number(params.rating) : 0;
+    const inStock = Boolean(params.inStock);
+    const sortBy = params.sortBy && params.sortBy !== 'featured' ? params.sortBy : '';
+
+    const hasServerFilters = Boolean(
+      category || keyword || minPrice > 0 || (maxPrice > 0 && maxPrice < 500000) || rating > 0 || inStock || sortBy
+    );
+
     try {
-      const endpoint = params.keyword || (params.category && params.category !== 'all') ? '/products/search' : '/products';
-      const res = await apiClient.get(endpoint, { params });
+      const endpoint = hasServerFilters ? '/products/search' : '/products';
+      const queryParams = {};
+      if (hasServerFilters) {
+        if (category) queryParams.category = category;
+        if (keyword) queryParams.keyword = keyword;
+        if (minPrice > 0) queryParams.minPrice = minPrice;
+        if (maxPrice > 0 && maxPrice < 500000) queryParams.maxPrice = maxPrice;
+        if (rating > 0) queryParams.ratings = rating;
+        if (inStock) queryParams.inStock = true;
+        if (sortBy) queryParams.sortBy = sortBy;
+      } else {
+        queryParams.size = 200;
+      }
+      const res = await apiClient.get(endpoint, { params: queryParams });
       if (res.data) {
         const raw = res.data.products || (Array.isArray(res.data) ? res.data : []);
         list = raw.map(normalizeProduct);
@@ -87,37 +111,51 @@ export const productService = {
       list = getStored('products', INITIAL_PRODUCTS).map(normalizeProduct);
     }
 
-    if (params.category && params.category !== 'all') {
-      const catLower = params.category.toLowerCase();
-      list = list.filter((p) => {
-        const pCat = (p.category || '').toLowerCase();
-        return pCat === catLower || (catLower === 'smartphones' && pCat === 'phone');
-      });
+    if (category) {
+      const catLower = category.toLowerCase();
+      const catAliases = {
+        smartphones: ['smartphones', 'smartphone', 'mobile', 'mobiles', 'phone', 'phones'],
+        laptops: ['laptops', 'laptop', 'notebook', 'computers'],
+        audio: ['audio', 'headphones', 'earbuds', 'speakers'],
+        wearables: ['wearables', 'wearable', 'smartwatch', 'watch'],
+        accessories: ['accessories', 'accessory', 'mouse', 'keyboard'],
+        gaming: ['gaming', 'console', 'consoles', 'ps5'],
+        electronics: ['electronics', 'tv', 'television'],
+      };
+      const accepted = catAliases[catLower] || [catLower];
+      list = list.filter((p) => accepted.includes((p.category || '').trim().toLowerCase()));
     }
-    if (params.keyword) {
-      const q = params.keyword.toLowerCase();
-      list = list.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
+    if (keyword) {
+      const q = keyword.toLowerCase();
+      list = list.filter((p) =>
+        (p.name || '').toLowerCase().includes(q)
+        || (p.description || '').toLowerCase().includes(q)
+        || (p.category || '').toLowerCase().includes(q)
+        || (p.seller || '').toLowerCase().includes(q)
+      );
     }
-    if (params.minPrice) {
-      list = list.filter((p) => p.price >= Number(params.minPrice));
+    if (minPrice > 0) {
+      list = list.filter((p) => p.price >= minPrice);
     }
-    if (params.maxPrice) {
-      list = list.filter((p) => p.price <= Number(params.maxPrice));
+    if (maxPrice > 0) {
+      list = list.filter((p) => p.price <= maxPrice);
     }
-    if (params.rating) {
-      list = list.filter((p) => p.rating >= Number(params.rating));
+    if (rating > 0) {
+      list = list.filter((p) => p.rating >= rating);
     }
-    if (params.inStock) {
+    if (inStock) {
       list = list.filter((p) => p.stock > 0);
     }
 
     // Sorting
-    if (params.sortBy === 'price_asc') {
+    if (sortBy === 'price_asc') {
       list.sort((a, b) => a.price - b.price);
-    } else if (params.sortBy === 'price_desc') {
+    } else if (sortBy === 'price_desc') {
       list.sort((a, b) => b.price - a.price);
-    } else if (params.sortBy === 'rating') {
+    } else if (sortBy === 'rating') {
       list.sort((a, b) => b.rating - a.rating);
+    } else if (sortBy === 'newest') {
+      list.sort((a, b) => (b.id || 0) - (a.id || 0));
     }
 
     return {
@@ -838,5 +876,85 @@ export const adminService = {
   getAnalytics: async () => {
     const res = await apiClient.get('/admin/analytics');
     return res.data;
+  },
+};
+
+/* ================= WISHLIST & RECENTLY VIEWED ================= */
+const getWishlistKey = () => {
+  try {
+    const rawUser = localStorage.getItem('edkart_user');
+    const token = localStorage.getItem('edkart_auth_token');
+    if (token && rawUser) {
+      const parsed = JSON.parse(rawUser);
+      const id = parsed?.id ?? parsed?.email;
+      if (id) return `edkart_wishlist_${id}`;
+    }
+  } catch (e) {
+    // ignore storage errors
+  }
+  return 'edkart_wishlist_guest';
+};
+
+export const wishlistService = {
+  getItems: () => {
+    try {
+      const raw = localStorage.getItem(getWishlistKey());
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  isSaved: (productId) => {
+    return wishlistService.getItems().some((p) => String(p.id) === String(productId));
+  },
+
+  toggleItem: (product) => {
+    if (!product || !product.id) return [];
+    const items = wishlistService.getItems();
+    const exists = items.some((p) => String(p.id) === String(product.id));
+    const next = exists
+      ? items.filter((p) => String(p.id) !== String(product.id))
+      : [normalizeProduct(product), ...items];
+    localStorage.setItem(getWishlistKey(), JSON.stringify(next));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('edkart:wishlist_updated', { detail: next }));
+    }
+    return next;
+  },
+
+  removeItem: (productId) => {
+    const next = wishlistService.getItems().filter((p) => String(p.id) !== String(productId));
+    localStorage.setItem(getWishlistKey(), JSON.stringify(next));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('edkart:wishlist_updated', { detail: next }));
+    }
+    return next;
+  },
+};
+
+export const recentlyViewedService = {
+  getRecent: (excludeProductId = null) => {
+    try {
+      const raw = localStorage.getItem('edkart_recently_viewed');
+      const list = raw ? JSON.parse(raw) : [];
+      return excludeProductId == null
+        ? list
+        : list.filter((p) => String(p.id) !== String(excludeProductId));
+    } catch (e) {
+      return [];
+    }
+  },
+
+  trackView: (product) => {
+    if (!product || !product.id) return;
+    try {
+      const normalized = normalizeProduct(product);
+      const current = recentlyViewedService.getRecent(product.id);
+      const next = [normalized, ...current].slice(0, 8);
+      localStorage.setItem('edkart_recently_viewed', JSON.stringify(next));
+    } catch (e) {
+      // ignore storage errors
+    }
   },
 };

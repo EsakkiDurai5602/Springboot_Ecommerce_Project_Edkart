@@ -102,19 +102,39 @@ class CustomerTools:
             }
 
     async def search_public_products(self, query: str, category: Optional[str] = None, max_price: Optional[float] = None) -> Dict[str, Any]:
+        results: List[Dict[str, Any]] = []
         try:
             emb = await embedding_service.get_embedding(query)
             results = vector_store.search_products(query_embedding=emb, limit=4, category=category, max_price=max_price)
-            return {
-                "status": "SUCCESS",
-                "query": query,
-                "results_count": len(results),
-                "products": results
-            }
-        except Exception as e:
-            return {
-                "status": "ERROR",
-                "message": f"Failed to search the product catalog: {str(e)}"
-            }
+        except Exception:
+            results = []
+
+        if not results:
+            try:
+                keyword = None if category else query
+                live_products = await backend_client.search_public_catalog(
+                    keyword=keyword,
+                    category=category,
+                    max_price=max_price,
+                )
+                if not live_products and keyword:
+                    live_products = await backend_client.search_public_catalog(
+                        keyword=None,
+                        category=category,
+                        max_price=max_price,
+                    )
+                results = live_products[:5]
+            except Exception as e:
+                return {
+                    "status": "ERROR",
+                    "message": f"Failed to search the product catalog: {str(e)}"
+                }
+
+        return {
+            "status": "SUCCESS",
+            "query": query,
+            "results_count": len(results),
+            "products": results
+        }
 
 customer_tools = CustomerTools()

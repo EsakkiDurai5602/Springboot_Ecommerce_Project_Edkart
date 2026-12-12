@@ -7,14 +7,20 @@ import com.edcode.edkart.entity.PaymentAttempt;
 import com.edcode.edkart.entity.Product;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.repository.ProductRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -41,6 +47,12 @@ public class RazorpayService {
     @Value("${razorpay.enabled:true}")
     private boolean razorpayEnabled;
 
+    @Value("${razorpay.max-amount-inr:500000}")
+    private double maxAmountInr;
+
+    private static final double UPI_MAX_AMOUNT_INR = 100000.0;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     @Autowired
     private ProductRepository productRepository;
 
@@ -66,6 +78,8 @@ public class RazorpayService {
         config.put("testMode", isTestMode());
         // ONLY expose public keyId; NEVER expose keySecret
         config.put("keyId", isConfigured() ? keyId.trim() : null);
+        config.put("maxOrderAmountInr", maxAmountInr);
+        config.put("upiMaxAmountInr", UPI_MAX_AMOUNT_INR);
         return config;
     }
 
@@ -109,6 +123,16 @@ public class RazorpayService {
         }
 
         double verifiedTotalInr = calculateVerifiedTotalInr(request);
+        if (maxAmountInr > 0 && verifiedTotalInr > maxAmountInr) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    String.format(
+                            "Order total ₹%,.2f exceeds the single-transaction Razorpay limit of ₹%,.2f. " +
+                            "Please split your purchase into smaller orders, reduce quantity, or select Cash on Delivery.",
+                            verifiedTotalInr, maxAmountInr
+                    )
+            );
+        }
         long amountPaise = Math.round(verifiedTotalInr * 100);
 
         String authRaw = keyId.trim() + ":" + keySecret.trim();
@@ -122,17 +146,10 @@ public class RazorpayService {
         );
 
         try {
-            RestClient client = RestClient.create();
-            Map<String, Object> rzpOrder = client.post()
-                    .uri("https://api.razorpay.com/v1/orders")
-                    .header(HttpHeaders.AUTHORIZATION, basicAuth)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+            Map<String, Object> rzpOrder = postRazorpayOrder(basicAuth, body);
 
             if (rzpOrder == null || rzpOrder.get("id") == null) {
-                throw new RuntimeException("Razorpay did not return an order ID.");
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Razorpay did not return an order ID. Please retry.");
             }
             String razorpayOrderId = rzpOrder.get("id").toString();
             paymentAttemptService.createPendingAttempt(user, razorpayOrderId, amountPaise, request);
@@ -145,9 +162,80 @@ public class RazorpayService {
             response.put("keyId", keyId.trim());
             response.put("testMode", isTestMode());
             return response;
+        } catch (ResponseStatusException rse) {
+            throw rse;
+        } catch (RestClientResponseException ex) {
+            throw translateRazorpayHttpError(ex, verifiedTotalInr);
+        } catch (RestClientException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Unable to reach Razorpay payment gateway right now. Please try again in a moment or choose Cash on Delivery.",
+                    ex
+            );
         } catch (Exception ex) {
-            throw new RuntimeException("Razorpay order creation failed: " + ex.getMessage());
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Razorpay order creation failed. Please try again or choose Cash on Delivery.",
+                    ex
+            );
         }
+    }
+
+    protected Map<String, Object> postRazorpayOrder(String basicAuth, Map<String, Object> body) {
+        return RestClient.create().post()
+                .uri("https://api.razorpay.com/v1/orders")
+                .header(HttpHeaders.AUTHORIZATION, basicAuth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+    }
+
+    public ResponseStatusException translateRazorpayHttpError(RestClientResponseException ex, double verifiedTotalInr) {
+        String description = null;
+        String code = null;
+        try {
+            String raw = ex.getResponseBodyAsString();
+            if (raw != null && !raw.isBlank()) {
+                JsonNode errNode = objectMapper.readTree(raw).path("error");
+                if (!errNode.isMissingNode()) {
+                    code = errNode.path("code").asText(null);
+                    description = errNode.path("description").asText(null);
+                }
+            }
+        } catch (Exception ignored) {
+            // Fall back to HTTP status guidance below
+        }
+
+        if (ex.getStatusCode().value() == 401) {
+            return new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Razorpay merchant credentials were rejected by the gateway. Please verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET."
+            );
+        }
+
+        if (description != null && !description.isBlank()) {
+            String lower = description.toLowerCase();
+            if (lower.contains("maximum") || lower.contains("exceeds") || lower.contains("amount")) {
+                return new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        String.format(
+                                "Razorpay declined ₹%,.2f: %s Split the order into smaller purchases, reduce quantity, or use Cash on Delivery.",
+                                verifiedTotalInr, description
+                        )
+                );
+            }
+            return new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Razorpay payment error" + (code != null ? " (" + code + ")" : "") + ": " + description
+            );
+        }
+
+        HttpStatus status = ex.getStatusCode().is5xxServerError() ? HttpStatus.BAD_GATEWAY : HttpStatus.BAD_REQUEST;
+        return new ResponseStatusException(
+                status,
+                "Razorpay could not initiate this payment (HTTP " + ex.getStatusCode().value() + "). Please try again or use Cash on Delivery."
+        );
     }
 
     @Transactional
