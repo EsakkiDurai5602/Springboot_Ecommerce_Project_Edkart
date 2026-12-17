@@ -376,3 +376,99 @@ async def test_natural_buy_checkout_wordings_always_redirect(tmp_path, monkeypat
         assert res.data["action"] == "REDIRECT_CHECKOUT"
         assert res.data["redirect_url"] == "/checkout"
         assert res.data["selected_items"][0]["name"] == "OnePlus 12 5G (16GB RAM)"
+
+
+@pytest.mark.asyncio
+async def test_multi_product_add_category_cart_checkout_and_followup_redirect(tmp_path, monkeypatch):
+    assert intent_classifier.classify("buy the mobiles in my cart") == "CHECKOUT_REDIRECT"
+    assert intent_classifier.classify("checkout the mobiles in my cart") == "CHECKOUT_REDIRECT"
+    assert intent_classifier.classify("i use bank payment") == "CHECKOUT_REDIRECT"
+    assert (
+        intent_classifier.classify(
+            "yes proceed",
+            history=[{"role": "assistant", "content": "Would you like to proceed to checkout or continue shopping?"}],
+        )
+        == "CHECKOUT_REDIRECT"
+    )
+    assert (
+        intent_classifier.classify(
+            "okey",
+            history=[{"role": "assistant", "content": "Would you like to proceed to payment?"}],
+        )
+        == "CHECKOUT_REDIRECT"
+    )
+
+    conv_mgr = ConversationManager(db_path=str(tmp_path / "multi_checkout.db"))
+    retriever = ProductRetrievalService(ttl_seconds=60)
+    monkeypatch.setattr(settings, "MCP_ENABLED", False)
+
+    catalog = [
+        {"id": 10, "name": "Google Pixel 9 Pro 5G", "category": "Smartphones", "brand": "Google", "price": 109999.0, "stock": 40, "status": "ACTIVE", "rating": 4.8},
+        {"id": 11, "name": "Apple iPhone 16 Pro Max", "category": "Smartphones", "brand": "Apple", "price": 144900.0, "stock": 30, "status": "ACTIVE", "rating": 4.9},
+        {"id": 12, "name": "OnePlus 12 5G (16GB RAM)", "category": "Smartphones", "brand": "OnePlus", "price": 64999.0, "stock": 50, "status": "ACTIVE", "rating": 4.7},
+        {"id": 20, "name": "Dell XPS 16 OLED Laptop", "category": "Laptops", "brand": "Dell", "price": 249990.0, "stock": 10, "status": "ACTIVE", "rating": 4.7},
+    ]
+    monkeypatch.setattr("app.services.retrieval_service.backend_client.get_all_public_products", AsyncMock(return_value=catalog))
+
+    full_cart = {
+        "items": [
+            {"id": 301, "productId": 10, "name": "Google Pixel 9 Pro 5G", "category": "Smartphones", "price": 109999.0, "quantity": 1, "selected": True, "itemTotal": 109999.0},
+            {"id": 302, "productId": 11, "name": "Apple iPhone 16 Pro Max", "category": "Smartphones", "price": 144900.0, "quantity": 1, "selected": True, "itemTotal": 144900.0},
+            {"id": 303, "productId": 12, "name": "OnePlus 12 5G (16GB RAM)", "category": "Smartphones", "price": 64999.0, "quantity": 1, "selected": True, "itemTotal": 64999.0},
+            {"id": 304, "productId": 20, "name": "Dell XPS 16 OLED Laptop", "category": "Laptops", "price": 249990.0, "quantity": 1, "selected": False, "itemTotal": 249990.0},
+        ],
+        "totalItems": 4,
+        "subtotal": 319898.0,
+    }
+    mobiles_only_cart = {
+        "items": full_cart["items"][:3],
+        "selectedItemCount": 3,
+        "subtotal": 319898.0,
+    }
+
+    add_mock = AsyncMock(return_value=full_cart)
+    select_all_mock = AsyncMock(return_value=full_cart)
+    select_one_mock = AsyncMock(return_value=mobiles_only_cart)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.add_to_cart", add_mock)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_cart", AsyncMock(return_value=full_cart))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_selected_cart", AsyncMock(return_value=mobiles_only_cart))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.select_all_cart", select_all_mock)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.select_cart_item", select_one_mock)
+    monkeypatch.setattr(
+        "app.tools.customer_tools.backend_client.validate_coupon",
+        AsyncMock(return_value={"valid": True, "code": "SUPER20", "discountType": "PERCENTAGE", "discountValue": 20.0, "discountAmount": 63979.6}),
+    )
+
+    llm = DummyLLM(text="Would you like to proceed to checkout?")
+    svc = ChatOrchestrationService(provider=llm, conv_manager=conv_mgr, retriever=retriever)
+    user = AuthenticatedUser(user_id=101, email="u@edkart.com", role="USER", raw_token="tok")
+
+    # 1. "Add the google and Apple iphone to my cart" adds BOTH products
+    res_add = await svc.process_chat(user, "Add the google and Apple iphone to my cart")
+    assert res_add.intent == "CART_ADD"
+    added_ids = [call.args[1] for call in add_mock.await_args_list]
+    assert 10 in added_ids and 11 in added_ids
+
+    # 2. "buy the mobiles in my cart" selects all 3 smartphones exclusively & redirects to /checkout
+    res_mobiles = await svc.process_chat(user, "buy the mobiles in my cart", conversation_id=res_add.conversation_id)
+    assert res_mobiles.intent == "CHECKOUT_REDIRECT"
+    assert res_mobiles.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_mobiles.data["redirect_url"] == "/checkout"
+    selected_ids_passed = [call.args[1] for call in select_one_mock.await_args_list]
+    assert set(selected_ids_passed) == {301, 302, 303}
+
+    # 3. Apply SUPER20 then reply "yes proceed" -> redirects to /checkout with SUPER20 carried forward
+    res_coupon = await svc.process_chat(user, "yes apply SUPER20", conversation_id=res_add.conversation_id)
+    assert res_coupon.data["action"] == "APPLY_COUPON"
+
+    res_proceed = await svc.process_chat(user, "yes proceed", conversation_id=res_add.conversation_id)
+    assert res_proceed.intent == "CHECKOUT_REDIRECT"
+    assert res_proceed.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_proceed.data["redirect_url"] == "/checkout"
+    assert res_proceed.data["coupon_code"] == "SUPER20"
+
+    # 4. Saying "i use bank payment" also redirects to /checkout cleanly
+    res_bank = await svc.process_chat(user, "i use bank payment", conversation_id=res_add.conversation_id)
+    assert res_bank.intent == "CHECKOUT_REDIRECT"
+    assert res_bank.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_bank.data["redirect_url"] == "/checkout"

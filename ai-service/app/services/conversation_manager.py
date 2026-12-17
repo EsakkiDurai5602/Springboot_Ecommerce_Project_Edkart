@@ -226,5 +226,32 @@ class ConversationManager:
                     continue
             return []
 
+    def get_recent_coupon(self, conversation_id: str, user_id: int) -> Optional[str]:
+        with self._lock, self._get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT m.data_json
+                FROM messages m
+                INNER JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.conversation_id = ? AND c.user_id = ? AND m.role = 'assistant' AND m.data_json IS NOT NULL
+                ORDER BY m.created_at DESC
+                LIMIT 8
+                """,
+                (conversation_id, user_id),
+            ).fetchall()
+            for r in rows:
+                try:
+                    data = json.loads(r["data_json"])
+                    if not isinstance(data, dict):
+                        continue
+                    action = data.get("action")
+                    if action == "REDIRECT_CHECKOUT":
+                        return data.get("coupon_code") or None
+                    if action == "APPLY_COUPON" and data.get("coupon_code"):
+                        return str(data["coupon_code"])
+                except Exception:
+                    continue
+            return None
+
 
 conversation_manager = ConversationManager()

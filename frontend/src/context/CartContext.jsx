@@ -544,11 +544,13 @@ export const CartProvider = ({ children }) => {
     return { success: false, message: 'Invalid coupon code. Try EDKART10 or SUPER20.' };
   }, [subtotal]);
 
-  const validateAndApplyCouponAsync = useCallback(async (code) => {
+  const validateAndApplyCouponAsync = useCallback(async (code, subtotalOverride = null) => {
     const upper = (code || '').trim().toUpperCase();
     if (!upper) return { success: false, message: 'Enter a promo code.' };
+    const effectiveSubtotal =
+      subtotalOverride !== null && subtotalOverride !== undefined ? Number(subtotalOverride) : subtotal;
     try {
-      const res = await apiClient.post('/coupons/validate', { code: upper, subtotal });
+      const res = await apiClient.post('/coupons/validate', { code: upper, subtotal: effectiveSubtotal });
       if (res.data?.valid) {
         const couponObj = {
           code: res.data.code,

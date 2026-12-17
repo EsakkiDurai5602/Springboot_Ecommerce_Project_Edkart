@@ -15,7 +15,7 @@ from app.providers.base import (
 )
 from app.providers.factory import get_llm_provider
 from app.schemas.chat import ChatResponse
-from app.services.context_manager import ExtractedContext, context_manager
+from app.services.context_manager import CATEGORY_KEYWORDS, ExtractedContext, context_manager
 from app.services.conversation_manager import ConversationManager, conversation_manager
 from app.services.guardrails import guardrail_service
 from app.services.intent_classifier import intent_classifier
@@ -108,6 +108,7 @@ class ChatOrchestrationService:
             message,
             user_role=user.role,
             has_seller_profile=(user.seller_id is not None),
+            history=history,
         )
         ctx = context_manager.extract(message)
 
@@ -118,6 +119,7 @@ class ChatOrchestrationService:
             intent=intent,
             ctx=ctx,
             recent_products=recent_products,
+            conversation_id=conv_id,
         )
 
         # 5. Generate natural, structured response using configured LLMProvider
@@ -159,6 +161,7 @@ class ChatOrchestrationService:
         intent: str,
         ctx: ExtractedContext,
         recent_products: List[Dict[str, Any]],
+        conversation_id: Optional[str] = None,
     ) -> Tuple[Optional[str], Dict[str, Any], Optional[Dict[str, Any]], str, List[str]]:
         tool_executed: Optional[str] = None
         tool_data: Dict[str, Any] = {}
@@ -304,7 +307,7 @@ class ChatOrchestrationService:
             full_cart = cart_res.get("cart") or {}
             items = full_cart.get("items") or []
 
-            # Extract any coupon code mentioned by the user (e.g., EDKART10, SUPER20)
+            # Extract any coupon code mentioned by the user (or carried forward from earlier APPLY_COUPON turn)
             coupon_code: Optional[str] = None
             explicit_coupon = re.search(
                 r"\b(EDKART10|SUPER20)\b|(?:coupon|promo(?:\s*code)?|code)\s*[:=]?\s*([A-Z0-9]{4,20})\b",
@@ -313,83 +316,110 @@ class ChatOrchestrationService:
             )
             if explicit_coupon:
                 coupon_code = (explicit_coupon.group(1) or explicit_coupon.group(2)).upper()
+            elif conversation_id:
+                coupon_code = self.conv_manager.get_recent_coupon(conversation_id, user.user_id)
 
-            # Check if the user named a specific product to select & pay for
+            # Check if the user named specific product(s) or category group (e.g., "mobiles in my cart") to select & pay for
             msg_wo_coupon = re.sub(r"\b(?:EDKART10|SUPER20)\b", " ", (message or ""), flags=re.IGNORECASE)
             stripped = re.sub(
-                r"\b(?:proceed|go|redirect|take|head|move|send|navigate|open|me|us|i|want|need|would|like|help|"
+                r"\b(?:proceed|continue|ready|go|redirect|take|head|move|send|navigate|open|me|us|i|ll|will|want|need|would|like|help|"
                 r"to|the|my|a|an|cart|checkout|payment|page|with|selected|all|everything|anything|product|products|"
-                r"item|items|one|some|pay|for|now|directly|directlt|only|use|apply|coupon|coupen|promo|code|please|"
-                r"and|buy|purchase|complete|order|select|in|from|of|on)\b",
+                r"item|items|one|some|pay|for|now|directly|directlt|only|use|apply|prefer|choose|select|via|by|using|"
+                r"coupon|coupen|promo|code|please|buy|purchase|complete|order|in|from|of|on|"
+                r"yes|yeah|yep|yup|ok|okay|okey|k|sure|fine|confirm|finalize|ahead|there|these|those|"
+                r"bank|upi|razorpay|cod|cash|delivery|card|credit|debit|net\s*banking|netbanking|online|method)\b",
                 " ",
                 msg_wo_coupon.lower(),
             )
-            cleaned_query = " ".join(re.sub(r"\b(?:this|it|that|them)\b", " ", stripped).split())
+            cleaned_query = " ".join(re.sub(r"\b(?:this|it|that|them|and)\b", " ", stripped).split())
             refers_recent = bool(re.search(r"\b(?:this|it|that)\b", msg_wo_coupon.lower()))
 
-            target_item = None
+            target_items: List[Dict[str, Any]] = []
             explicit_product_requested = False
 
             if ctx.ordinal_index is not None and recent_products and 0 <= ctx.ordinal_index < len(recent_products):
                 explicit_product_requested = True
                 ord_prod = recent_products[ctx.ordinal_index]
-                target_item = next(
+                matched = next(
                     (it for it in items if str(it.get("productId")) == str(ord_prod.get("id"))),
                     None,
                 )
-                if not target_item and ord_prod.get("id"):
+                if not matched and ord_prod.get("id"):
                     add_res = await customer_tools.add_item_to_my_cart(
                         user.user_id, int(ord_prod["id"]), ctx.quantity, user_jwt=user.raw_token
                     )
                     if add_res.get("status") == "SUCCESS":
                         full_cart = add_res.get("cart") or full_cart
                         items = full_cart.get("items") or []
-                        target_item = next(
+                        matched = next(
                             (it for it in items if str(it.get("productId")) == str(ord_prod.get("id"))),
                             None,
                         )
+                if matched:
+                    target_items = [matched]
             elif cleaned_query:
                 explicit_product_requested = True
-                target_item = self._match_cart_item(items, cleaned_query, allow_single_fallback=False)
-                if not target_item:
-                    resolved = await self.retriever.resolve_single_product(cleaned_query, ctx, recent_products)
-                    # Require all key query tokens (or name substring) to avoid silent brand/item mismatches like "lenovo watch"
-                    if resolved and resolved.get("id") and self._verify_query_matches_product(cleaned_query, resolved):
-                        target_item = next(
-                            (it for it in items if str(it.get("productId")) == str(resolved["id"])),
-                            None,
-                        )
-                        if not target_item:
-                            add_res = await customer_tools.add_item_to_my_cart(
-                                user.user_id, int(resolved["id"]), ctx.quantity, user_jwt=user.raw_token
+                is_pure_cat = self._is_pure_category_reference(cleaned_query, ctx.categories)
+                if is_pure_cat:
+                    target_items = self._find_matching_cart_items(
+                        items, cleaned_query, target_categories=ctx.categories
+                    )
+                else:
+                    parts = [p.strip() for p in re.split(r"\s*(?:,|\band\b|&)\s*", stripped) if p.strip()]
+                    if len(parts) > 1:
+                        seen_cart_ids = set()
+                        for part in parts:
+                            m_item = self._match_cart_item(items, part, allow_single_fallback=False)
+                            if m_item and m_item.get("id") not in seen_cart_ids:
+                                seen_cart_ids.add(m_item.get("id"))
+                                target_items.append(m_item)
+                    if not target_items:
+                        single_match = self._match_cart_item(items, cleaned_query, allow_single_fallback=False)
+                        if single_match:
+                            target_items = [single_match]
+                    if not target_items:
+                        resolved = await self.retriever.resolve_single_product(cleaned_query, ctx, recent_products)
+                        # Require all key query tokens (or name substring) to avoid silent brand/item mismatches like "lenovo watch"
+                        if resolved and resolved.get("id") and self._verify_query_matches_product(cleaned_query, resolved):
+                            matched = next(
+                                (it for it in items if str(it.get("productId")) == str(resolved["id"])),
+                                None,
                             )
-                            if add_res.get("status") == "SUCCESS":
-                                full_cart = add_res.get("cart") or full_cart
-                                items = full_cart.get("items") or []
-                                target_item = next(
-                                    (it for it in items if str(it.get("productId")) == str(resolved["id"])),
-                                    None,
+                            if not matched:
+                                add_res = await customer_tools.add_item_to_my_cart(
+                                    user.user_id, int(resolved["id"]), ctx.quantity, user_jwt=user.raw_token
                                 )
+                                if add_res.get("status") == "SUCCESS":
+                                    full_cart = add_res.get("cart") or full_cart
+                                    items = full_cart.get("items") or []
+                                    matched = next(
+                                        (it for it in items if str(it.get("productId")) == str(resolved["id"])),
+                                        None,
+                                    )
+                            if matched:
+                                target_items = [matched]
             elif refers_recent and recent_products:
                 explicit_product_requested = True
                 recent_prod = recent_products[0]
-                target_item = next(
+                matched = next(
                     (it for it in items if str(it.get("productId")) == str(recent_prod.get("id"))),
                     None,
                 )
-                if not target_item and recent_prod.get("id"):
+                if not matched and recent_prod.get("id"):
                     add_res = await customer_tools.add_item_to_my_cart(
                         user.user_id, int(recent_prod["id"]), ctx.quantity, user_jwt=user.raw_token
                     )
                     if add_res.get("status") == "SUCCESS":
                         full_cart = add_res.get("cart") or full_cart
                         items = full_cart.get("items") or []
-                        target_item = next(
+                        matched = next(
                             (it for it in items if str(it.get("productId")) == str(recent_prod.get("id"))),
                             None,
                         )
+                if matched:
+                    target_items = [matched]
 
-            if explicit_product_requested and not target_item:
+            if explicit_product_requested and not target_items:
                 cart_names = ", ".join(str(i.get("name") or i.get("productName")) for i in items) or "none (empty cart)"
                 tool_data = {
                     "status": "NOT_FOUND",
@@ -402,11 +432,12 @@ class ChatOrchestrationService:
                 ui_data = {"cart": full_cart}
                 return "customer_tools.get_my_cart", tool_data, ui_data, response_style, suggested
 
-            if target_item and target_item.get("id"):
+            target_ids = [int(it["id"]) for it in target_items if it.get("id")]
+            if target_ids:
                 tool_executed = "customer_tools.select_cart_items"
                 sel_res = await customer_tools.select_cart_items(
                     user.user_id,
-                    cart_item_ids=[int(target_item["id"])],
+                    cart_item_ids=target_ids,
                     selected=True,
                     exclusive=True,
                     user_jwt=user.raw_token,
@@ -416,12 +447,11 @@ class ChatOrchestrationService:
                 full_cart = sel_res.get("cart") or full_cart
                 selected_cart = sel_res.get("selectedCart") or full_cart
             else:
-                # If user wants to buy what's in cart and nothing was explicitly checked yet (e.g., 1 item or asked for all), select it
+                # If user proceeds to checkout without explicit exclusion and no items are selected yet, select cart items
                 sel_res = await customer_tools.get_my_selected_cart(user.user_id, user_jwt=user.raw_token)
                 selected_cart = sel_res.get("cart") if sel_res.get("status") == "SUCCESS" else full_cart
                 cand_selected = [it for it in ((selected_cart or {}).get("items") or []) if it.get("selected") is not False]
-                wants_all_cart = bool(re.search(r"\b(?:all|everything|them)\b", (message or "").lower()))
-                if not cand_selected and items and (len(items) == 1 or wants_all_cart):
+                if not cand_selected and items:
                     tool_executed = "customer_tools.select_cart_items"
                     all_ids = [int(it["id"]) for it in items if it.get("id")]
                     sel_all_res = await customer_tools.select_cart_items(
@@ -486,8 +516,8 @@ class ChatOrchestrationService:
 
         if intent == "CART_ADD":
             response_style = "CART_ASSISTANCE"
-            target_product = await self.retriever.resolve_single_product(message, ctx, recent_products)
-            if not target_product:
+            targets = await self._resolve_multi_cart_products(message, ctx, recent_products)
+            if not targets:
                 tool_executed = "retrieval_service.resolve_single_product"
                 tool_data = {
                     "status": "NOT_FOUND",
@@ -495,13 +525,24 @@ class ChatOrchestrationService:
                 }
             else:
                 tool_executed = "customer_tools.add_item_to_my_cart"
-                tool_data = await customer_tools.add_item_to_my_cart(user.user_id, int(target_product["id"]), ctx.quantity, user_jwt=user.raw_token)
-                if tool_data.get("status") == "SUCCESS":
+                added_cards = []
+                last_res: Dict[str, Any] = {}
+                for target_product in targets:
+                    res = await customer_tools.add_item_to_my_cart(
+                        user.user_id, int(target_product["id"]), ctx.quantity, user_jwt=user.raw_token
+                    )
+                    last_res = res
+                    if res.get("status") == "SUCCESS":
+                        added_cards.append(normalize_product_card(target_product))
+                tool_data = dict(last_res)
+                if added_cards:
+                    tool_data["status"] = "SUCCESS"
+                    tool_data["added_products"] = added_cards
                     ui_data = {
                         "cart": tool_data.get("cart"),
-                        "products": [normalize_product_card(target_product)],
+                        "products": added_cards,
                     }
-            suggested = ["View my cart", "What promo codes can I use?", "Track my orders"]
+            suggested = ["Proceed to checkout", "View my cart", "What promo codes can I use?"]
             return tool_executed, tool_data, ui_data, response_style, suggested
 
         if intent in ("CART_UPDATE", "CART_REMOVE"):
@@ -930,17 +971,91 @@ class ChatOrchestrationService:
                 notice="Showing verified live store data while AI generation is temporarily unavailable.",
             )
 
+    async def _resolve_multi_cart_products(
+        self,
+        message: str,
+        ctx: ExtractedContext,
+        recent_products: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        if ctx.ordinal_index is not None:
+            single = await self.retriever.resolve_single_product(message, ctx, recent_products)
+            return [single] if single else []
+
+        cleaned = re.sub(
+            r"\b(?:add|put|also|too|to|into|in|my|the|a|an|cart|please|both)\b",
+            " ",
+            (message or "").lower(),
+        )
+        parts = [p.strip() for p in re.split(r"\s*(?:,|\band\b|&)\s*", cleaned) if p.strip()]
+        if len(parts) > 1:
+            resolved: List[Dict[str, Any]] = []
+            seen_ids = set()
+            for part in parts:
+                part_tokens = [t for t in re.findall(r"[a-z0-9]+", part) if len(t) > 1]
+                if not part_tokens:
+                    continue
+                match_recent = next(
+                    (
+                        rp
+                        for rp in recent_products
+                        if all(
+                            tok in f"{rp.get('name', '')} {rp.get('brand', '')} {rp.get('category', '')}".lower()
+                            for tok in part_tokens
+                        )
+                    ),
+                    None,
+                )
+                candidate = match_recent
+                if not candidate:
+                    part_ctx = context_manager.extract(part)
+                    candidate = await self.retriever.resolve_single_product(part, part_ctx, recent_products)
+                if candidate and candidate.get("id") and candidate["id"] not in seen_ids:
+                    seen_ids.add(candidate["id"])
+                    resolved.append(candidate)
+            if resolved:
+                return resolved
+
+        single = await self.retriever.resolve_single_product(message, ctx, recent_products)
+        return [single] if single else []
+
     @staticmethod
-    def _find_matching_cart_items(items: List[Dict[str, Any]], query: str) -> List[Dict[str, Any]]:
+    def _is_pure_category_reference(query: str, categories: List[str]) -> bool:
         tokens = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if len(t) > 1]
-        if not tokens:
+        if not tokens or not categories:
+            return False
+        cat_tokens = set()
+        for cat in categories:
+            for kw in CATEGORY_KEYWORDS.get(cat, []):
+                cat_tokens.update(re.findall(r"[a-z0-9]+", kw.lower()))
+        return all(t in cat_tokens for t in tokens)
+
+    @staticmethod
+    def _find_matching_cart_items(
+        items: List[Dict[str, Any]],
+        query: str,
+        target_categories: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        tokens = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if len(t) > 1]
+        if not tokens and not target_categories:
             return []
+        target_cat_lower = {c.strip().lower() for c in (target_categories or []) if c}
+        target_cat_kws = set()
+        for cat in target_categories or []:
+            target_cat_kws.update(kw.lower() for kw in CATEGORY_KEYWORDS.get(cat, []))
+
         matches: List[Dict[str, Any]] = []
         for item in items:
             name = str(item.get("name") or item.get("productName") or "").lower()
             category = str(item.get("category") or "").lower()
+            desc = str(item.get("description") or "").lower()
             hay = f"{name} {category}".strip()
             if name and name in (query or "").lower():
+                matches.append(item)
+                continue
+            if target_cat_lower and (
+                category in target_cat_lower
+                or any(re.search(rf"\b{re.escape(kw)}\b", f"{name} {desc}") for kw in target_cat_kws)
+            ):
                 matches.append(item)
                 continue
             hits = sum(

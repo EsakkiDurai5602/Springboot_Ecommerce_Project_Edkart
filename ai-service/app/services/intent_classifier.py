@@ -1,4 +1,5 @@
 import re
+from typing import Dict, List, Optional
 
 AFTER_SALES_TERMS = (
     r"\b(?:return|returns|returned|refund|refunds|refunded|cancel|cancellations?|cancelled|canceled|"
@@ -25,7 +26,34 @@ PRODUCT_DOMAIN_TERMS = [
 
 
 class IntentClassifier:
-    def classify(self, message: str, user_role: str = "USER", has_seller_profile: bool = False) -> str:
+    _CHECKOUT_PROMPT_PAT = re.compile(
+        r"\b(?:proceed\s+to\s+(?:checkout|payment)|complete\s+your\s+(?:payment|purchase|order)|"
+        r"checkout\s+now|ready\s+for\s+(?:final\s+)?checkout|ready\s+to\s+proceed|"
+        r"completing\s+your\s+payment|pay\s+now|preferred\s+payment\s+method|"
+        r"redirect(?:ing)?\s+to\s+/checkout|coupon\s+applied)\b",
+        re.IGNORECASE,
+    )
+    _AFFIRM_PROCEED_PAT = re.compile(
+        r"^(?:yes|yeah|yep|yup|ok|okay|okey|k|sure|fine|proceed|yes[\s,]+proceed|"
+        r"yes[\s,]+go\s+ahead|go\s+ahead|continue|confirm|ready|do\s+it|let'?s\s+go|"
+        r"sounds\s+good|take\s+me\s+there|send\s+me\s+there|redirect\s+me|pay)"
+        r"(?:\s+(?:please|now))?[!.\s]*$",
+        re.IGNORECASE,
+    )
+    _PAYMENT_METHOD_CHOICE_PAT = re.compile(
+        r"\b(?:i(?:'ll|\s+will)?\s+use|i\s+prefer|i\s+choose|use|pay\s+(?:with|via|by|using)|select)\b.*"
+        r"\b(?:bank|upi|card|credit|debit|net\s*banking|razorpay|cod|cash\s+on\s+delivery|online)\b|"
+        r"^(?:bank\s+payment|online\s+payment|upi(?:\s+payment)?|card\s+payment|net\s*banking|razorpay|cash\s+on\s+delivery|cod)[!.\s]*$",
+        re.IGNORECASE,
+    )
+
+    def classify(
+        self,
+        message: str,
+        user_role: str = "USER",
+        has_seller_profile: bool = False,
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> str:
         text = (message or "").strip().lower()
         role = (user_role or "USER").upper()
 
@@ -57,6 +85,24 @@ class IntentClassifier:
             if any(k in text for k in ["my products", "my catalog", "my listings", "store products"]):
                 return "SELLER_PRODUCTS"
 
+        # Follow-up checkout/payment confirmations when continuing a shopping/checkout conversation
+        if role == "USER":
+            last_assistant = next(
+                (
+                    (h.get("content") or "")
+                    for h in reversed(history or [])
+                    if h.get("role") == "assistant"
+                ),
+                "",
+            )
+            if last_assistant and self._CHECKOUT_PROMPT_PAT.search(last_assistant) and self._AFFIRM_PROCEED_PAT.match(text):
+                return "CHECKOUT_REDIRECT"
+            if (
+                self._PAYMENT_METHOD_CHOICE_PAT.search(text)
+                and not re.search(r"\b(?:what|how|why|which|when|accept|accepted|support|supported|policy|policies|does|do\s+you|can\s+i|is\s+there)\b", text)
+            ):
+                return "CHECKOUT_REDIRECT"
+
         if re.match(GREETING_TERMS, text):
             return "GENERAL_CHAT"
 
@@ -77,7 +123,7 @@ class IntentClassifier:
             re.search(r"\b(?:under|below|above|budget|best|top|suggest|recommend|compare|versus|vs|cheaper|alternative)\b", text)
         )
         if not has_question_or_policy and not has_discovery_filter and re.search(
-            r"\b(?:(?:proceed|go|redirect|take\s+me|head|move|send|navigate)\b.*\b(?:checkout|payment(?:\s+page)?|buy)|"
+            r"\b(?:(?:proceed|continue|ready|go|redirect|take\s+me|head|move|send|navigate)\b.*\b(?:checkout|pay(?:ment)?(?:\s+page)?|buy)|"
             r"(?:open)\b.*\b(?:checkout|payment(?:\s+page)?)|"
             r"checkout\b|"
             r"(?:buy|purchase|pay\s+for)\b.*\b(?:cart|selected|only|now|directly|this|it|that|them|first|second|third)\b|"

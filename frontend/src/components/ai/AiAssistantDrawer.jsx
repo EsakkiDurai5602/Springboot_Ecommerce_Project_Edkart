@@ -196,7 +196,8 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
 
       // Live-apply validated promo/coupon code immediately into CartContext
       if (res.data?.action === 'APPLY_COUPON' && res.data?.coupon_code && validateAndApplyCouponAsync) {
-        await validateAndApplyCouponAsync(res.data.coupon_code);
+        const activeSubtotal = res.data.cart?.selectedSubtotal ?? res.data.cart?.subtotal;
+        await validateAndApplyCouponAsync(res.data.coupon_code, activeSubtotal);
         emitLiveSync([SYNC_TOPICS.COUPONS, SYNC_TOPICS.CART]);
       }
 
@@ -224,9 +225,14 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
       // Redirect to payment/checkout page with selected items when instructed by AI assistant
       if (res.data?.action === 'REDIRECT_CHECKOUT' && res.data?.redirect_url) {
         if (res.data?.coupon_code && validateAndApplyCouponAsync) {
-          await validateAndApplyCouponAsync(res.data.coupon_code);
+          const checkoutSubtotal = res.data.selected_cart?.subtotal ?? res.data.cart?.subtotal;
+          await validateAndApplyCouponAsync(res.data.coupon_code, checkoutSubtotal);
         }
-        await refreshCart();
+        try {
+          await refreshCart();
+        } catch {
+          // Local synced cart from AI response already populates CheckoutPage
+        }
         if (redirectTimerRef.current) {
           clearTimeout(redirectTimerRef.current);
         }
@@ -543,7 +549,11 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
+                      if (msg.data?.coupon_code && validateAndApplyCouponAsync) {
+                        const checkoutSubtotal = msg.data.selected_cart?.subtotal ?? msg.data.cart?.subtotal;
+                        await validateAndApplyCouponAsync(msg.data.coupon_code, checkoutSubtotal);
+                      }
                       onClose?.();
                       navigate(msg.data.redirect_url);
                     }}
