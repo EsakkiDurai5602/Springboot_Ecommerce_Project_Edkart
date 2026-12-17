@@ -26,18 +26,27 @@ PRODUCT_DOMAIN_TERMS = [
 
 
 class IntentClassifier:
+    _CHECKOUT_WORD = r"(?:check[\s-]*out|vheck[\s-]*out|chck[\s-]*out)"
     _CHECKOUT_PROMPT_PAT = re.compile(
-        r"\b(?:proceed\s+to\s+(?:checkout|payment)|complete\s+your\s+(?:payment|purchase|order)|"
+        r"\b(?:proceed\s+to\s+(?:check[\s-]*out|payment)|complete\s+your\s+(?:payment|purchase|order)|"
         r"checkout\s+now|ready\s+for\s+(?:final\s+)?checkout|ready\s+to\s+proceed|"
         r"completing\s+your\s+payment|pay\s+now|preferred\s+payment\s+method|"
-        r"redirect(?:ing)?\s+to\s+/checkout|coupon\s+applied)\b",
+        r"redirect(?:ing)?\s+to\s+/checkout|coupon\s+applied|"
+        r"selected(?:\s+items)?\s+only|unselected\s+items|all\s+items\s+in\s+(?:your\s+)?cart|"
+        r"include\s+(?:the\s+)?.*?(?:in\s+your\s+checkout|selected\s+items)|"
+        r"checkout\s+with\s+your\s+currently\s+selected)\b",
         re.IGNORECASE,
     )
     _AFFIRM_PROCEED_PAT = re.compile(
         r"^(?:yes|yeah|yep|yup|ok|okay|okey|k|sure|fine|proceed|yes[\s,]+proceed|"
         r"yes[\s,]+go\s+ahead|go\s+ahead|continue|confirm|ready|do\s+it|let'?s\s+go|"
-        r"sounds\s+good|take\s+me\s+there|send\s+me\s+there|redirect\s+me|pay)"
-        r"(?:\s+(?:please|now))?[!.\s]*$",
+        r"sounds\s+good|take\s+me\s+there|send\s+me\s+there|redirect\s+me|pay|"
+        r"(?:yes[\s,]+)?(?:selected(?:\s+items)?(?:\s+only)?|only\s+selected(?:\s+items)?|"
+        r"unselected(?:\s+items)?(?:\s+only)?|only\s+unselected(?:\s+items)?|"
+        r"all(?:\s+(?:the\s+)?items(?:\s+in\s+(?:my\s+)?cart)?)?|both|"
+        r"all\s+selected\s+and\s+unselected(?:\s+items)?))"
+        r"(?:\s+(?:please|now))?[!.\s]*$|"
+        r"^(?:yes[\s,]+)?include\b",
         re.IGNORECASE,
     )
     _PAYMENT_METHOD_CHOICE_PAT = re.compile(
@@ -112,7 +121,7 @@ class IntentClassifier:
             r"\b(?:apply|use)\s+(?:code\s+)?[A-Z0-9]{4,20}\b",
             message or "",
             re.IGNORECASE,
-        ) and not re.search(r"\b(?:checkout|payment|proceed|go\s+to|redirect|buy)\b", text):
+        ) and not re.search(rf"\b(?:{self._CHECKOUT_WORD}|payment|proceed|go\s+to|redirect|buy)\b", text):
             return "APPLY_COUPON"
 
         # Checkout / Payment page redirect actions (handles all natural phrasings across all categories)
@@ -123,9 +132,9 @@ class IntentClassifier:
             re.search(r"\b(?:under|below|above|budget|best|top|suggest|recommend|compare|versus|vs|cheaper|alternative)\b", text)
         )
         if not has_question_or_policy and not has_discovery_filter and re.search(
-            r"\b(?:(?:proceed|continue|ready|go|redirect|take\s+me|head|move|send|navigate)\b.*\b(?:checkout|pay(?:ment)?(?:\s+page)?|buy)|"
-            r"(?:open)\b.*\b(?:checkout|payment(?:\s+page)?)|"
-            r"checkout\b|"
+            rf"\b(?:(?:proceed|continue|ready|go|redirect|take\s+me|head|move|send|navigate)\b.*\b(?:{self._CHECKOUT_WORD}|pay(?:ment)?(?:\s+page)?|buy)|"
+            rf"(?:open)\b.*\b(?:{self._CHECKOUT_WORD}|payment(?:\s+page)?)|"
+            rf"{self._CHECKOUT_WORD}\b|"
             r"(?:buy|purchase|pay\s+for)\b.*\b(?:cart|selected|only|now|directly|this|it|that|them|first|second|third)\b|"
             r"pay\s+(?:now|for\b)|"
             r"complete\s+(?:my\s+)?(?:order|payment|purchase))\b",

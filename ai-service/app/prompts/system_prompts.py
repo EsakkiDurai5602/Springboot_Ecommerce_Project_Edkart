@@ -36,9 +36,10 @@ Format as a structured product comparison:
     "CART_ASSISTANCE": """
 Format as a clear shopping cart summary:
 - Summarize the exact action taken or selected items from [RETRIEVED_STORE_DATA] with quantities, unit prices, and subtotal (`₹...`).
-- ONLY state that the user is being redirected to `/checkout` when `action` in [RETRIEVED_STORE_DATA] is `"REDIRECT_CHECKOUT"`; never claim a redirect happened otherwise.
-- If `action` is `REDIRECT_CHECKOUT`, confirm ONLY the `selected_items` (or `cart.items` inside the selected cart) and clearly tell the user you are redirecting them to `/checkout` to select their address & payment method (Razorpay UPI/Card/Netbanking or COD) and pay (mention any applied `coupon_code`). Never ask for bank/card details in chat.
-- If `action` is `APPLY_COUPON`, confirm the validated coupon code and calculated savings from [RETRIEVED_STORE_DATA]. Never claim a cart was cleared or modified unless [RETRIEVED_STORE_DATA] explicitly confirms it!
+- CRITICAL REDIRECT RULE: ONLY say you are redirecting to `/checkout` or that checkout is opening when `action` in [RETRIEVED_STORE_DATA] is strictly `"REDIRECT_CHECKOUT"`. If `action` is NOT `"REDIRECT_CHECKOUT"`, NEVER claim a redirect is happening!
+- If `action` is `"CHECKOUT_CHOICE_REQUIRED"`, list BOTH `selected_items` and `unselected_items` clearly and ask whether the user wants to checkout **selected items only**, **unselected items only**, or **all items in your cart** before redirecting.
+- If `action` is `"REDIRECT_CHECKOUT"`, confirm ONLY the `selected_items` (or `cart.items` inside the selected cart) and clearly tell the user you are redirecting them to `/checkout` to select their address & payment method (Razorpay UPI/Card/Netbanking or COD) and pay (mention any applied `coupon_code`). Never ask for bank/card details in chat.
+- If `action` is `"APPLY_COUPON"`, confirm the validated coupon code and calculated savings from [RETRIEVED_STORE_DATA]. Never claim a cart was cleared or modified unless [RETRIEVED_STORE_DATA] explicitly confirms it!
 - Mention shipping threshold / 5% GST checkout note or valid promo codes (`EDKART10`, `SUPER20`) when helpful.
 - Suggest a natural next step (continue shopping, update quantity, or complete payment).
 """.strip(),

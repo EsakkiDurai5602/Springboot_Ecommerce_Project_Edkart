@@ -74,9 +74,16 @@ class ContextManager:
         )
 
         quantity = 1
-        qty_match = re.search(r"\b(?:add|put|quantity(?:\s+to)?|set(?:\s+to)?|x)\s*(\d{1,2})\b", lower)
+        qty_match = re.search(
+            r"\b(?:add|put|quantity(?:\s+to)?|set(?:\s+to)?|x|qty)\s*[:=]?\s*(\d{1,2})\b|"
+            r"(?<!iphone\s)(?<!pixel\s)(?<!oneplus\s)(?<!watch\s)(?<!gen\s)(?<!mark\s)(?<!series\s)(?<!air\s)"
+            r"\b([1-9]\d?)\s+(?:(?:units?|pcs?|pieces?)\s+)?(?:to|into|in)\s+(?:my\s+)?cart\b|"
+            r"\b([1-9]\d?)\s+(?:units?|pcs?|pieces?)\b",
+            lower,
+        )
         if qty_match:
-            val = int(qty_match.group(1))
+            raw_qty = qty_match.group(1) or qty_match.group(2) or qty_match.group(3)
+            val = int(raw_qty)
             if 1 <= val <= 20:
                 quantity = val
 
@@ -128,12 +135,19 @@ class ContextManager:
     @staticmethod
     def _clean_product_query(raw: str) -> str:
         cleaned = re.sub(
+            r"(?<!iphone\s)(?<!pixel\s)(?<!oneplus\s)(?<!watch\s)(?<!gen\s)(?<!mark\s)(?<!series\s)(?<!air\s)"
+            r"\b[1-9]\d?\s+(?:(?:units?|pcs?|pieces?)\s+)?(?:to|into|in)\s+(?:my\s+)?cart\b",
+            " ",
+            raw,
+            flags=re.IGNORECASE,
+        )
+        cleaned = re.sub(
             r"\b(?:please|can\s+you|could\s+you|i\s+want\s+to|i\s+would\s+like\s+to|add|put|remove|delete|"
             r"update|change|to\s+my\s+cart|into\s+my\s+cart|from\s+my\s+cart|to\s+cart|in\s+cart|from\s+cart|"
             r"my\s+cart|the\s+cart|compare|between|versus|vs\.?|suggest|recommend|tell\s+me\s+about|"
             r"what\s+is\s+the\s+price\s+of|price\s+of|is|in\s+stock|available|details\s+for|specs\s+of)\b",
             " ",
-            raw,
+            cleaned,
             flags=re.IGNORECASE,
         )
         cleaned = re.sub(r"\s+", " ", cleaned).strip(" ?!.,")

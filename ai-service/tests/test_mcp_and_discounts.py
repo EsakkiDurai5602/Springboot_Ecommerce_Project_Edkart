@@ -472,3 +472,100 @@ async def test_multi_product_add_category_cart_checkout_and_followup_redirect(tm
     assert res_bank.intent == "CHECKOUT_REDIRECT"
     assert res_bank.data["action"] == "REDIRECT_CHECKOUT"
     assert res_bank.data["redirect_url"] == "/checkout"
+
+
+@pytest.mark.asyncio
+async def test_mixed_cart_asks_selected_unselected_or_all_and_trailing_quantity(tmp_path, monkeypatch):
+    # Trailing quantity extraction without breaking model numbers
+    assert context_manager.extract("add the Sony WH-1000XM5 2 to my cart").quantity == 2
+    assert context_manager.extract("Add iPhone 16 to my cart").quantity == 1
+
+    # Intent recognition for multi-word "check out" and typo "vheck out"
+    assert intent_classifier.classify("check out all the items in my cart") == "CHECKOUT_REDIRECT"
+    assert intent_classifier.classify("check out all selected and unselected items in my cart") == "CHECKOUT_REDIRECT"
+    assert intent_classifier.classify("vheck out now") == "CHECKOUT_REDIRECT"
+
+    conv_mgr = ConversationManager(db_path=str(tmp_path / "mixed_choice.db"))
+    retriever = ProductRetrievalService(ttl_seconds=60)
+    monkeypatch.setattr(settings, "MCP_ENABLED", False)
+
+    catalog = [
+        {"id": 9, "name": "Sony WH-1000XM5 Wireless ANC Headphones", "category": "Headphones", "brand": "Sony", "price": 25491.5, "stock": 40, "status": "ACTIVE", "rating": 4.8},
+        {"id": 31, "name": "Allen Solly Merino Blend Crewneck Sweater", "category": "Fashion", "brand": "Allen Solly", "price": 2499.0, "stock": 140, "status": "ACTIVE", "rating": 4.4},
+    ]
+    monkeypatch.setattr("app.services.retrieval_service.backend_client.get_all_public_products", AsyncMock(return_value=catalog))
+
+    mixed_cart = {
+        "items": [
+            {"id": 401, "productId": 9, "name": "Sony WH-1000XM5 Wireless ANC Headphones", "category": "Headphones", "price": 25491.5, "quantity": 1, "selected": False, "itemTotal": 25491.5},
+            {"id": 402, "productId": 31, "name": "Allen Solly Merino Blend Crewneck Sweater", "category": "Fashion", "price": 2499.0, "quantity": 1, "selected": True, "itemTotal": 2499.0},
+        ],
+        "totalItems": 2,
+        "subtotal": 27990.5,
+    }
+    all_selected_cart = {
+        "items": [
+            {**mixed_cart["items"][0], "selected": True},
+            {**mixed_cart["items"][1], "selected": True},
+        ],
+        "selectedItemCount": 2,
+        "subtotal": 27990.5,
+    }
+
+    add_mock = AsyncMock(return_value=mixed_cart)
+    select_all_mock = AsyncMock(return_value=mixed_cart)
+    select_one_mock = AsyncMock(return_value=all_selected_cart)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.add_to_cart", add_mock)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_cart", AsyncMock(return_value=mixed_cart))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_selected_cart", AsyncMock(return_value=all_selected_cart))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.select_all_cart", select_all_mock)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.select_cart_item", select_one_mock)
+
+    # Dummy LLM deliberately tries to say "You are now being redirected to `/checkout`" even on choice turn
+    svc = ChatOrchestrationService(
+        provider=DummyLLM(text="You are now being redirected to `/checkout` to complete payment."),
+        conv_manager=conv_mgr,
+        retriever=retriever,
+    )
+    user = AuthenticatedUser(user_id=101, email="u@edkart.com", role="USER", raw_token="tok")
+
+    # 1. Trailing quantity "add the Sony WH-1000XM5 2 to my cart" sends qty=2
+    res_add = await svc.process_chat(user, "add the Sony WH-1000XM5 2 to my cart")
+    assert res_add.intent == "CART_ADD"
+    assert add_mock.await_args.args[2] == 2
+
+    # 2. Mixed cart checkout asks whether user wants selected, unselected, or all items AND blocks false redirect prose
+    res_choice = await svc.process_chat(user, "check out all the items in my cart", conversation_id=res_add.conversation_id)
+    assert res_choice.intent == "CHECKOUT_REDIRECT"
+    assert res_choice.data["action"] == "CHECKOUT_CHOICE_REQUIRED"
+    assert "selected items only" in res_choice.response.lower()
+    assert "redirected to `/checkout`" not in res_choice.response.lower()
+    assert "Checkout all items in cart" in res_choice.suggested_queries
+
+    # 3. Answering "Checkout all items in cart" selects all items and redirects to /checkout
+    res_all = await svc.process_chat(user, "Checkout all items in cart", conversation_id=res_add.conversation_id)
+    assert res_all.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_all.data["redirect_url"] == "/checkout"
+    assert {c.args[1] for c in select_one_mock.await_args_list} >= {401, 402}
+
+    # 4. Typo "vheck out now" on mixed cart prompts choice; "yes include the Sony WH-1000XM5 headphones" merges & redirects
+    res_typo = await svc.process_chat(user, "vheck out now", conversation_id=res_add.conversation_id)
+    assert res_typo.data["action"] == "CHECKOUT_CHOICE_REQUIRED"
+
+    select_all_mock.reset_mock()
+    select_one_mock.reset_mock()
+    res_inc = await svc.process_chat(
+        user,
+        "yes include the Sony WH-1000XM5 headphones",
+        conversation_id=res_add.conversation_id,
+    )
+    assert res_inc.intent == "CHECKOUT_REDIRECT"
+    assert res_inc.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_inc.data["redirect_url"] == "/checkout"
+    select_all_mock.assert_not_called()
+    assert select_one_mock.await_args.args[1] == 401
+
+    # 5. Explicit "check out all selected and unselected items in my cart" skips extra prompt & redirects directly
+    res_direct_all = await svc.process_chat(user, "check out all selected and unselected items in my cart")
+    assert res_direct_all.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_direct_all.data["redirect_url"] == "/checkout"

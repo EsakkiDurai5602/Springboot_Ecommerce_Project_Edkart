@@ -319,20 +319,64 @@ class ChatOrchestrationService:
             elif conversation_id:
                 coupon_code = self.conv_manager.get_recent_coupon(conversation_id, user.user_id)
 
-            # Check if the user named specific product(s) or category group (e.g., "mobiles in my cart") to select & pay for
+            # Check if the user named specific product(s), category group, or cart scope ("selected only", "unselected", "all")
+            last_action = (
+                self.conv_manager.get_last_assistant_action(conversation_id, user.user_id)
+                if conversation_id
+                else None
+            )
             msg_wo_coupon = re.sub(r"\b(?:EDKART10|SUPER20)\b", " ", (message or ""), flags=re.IGNORECASE)
+            lower_msg = msg_wo_coupon.lower()
+            asks_all_including_unselected = bool(
+                re.search(
+                    r"\b(?:selected\s+and\s+unselected|unselected\s+and\s+selected|"
+                    r"all\s+selected\s+and\s+unselected|including\s+(?:the\s+)?unselected|"
+                    r"everything\s+in\s+(?:my\s+)?cart)\b",
+                    lower_msg,
+                )
+                or (
+                    last_action == "CHECKOUT_CHOICE_REQUIRED"
+                    and re.search(
+                        r"\b(?:all(?:\s+(?:the\s+)?items(?:\s+in\s+(?:my\s+)?cart)?)?|both|yes[\s,]*all)\b",
+                        lower_msg,
+                    )
+                )
+            )
+            asks_unselected_only = bool(
+                not asks_all_including_unselected
+                and (
+                    re.search(r"\b(?:unselected\s+only|only\s+(?:the\s+)?unselected(?:\s+items)?)\b", lower_msg)
+                    or (
+                        last_action == "CHECKOUT_CHOICE_REQUIRED"
+                        and bool(re.match(r"^(?:yes[\s,]+)?unselected\b", lower_msg.strip()))
+                    )
+                )
+            )
+            asks_selected_only = bool(
+                not asks_all_including_unselected
+                and not asks_unselected_only
+                and (
+                    re.search(r"\b(?:selected\s+only|only\s+(?:the\s+)?selected(?:\s+items)?)\b", lower_msg)
+                    or (
+                        last_action == "CHECKOUT_CHOICE_REQUIRED"
+                        and bool(re.match(r"^(?:yes[\s,]+)?selected\b", lower_msg.strip()))
+                    )
+                )
+            )
+            asks_include_items = bool(re.search(r"\binclude\b", lower_msg))
+
             stripped = re.sub(
                 r"\b(?:proceed|continue|ready|go|redirect|take|head|move|send|navigate|open|me|us|i|ll|will|want|need|would|like|help|"
-                r"to|the|my|a|an|cart|checkout|payment|page|with|selected|all|everything|anything|product|products|"
-                r"item|items|one|some|pay|for|now|directly|directlt|only|use|apply|prefer|choose|select|via|by|using|"
+                r"to|the|my|a|an|cart|check|vheck|chckout|out|checkout|payment|page|with|selected|unselected|all|both|everything|anything|product|products|"
+                r"item|items|one|some|pay|for|now|directly|directlt|only|use|apply|prefer|choose|select|include|including|via|by|using|"
                 r"coupon|coupen|promo|code|please|buy|purchase|complete|order|in|from|of|on|"
                 r"yes|yeah|yep|yup|ok|okay|okey|k|sure|fine|confirm|finalize|ahead|there|these|those|"
                 r"bank|upi|razorpay|cod|cash|delivery|card|credit|debit|net\s*banking|netbanking|online|method)\b",
                 " ",
-                msg_wo_coupon.lower(),
+                lower_msg,
             )
             cleaned_query = " ".join(re.sub(r"\b(?:this|it|that|them|and)\b", " ", stripped).split())
-            refers_recent = bool(re.search(r"\b(?:this|it|that)\b", msg_wo_coupon.lower()))
+            refers_recent = bool(re.search(r"\b(?:this|it|that)\b", lower_msg))
 
             target_items: List[Dict[str, Any]] = []
             explicit_product_requested = False
@@ -439,7 +483,7 @@ class ChatOrchestrationService:
                     user.user_id,
                     cart_item_ids=target_ids,
                     selected=True,
-                    exclusive=True,
+                    exclusive=not asks_include_items,
                     user_jwt=user.raw_token,
                 )
                 if sel_res.get("status") != "SUCCESS":
@@ -447,11 +491,10 @@ class ChatOrchestrationService:
                 full_cart = sel_res.get("cart") or full_cart
                 selected_cart = sel_res.get("selectedCart") or full_cart
             else:
-                # If user proceeds to checkout without explicit exclusion and no items are selected yet, select cart items
-                sel_res = await customer_tools.get_my_selected_cart(user.user_id, user_jwt=user.raw_token)
-                selected_cart = sel_res.get("cart") if sel_res.get("status") == "SUCCESS" else full_cart
-                cand_selected = [it for it in ((selected_cart or {}).get("items") or []) if it.get("selected") is not False]
-                if not cand_selected and items:
+                curr_selected = [it for it in items if it.get("selected") is not False]
+                curr_unselected = [it for it in items if it.get("selected") is False]
+
+                if asks_all_including_unselected and items:
                     tool_executed = "customer_tools.select_cart_items"
                     all_ids = [int(it["id"]) for it in items if it.get("id")]
                     sel_all_res = await customer_tools.select_cart_items(
@@ -461,9 +504,77 @@ class ChatOrchestrationService:
                         exclusive=False,
                         user_jwt=user.raw_token,
                     )
-                    if sel_all_res.get("status") == "SUCCESS":
-                        full_cart = sel_all_res.get("cart") or full_cart
-                        selected_cart = sel_all_res.get("selectedCart") or full_cart
+                    if sel_all_res.get("status") != "SUCCESS":
+                        return tool_executed, sel_all_res, {"cart": full_cart}, response_style, suggested
+                    full_cart = sel_all_res.get("cart") or full_cart
+                    selected_cart = sel_all_res.get("selectedCart") or full_cart
+                elif asks_unselected_only and curr_unselected:
+                    tool_executed = "customer_tools.select_cart_items"
+                    unsel_ids = [int(it["id"]) for it in curr_unselected if it.get("id")]
+                    sel_unsel_res = await customer_tools.select_cart_items(
+                        user.user_id,
+                        cart_item_ids=unsel_ids,
+                        selected=True,
+                        exclusive=True,
+                        user_jwt=user.raw_token,
+                    )
+                    if sel_unsel_res.get("status") != "SUCCESS":
+                        return tool_executed, sel_unsel_res, {"cart": full_cart}, response_style, suggested
+                    full_cart = sel_unsel_res.get("cart") or full_cart
+                    selected_cart = sel_unsel_res.get("selectedCart") or full_cart
+                elif asks_selected_only:
+                    sel_res = await customer_tools.get_my_selected_cart(user.user_id, user_jwt=user.raw_token)
+                    selected_cart = sel_res.get("cart") if sel_res.get("status") == "SUCCESS" else full_cart
+                elif curr_selected and curr_unselected and not (
+                    intent_classifier._PAYMENT_METHOD_CHOICE_PAT.search(lower_msg)
+                    or (
+                        intent_classifier._AFFIRM_PROCEED_PAT.match(lower_msg.strip())
+                        and last_action in ("APPLY_COUPON", "REDIRECT_CHECKOUT", "CHECKOUT_CHOICE_REQUIRED")
+                    )
+                ):
+                    # Mixed selected & unselected items: clarify scope before redirecting to /checkout
+                    tool_data = {
+                        "status": "CONFIRMATION_REQUIRED",
+                        "action": "CHECKOUT_CHOICE_REQUIRED",
+                        "message": (
+                            "Your cart has both selected and unselected items. "
+                            "Would you like to checkout selected items only, unselected items only, or all items in your cart?"
+                        ),
+                        "selected_items": curr_selected,
+                        "unselected_items": curr_unselected,
+                        "coupon_code": coupon_code,
+                        "cart": full_cart,
+                    }
+                    ui_data = {
+                        "cart": full_cart,
+                        "action": "CHECKOUT_CHOICE_REQUIRED",
+                        "selected_items": curr_selected,
+                        "unselected_items": curr_unselected,
+                        "coupon_code": coupon_code,
+                    }
+                    suggested = [
+                        "Checkout all items in cart",
+                        "Checkout selected items only",
+                        "Checkout unselected items only",
+                    ]
+                    return "customer_tools.get_my_cart", tool_data, ui_data, response_style, suggested
+                else:
+                    sel_res = await customer_tools.get_my_selected_cart(user.user_id, user_jwt=user.raw_token)
+                    selected_cart = sel_res.get("cart") if sel_res.get("status") == "SUCCESS" else full_cart
+                    cand_selected = [it for it in ((selected_cart or {}).get("items") or []) if it.get("selected") is not False]
+                    if not cand_selected and items:
+                        tool_executed = "customer_tools.select_cart_items"
+                        all_ids = [int(it["id"]) for it in items if it.get("id")]
+                        sel_all_res = await customer_tools.select_cart_items(
+                            user.user_id,
+                            cart_item_ids=all_ids,
+                            selected=True,
+                            exclusive=False,
+                            user_jwt=user.raw_token,
+                        )
+                        if sel_all_res.get("status") == "SUCCESS":
+                            full_cart = sel_all_res.get("cart") or full_cart
+                            selected_cart = sel_all_res.get("selectedCart") or full_cart
 
             selected_items = [
                 it for it in ((selected_cart or {}).get("items") or []) if it.get("selected") is not False
@@ -937,11 +1048,18 @@ class ChatOrchestrationService:
         )
 
         try:
-            return await self.provider.generate(
+            answer = await self.provider.generate(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 history=history,
             )
+            # Never allow LLM prose to claim a /checkout redirect unless REDIRECT_CHECKOUT actually fired
+            if (
+                tool_data.get("action") != "REDIRECT_CHECKOUT"
+                and re.search(r"redirect(?:ing|ed)?\s+(?:you\s+)?(?:now\s+)?to\s+`?/checkout", answer or "", re.IGNORECASE)
+            ):
+                return format_fallback_response(intent, tool_data)
+            return answer
         except LLMAuthError:
             logger.error("LLM authentication failed; returning safe grounded fallback.")
             return format_fallback_response(

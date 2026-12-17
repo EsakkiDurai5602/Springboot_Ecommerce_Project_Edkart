@@ -90,6 +90,30 @@ def format_fallback_response(intent: str, tool_data: Dict[str, Any], notice: str
         label = f"₹{val} off" if dtype == "FIXED" else f"{val}% off"
         return f"{prefix}**Coupon Applied: `{tool_data.get('coupon_code')}`** ({label})\n\nYour cart and checkout totals have been updated."
 
+    if tool_data.get("action") == "CHECKOUT_CHOICE_REQUIRED":
+        selected_items = tool_data.get("selected_items") or []
+        unselected_items = tool_data.get("unselected_items") or []
+        lines = [f"{prefix}**Choose Which Cart Items to Checkout**\n"]
+        if selected_items:
+            lines.append(f"**Currently Selected ({len(selected_items)}):**")
+            for item in selected_items:
+                item_name = item.get("name") or item.get("productName") or "Product"
+                lines.append(
+                    f"- **{item_name}** × {item.get('quantity', 1)} — ₹{float(item.get('itemTotal') or item.get('price') or 0):,.2f}"
+                )
+        if unselected_items:
+            lines.append(f"\n**Currently Unselected ({len(unselected_items)}):**")
+            for item in unselected_items:
+                item_name = item.get("name") or item.get("productName") or "Product"
+                lines.append(
+                    f"- **{item_name}** × {item.get('quantity', 1)} — ₹{float(item.get('itemTotal') or item.get('price') or 0):,.2f}"
+                )
+        lines.append(
+            "\nWould you like to checkout **selected items only**, **unselected items only**, or **all items in your cart**? "
+            "Reply with your choice and I will take you straight to `/checkout`."
+        )
+        return "\n".join(lines)
+
     if tool_data.get("action") == "REDIRECT_CHECKOUT":
         cart = tool_data.get("cart") or {}
         items = [it for it in (cart.get("items") or []) if it.get("selected") is not False]

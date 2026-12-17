@@ -253,5 +253,28 @@ class ConversationManager:
                     continue
             return None
 
+    def get_last_assistant_action(self, conversation_id: str, user_id: int) -> Optional[str]:
+        with self._lock, self._get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT m.data_json
+                FROM messages m
+                INNER JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.conversation_id = ? AND c.user_id = ? AND m.role = 'assistant'
+                ORDER BY m.created_at DESC
+                LIMIT 1
+                """,
+                (conversation_id, user_id),
+            ).fetchone()
+            if not row or not row["data_json"]:
+                return None
+            try:
+                data = json.loads(row["data_json"])
+                if isinstance(data, dict):
+                    return data.get("action")
+            except Exception:
+                return None
+            return None
+
 
 conversation_manager = ConversationManager()
