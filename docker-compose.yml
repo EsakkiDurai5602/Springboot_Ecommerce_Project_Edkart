@@ -1,0 +1,200 @@
+services:
+  # 1. MySQL 8 Database Container
+  # Bound to 127.0.0.1 only so it is hidden from the internet and accessed securely
+  # via MySQL Workbench over an SSH tunnel.
+  mysql:
+    image: mysql:8.0
+    container_name: edkart-mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-edkart_db}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+      MYSQL_USER: ${DB_USERNAME:-edkart_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - edkart-network
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # 2. Ollama Embeddings Server (Internal + localhost debug only)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: edkart-ollama
+    restart: always
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - edkart-network
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # 3. Spring Boot Main Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: edkart-backend
+    restart: always
+    ports:
+      - "127.0.0.1:8085:8085"
+    environment:
+      SERVER_PORT: 8085
+      SPRING_PROFILES_ACTIVE: prod
+      EDKART_SEED_DEMO_ENABLED: ${EDKART_SEED_DEMO_ENABLED:-false}
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-edkart_db}
+      DB_USERNAME: ${DB_USERNAME:-edkart_user}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SPRING_DATASOURCE_URL: jdbc:mysql://${DB_HOST:-mysql}:${DB_PORT:-3306}/${DB_NAME:-edkart_db}?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-edkart_user}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      EDKART_SECURITY_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      EDKART_INTERNAL_SECRET: ${EDKART_INTERNAL_SECRET:?Set EDKART_INTERNAL_SECRET in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      AWS_SES_ENABLED: ${AWS_SES_ENABLED:-false}
+      AWS_SES_REGION: ${AWS_SES_REGION:-ap-south-1}
+      AWS_SES_FROM_EMAIL: ${AWS_SES_FROM_EMAIL:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-true}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_MAX_AMOUNT_INR: ${RAZORPAY_MAX_AMOUNT_INR:-500000}
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - edkart-network
+
+  # 4. Independent MCP Server (Internal Bridge Only - NOT exposed publicly)
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    container_name: edkart-mcp-server
+    restart: always
+    environment:
+      ENVIRONMENT: production
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 3100
+      BACKEND_BASE_URL: http://backend:8085
+      EDKART_INTERNAL_SECRET: ${EDKART_INTERNAL_SECRET:?Set EDKART_INTERNAL_SECRET in .env}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      BACKEND_TIMEOUT_MS: 8000
+      MCP_RATE_LIMIT_MAX: 120
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - edkart-network
+
+  # 5. Python FastAPI AI Microservice (Gemini + MCP Client; isolated from Main App)
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: edkart-ai-service
+    restart: always
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      ENVIRONMENT: production
+      BACKEND_BASE_URL: http://backend:8085
+      AI_SERVICE_SECRET: ${EDKART_INTERNAL_SECRET:?Set EDKART_INTERNAL_SECRET in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      MCP_SERVER_URL: ${MCP_SERVER_URL:-http://mcp-server:3100}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env}
+      MCP_TIMEOUT_SECONDS: 15
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:1b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      CHROMA_PERSIST_DIRECTORY: /app/data/chroma_db
+      CONVERSATION_DB_PATH: /app/data/conversations/conversations.db
+    volumes:
+      - ai_data:/app/data
+    depends_on:
+      backend:
+        condition: service_healthy
+      mcp-server:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    networks:
+      - edkart-network
+
+  # 6. React 18 + Vite Storefront & Seller Portal (Independent from AI/MCP)
+  # Bound to localhost:8080 internally; Caddy handles public ports 80/443 with HTTPS
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: edkart-frontend
+    restart: always
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - edkart-network
+
+  # 7. Caddy HTTPS Reverse Proxy (Automatic Let's Encrypt SSL for edkart-shop.duckdns.org)
+  caddy:
+    image: caddy:2-alpine
+    container_name: edkart-caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    networks:
+      - edkart-network
+
+volumes:
+  mysql_data:
+  ollama_data:
+  ai_data:
+  backend_uploads:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edkart-network:
+    driver: bridge

@@ -1,0 +1,72 @@
+# =========================================================================
+# Spring Boot & Frontend GitIgnore
+# =========================================================================
+
+# Maven & Build Output
+target/
+**/target/
+build/
+bin/
+out/
+dist/
+**/dist/
+HELP.md
+
+# Frontend Dependencies & Cache
+node_modules/
+**/node_modules/
+.npm
+.vite
+.eslintcache
+
+# Maven Wrapper JAR
+.mvn/wrapper/maven-wrapper.jar
+
+# IDEs and Editors
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.sts4-cache/
+
+# Operating System & Cache Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs & Temp Files
+*.log
+logs/
+*.tmp
+*.bak
+
+# Environments & Secrets
+.env
+.env.local
+*.env
+!.env.example
+!*/.env.example
+*.pem
+*.key
+
+# Private seeders (excluded from public repository)
+backend/src/main/java/com/edcode/edkart/seed/
+
+# User Uploads
+/uploads/*
+!/uploads/products/
+!/backend/uploads/products/
+
+# Python & AI Microservice
+venv/
+**/venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+ai-service/data/
+ai-service/*.db
+*.sqlite3

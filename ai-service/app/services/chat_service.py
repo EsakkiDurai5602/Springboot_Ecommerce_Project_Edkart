@@ -1,0 +1,1001 @@
+import asyncio
+import json
+import logging
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+from app.core.security import AuthenticatedUser
+from app.prompts.system_prompts import build_system_prompt
+from app.providers.base import (
+    LLMAuthError,
+    LLMProvider,
+    LLMProviderError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+)
+from app.providers.factory import get_llm_provider
+from app.schemas.chat import ChatResponse
+from app.services.context_manager import ExtractedContext, context_manager
+from app.services.conversation_manager import ConversationManager, conversation_manager
+from app.services.guardrails import guardrail_service
+from app.services.intent_classifier import intent_classifier
+from app.services.response_formatter import format_fallback_response, normalize_product_card
+from app.services.retrieval_service import ProductRetrievalService, retrieval_service
+from app.tools.admin_tools import admin_tools
+from app.tools.customer_tools import customer_tools
+from app.tools.seller_tools import seller_tools
+
+logger = logging.getLogger(__name__)
+
+
+class ChatOrchestrationService:
+    def __init__(
+        self,
+        provider: Optional[LLMProvider] = None,
+        conv_manager: Optional[ConversationManager] = None,
+        retriever: Optional[ProductRetrievalService] = None,
+    ):
+        self._provider = provider
+        self.conv_manager = conv_manager or conversation_manager
+        self.retriever = retriever or retrieval_service
+        self._inflight: Dict[Tuple[int, Optional[str], str], asyncio.Task] = {}
+        self._inflight_lock = asyncio.Lock()
+
+    @property
+    def provider(self) -> LLMProvider:
+        if self._provider is None:
+            self._provider = get_llm_provider()
+        return self._provider
+
+    def set_provider(self, provider: LLMProvider) -> None:
+        self._provider = provider
+
+    async def process_chat(
+        self,
+        user: AuthenticatedUser,
+        message: str,
+        conversation_id: Optional[str] = None,
+    ) -> ChatResponse:
+        # Deduplicate concurrent identical requests from double-clicks
+        dedup_key = (user.user_id, conversation_id, " ".join((message or "").strip().lower().split()))
+        async with self._inflight_lock:
+            existing_task = self._inflight.get(dedup_key)
+            if existing_task is not None and not existing_task.done():
+                return await existing_task
+            task = asyncio.create_task(self._process_chat_impl(user, message, conversation_id))
+            self._inflight[dedup_key] = task
+
+        try:
+            return await task
+        finally:
+            async with self._inflight_lock:
+                if self._inflight.get(dedup_key) is task:
+                    self._inflight.pop(dedup_key, None)
+
+    async def _process_chat_impl(
+        self,
+        user: AuthenticatedUser,
+        message: str,
+        conversation_id: Optional[str],
+    ) -> ChatResponse:
+        conv_id = self.conv_manager.get_or_create(
+            user_id=user.user_id,
+            user_role=user.role,
+            conversation_id=conversation_id,
+            initial_title=message.strip()[:50] or "EdKart Assistant Chat",
+        )
+
+        # 1. Guardrails (prompt injection / out-of-scope / password requests)
+        is_valid, refusal_reason, refusal_msg = guardrail_service.validate_message(message)
+        if not is_valid:
+            self.conv_manager.add_message(conv_id, user.user_id, "user", message)
+            self.conv_manager.add_message(conv_id, user.user_id, "assistant", refusal_msg or "", tool_executed=refusal_reason)
+            return ChatResponse(
+                conversation_id=conv_id,
+                response=refusal_msg or "",
+                intent=refusal_reason or "REFUSED",
+                user_role=user.role,
+                tool_executed=refusal_reason,
+                suggested_queries=self._default_suggestions(user.role),
+            )
+
+        # 2. Fetch history BEFORE appending current user message (prevents duplicate user turn!)
+        history = self.conv_manager.get_recent_history(conv_id, user.user_id, limit=8)
+        recent_products = self.conv_manager.get_recent_products(conv_id, user.user_id)
+
+        # 3. Intent & entity extraction
+        intent = intent_classifier.classify(
+            message,
+            user_role=user.role,
+            has_seller_profile=(user.seller_id is not None),
+        )
+        ctx = context_manager.extract(message)
+
+        # 4. Execute authorized tools / data retrieval
+        tool_executed, tool_data, ui_data, response_style, suggested = await self._execute_domain_logic(
+            user=user,
+            message=message,
+            intent=intent,
+            ctx=ctx,
+            recent_products=recent_products,
+        )
+
+        # 5. Generate natural, structured response using configured LLMProvider
+        answer = await self._generate_response(
+            user=user,
+            message=message,
+            intent=intent,
+            response_style=response_style,
+            tool_data=tool_data,
+            history=history,
+        )
+
+        # 6. Persist turn (compact ui_data to avoid SQLite bloat)
+        self.conv_manager.add_message(conv_id, user.user_id, "user", message)
+        self.conv_manager.add_message(
+            conv_id,
+            user.user_id,
+            "assistant",
+            answer,
+            tool_executed=tool_executed,
+            data=ui_data,
+        )
+
+        return ChatResponse(
+            conversation_id=conv_id,
+            response=answer,
+            intent=intent,
+            user_role=user.role,
+            tool_executed=tool_executed,
+            data=ui_data,
+            suggested_queries=suggested,
+        )
+
+    async def _execute_domain_logic(
+        self,
+        *,
+        user: AuthenticatedUser,
+        message: str,
+        intent: str,
+        ctx: ExtractedContext,
+        recent_products: List[Dict[str, Any]],
+    ) -> Tuple[Optional[str], Dict[str, Any], Optional[Dict[str, Any]], str, List[str]]:
+        tool_executed: Optional[str] = None
+        tool_data: Dict[str, Any] = {}
+        ui_data: Optional[Dict[str, Any]] = None
+        response_style = "GENERAL_CHAT"
+        suggested = self._default_suggestions(user.role)
+
+        # ---- ADMIN OPERATIONS ----
+        if user.role == "ADMIN" and intent.startswith("ADMIN_"):
+            response_style = "ADMIN_OPERATIONS"
+            if intent == "ADMIN_ANALYTICS":
+                tool_executed = "admin_tools.get_platform_analytics"
+                tool_data = await admin_tools.get_platform_analytics(user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    ui_data = {"analytics": tool_data.get("analytics")}
+            elif intent == "ADMIN_AFTER_SALES":
+                tool_executed = "admin_tools.get_after_sales"
+                tool_data = await admin_tools.get_after_sales(user_jwt=user.raw_token)
+            elif intent == "ADMIN_ORDERS":
+                tool_executed = "admin_tools.get_orders"
+                tool_data = await admin_tools.get_orders(user_jwt=user.raw_token)
+            suggested = ["Show platform analytics", "Any pending return requests?", "Show recent platform orders"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- SELLER OPERATIONS ----
+        if intent.startswith("SELLER_"):
+            response_style = "SELLER_OPERATIONS"
+            if not user.seller_id:
+                tool_data = {"status": "ERROR", "message": "Your account does not have an active seller store profile."}
+                return "seller_profile_check", tool_data, None, response_style, suggested
+
+            sid = user.seller_id
+            if intent == "SELLER_PROFILE":
+                tool_executed = "seller_tools.get_my_seller_profile"
+                tool_data = await seller_tools.get_my_seller_profile(sid, user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    ui_data = {"profile": tool_data.get("profile")}
+            elif intent == "SELLER_DISCOUNTS":
+                tool_executed = "seller_tools.get_my_discounts"
+                tool_data = await seller_tools.get_my_discounts(sid, user_jwt=user.raw_token)
+            elif intent == "SELLER_PRODUCTS":
+                tool_executed = "seller_tools.get_my_products"
+                tool_data = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    cards = [normalize_product_card(p) for p in (tool_data.get("products") or [])[:6]]
+                    ui_data = {"products": cards}
+            elif intent == "SELLER_INVENTORY":
+                tool_executed = "seller_tools.get_my_inventory"
+                tool_data = await seller_tools.get_my_inventory(sid, user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    ui_data = {"low_stock_items": tool_data.get("low_stock_items", [])[:10]}
+            elif intent == "SELLER_STOCK_UPDATE":
+                tool_executed = "seller_tools.update_my_stock"
+                stock_match = re.search(r"\bto\s+(\d+)\b", message.lower())
+                products_res = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                seller_prods = products_res.get("products") or []
+                target = next(
+                    (p for p in seller_prods if p.get("name", "").lower() in message.lower() or (ctx.cleaned_product_query and ctx.cleaned_product_query.lower() in p.get("name", "").lower())),
+                    None,
+                )
+                if not stock_match or not target:
+                    tool_data = {
+                        "status": "ERROR",
+                        "message": "Specify the exact product name and target stock count (e.g., 'Update stock for iPhone 16 Pro Max to 25').",
+                    }
+                else:
+                    tool_data = await seller_tools.update_my_stock(sid, int(target["id"]), int(stock_match.group(1)), user_jwt=user.raw_token)
+            elif intent == "SELLER_ORDERS":
+                tool_executed = "seller_tools.get_my_orders"
+                tool_data = await seller_tools.get_my_orders(sid, user_jwt=user.raw_token)
+            elif intent == "SELLER_ANALYTICS":
+                tool_executed = "seller_tools.get_my_sales_summary"
+                tool_data = await seller_tools.get_my_sales_summary(sid, "ALL_TIME", user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    ui_data = {"analytics": tool_data.get("analytics")}
+            elif intent == "SELLER_AFTER_SALES":
+                tool_executed = "seller_tools.get_my_after_sales"
+                tool_data = await seller_tools.get_my_after_sales(sid, user_jwt=user.raw_token)
+
+            suggested = ["Show low stock alerts", "Summarize my sales & profit", "Show my active discounts"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- CUSTOMER COUPON VALIDATION / APPLICATION ----
+        if intent == "APPLY_COUPON":
+            response_style = "CART_ASSISTANCE"
+            tool_executed = "customer_tools.validate_coupon"
+            explicit_known = re.search(r"\b(EDKART10|SUPER20)\b", message or "", re.IGNORECASE)
+            if explicit_known:
+                code = explicit_known.group(1).upper()
+            else:
+                stop_words = {"COUPON", "COUPEN", "CODE", "PROMO", "THE", "THIS", "THAT", "MY", "FOR", "CART"}
+                candidates = re.findall(
+                    r"(?:(?:coupon|coupen|promo)\s*(?:code)?|apply|use)\s*[:=]?\s*([A-Za-z0-9_-]{4,20})\b",
+                    message or "",
+                    re.IGNORECASE,
+                )
+                code = next((c.upper() for c in candidates if c.upper() not in stop_words), "")
+            if not code:
+                tool_data = {
+                    "status": "ERROR",
+                    "message": "Please provide a valid coupon code (for example: 'Use coupon code SUPER20' or 'Apply EDKART10').",
+                }
+                return tool_executed, tool_data, None, response_style, suggested
+
+            cart_res = await customer_tools.get_my_cart(user.user_id, user_jwt=user.raw_token)
+            full_cart = cart_res.get("cart") if cart_res.get("status") == "SUCCESS" else {}
+            subtotal = float((full_cart or {}).get("selectedSubtotal") or (full_cart or {}).get("subtotal") or 0.0)
+            val_res = await customer_tools.validate_coupon(code, subtotal, user_jwt=user.raw_token)
+            coupon_info = val_res.get("coupon") or {}
+            if val_res.get("status") != "SUCCESS" or not coupon_info.get("valid"):
+                tool_data = {
+                    "status": "ERROR",
+                    "message": coupon_info.get("message") or val_res.get("message") or f"Coupon '{code}' is not valid.",
+                    "cart": full_cart,
+                }
+                ui_data = {"cart": full_cart} if full_cart else None
+                return tool_executed, tool_data, ui_data, response_style, suggested
+
+            tool_data = {
+                "status": "SUCCESS",
+                "action": "APPLY_COUPON",
+                "coupon_code": coupon_info.get("code") or code,
+                "coupon": coupon_info,
+                "cart": full_cart,
+            }
+            ui_data = {
+                "action": "APPLY_COUPON",
+                "coupon_code": coupon_info.get("code") or code,
+                "coupon": coupon_info,
+                "cart": full_cart,
+            }
+            suggested = ["Proceed to checkout", "View my cart"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- CUSTOMER CHECKOUT / PAYMENT REDIRECT ----
+        if intent == "CHECKOUT_REDIRECT":
+            response_style = "CART_ASSISTANCE"
+            tool_executed = "customer_tools.get_my_selected_cart"
+            cart_res = await customer_tools.get_my_cart(user.user_id, user_jwt=user.raw_token)
+            if cart_res.get("status") != "SUCCESS":
+                return "customer_tools.get_my_cart", cart_res, None, response_style, suggested
+
+            full_cart = cart_res.get("cart") or {}
+            items = full_cart.get("items") or []
+
+            # Extract any coupon code mentioned by the user (e.g., EDKART10, SUPER20)
+            coupon_code: Optional[str] = None
+            explicit_coupon = re.search(
+                r"\b(EDKART10|SUPER20)\b|(?:coupon|promo(?:\s*code)?|code)\s*[:=]?\s*([A-Z0-9]{4,20})\b",
+                message or "",
+                re.IGNORECASE,
+            )
+            if explicit_coupon:
+                coupon_code = (explicit_coupon.group(1) or explicit_coupon.group(2)).upper()
+
+            # Check if the user named a specific product to select & pay for
+            msg_wo_coupon = re.sub(r"\b(?:EDKART10|SUPER20)\b", " ", (message or ""), flags=re.IGNORECASE)
+            stripped = re.sub(
+                r"\b(?:proceed|go|redirect|take|head|move|send|navigate|open|me|us|i|want|need|would|like|help|"
+                r"to|the|my|a|an|cart|checkout|payment|page|with|selected|all|everything|anything|product|products|"
+                r"item|items|one|some|pay|for|now|directly|directlt|only|use|apply|coupon|coupen|promo|code|please|"
+                r"and|buy|purchase|complete|order|select|in|from|of|on)\b",
+                " ",
+                msg_wo_coupon.lower(),
+            )
+            cleaned_query = " ".join(re.sub(r"\b(?:this|it|that|them)\b", " ", stripped).split())
+            refers_recent = bool(re.search(r"\b(?:this|it|that)\b", msg_wo_coupon.lower()))
+
+            target_item = None
+            explicit_product_requested = False
+
+            if ctx.ordinal_index is not None and recent_products and 0 <= ctx.ordinal_index < len(recent_products):
+                explicit_product_requested = True
+                ord_prod = recent_products[ctx.ordinal_index]
+                target_item = next(
+                    (it for it in items if str(it.get("productId")) == str(ord_prod.get("id"))),
+                    None,
+                )
+                if not target_item and ord_prod.get("id"):
+                    add_res = await customer_tools.add_item_to_my_cart(
+                        user.user_id, int(ord_prod["id"]), ctx.quantity, user_jwt=user.raw_token
+                    )
+                    if add_res.get("status") == "SUCCESS":
+                        full_cart = add_res.get("cart") or full_cart
+                        items = full_cart.get("items") or []
+                        target_item = next(
+                            (it for it in items if str(it.get("productId")) == str(ord_prod.get("id"))),
+                            None,
+                        )
+            elif cleaned_query:
+                explicit_product_requested = True
+                target_item = self._match_cart_item(items, cleaned_query, allow_single_fallback=False)
+                if not target_item:
+                    resolved = await self.retriever.resolve_single_product(cleaned_query, ctx, recent_products)
+                    # Require all key query tokens (or name substring) to avoid silent brand/item mismatches like "lenovo watch"
+                    if resolved and resolved.get("id") and self._verify_query_matches_product(cleaned_query, resolved):
+                        target_item = next(
+                            (it for it in items if str(it.get("productId")) == str(resolved["id"])),
+                            None,
+                        )
+                        if not target_item:
+                            add_res = await customer_tools.add_item_to_my_cart(
+                                user.user_id, int(resolved["id"]), ctx.quantity, user_jwt=user.raw_token
+                            )
+                            if add_res.get("status") == "SUCCESS":
+                                full_cart = add_res.get("cart") or full_cart
+                                items = full_cart.get("items") or []
+                                target_item = next(
+                                    (it for it in items if str(it.get("productId")) == str(resolved["id"])),
+                                    None,
+                                )
+            elif refers_recent and recent_products:
+                explicit_product_requested = True
+                recent_prod = recent_products[0]
+                target_item = next(
+                    (it for it in items if str(it.get("productId")) == str(recent_prod.get("id"))),
+                    None,
+                )
+                if not target_item and recent_prod.get("id"):
+                    add_res = await customer_tools.add_item_to_my_cart(
+                        user.user_id, int(recent_prod["id"]), ctx.quantity, user_jwt=user.raw_token
+                    )
+                    if add_res.get("status") == "SUCCESS":
+                        full_cart = add_res.get("cart") or full_cart
+                        items = full_cart.get("items") or []
+                        target_item = next(
+                            (it for it in items if str(it.get("productId")) == str(recent_prod.get("id"))),
+                            None,
+                        )
+
+            if explicit_product_requested and not target_item:
+                cart_names = ", ".join(str(i.get("name") or i.get("productName")) for i in items) or "none (empty cart)"
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": (
+                        f"I couldn't find a product matching '{cleaned_query}' in your cart or catalog. "
+                        f"Items currently in your cart: {cart_names}."
+                    ),
+                    "cart": full_cart,
+                }
+                ui_data = {"cart": full_cart}
+                return "customer_tools.get_my_cart", tool_data, ui_data, response_style, suggested
+
+            if target_item and target_item.get("id"):
+                tool_executed = "customer_tools.select_cart_items"
+                sel_res = await customer_tools.select_cart_items(
+                    user.user_id,
+                    cart_item_ids=[int(target_item["id"])],
+                    selected=True,
+                    exclusive=True,
+                    user_jwt=user.raw_token,
+                )
+                if sel_res.get("status") != "SUCCESS":
+                    return tool_executed, sel_res, {"cart": full_cart}, response_style, suggested
+                full_cart = sel_res.get("cart") or full_cart
+                selected_cart = sel_res.get("selectedCart") or full_cart
+            else:
+                # If user wants to buy what's in cart and nothing was explicitly checked yet (e.g., 1 item or asked for all), select it
+                sel_res = await customer_tools.get_my_selected_cart(user.user_id, user_jwt=user.raw_token)
+                selected_cart = sel_res.get("cart") if sel_res.get("status") == "SUCCESS" else full_cart
+                cand_selected = [it for it in ((selected_cart or {}).get("items") or []) if it.get("selected") is not False]
+                wants_all_cart = bool(re.search(r"\b(?:all|everything|them)\b", (message or "").lower()))
+                if not cand_selected and items and (len(items) == 1 or wants_all_cart):
+                    tool_executed = "customer_tools.select_cart_items"
+                    all_ids = [int(it["id"]) for it in items if it.get("id")]
+                    sel_all_res = await customer_tools.select_cart_items(
+                        user.user_id,
+                        cart_item_ids=all_ids,
+                        selected=True,
+                        exclusive=False,
+                        user_jwt=user.raw_token,
+                    )
+                    if sel_all_res.get("status") == "SUCCESS":
+                        full_cart = sel_all_res.get("cart") or full_cart
+                        selected_cart = sel_all_res.get("selectedCart") or full_cart
+
+            selected_items = [
+                it for it in ((selected_cart or {}).get("items") or []) if it.get("selected") is not False
+            ]
+            if not selected_items:
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": (
+                        "You have no selected items ready for payment. Select an item in your cart or tell me "
+                        "the product name (for example: 'Pay for Allen Solly Merino Blend Crewneck Sweater')."
+                    ),
+                    "cart": full_cart,
+                }
+                ui_data = {"cart": full_cart}
+                suggested = ["Show items in my cart", "Find best discounted headphones"]
+                return tool_executed, tool_data, ui_data, response_style, suggested
+
+            tool_data = {
+                "status": "SUCCESS",
+                "action": "REDIRECT_CHECKOUT",
+                "redirect_url": "/checkout",
+                "coupon_code": coupon_code,
+                "selected_items": selected_items,
+                "cart": selected_cart,
+            }
+            ui_data = {
+                "cart": full_cart,
+                "selected_cart": selected_cart,
+                "action": "REDIRECT_CHECKOUT",
+                "redirect_url": "/checkout",
+                "coupon_code": coupon_code,
+                "selected_items": selected_items,
+            }
+            suggested = ["View my cart", "Show my recent orders", "Track my orders"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- CUSTOMER CART OPERATIONS ----
+        if intent in ("CART_VIEW", "CART_SELECTED"):
+            response_style = "CART_ASSISTANCE"
+            if intent == "CART_SELECTED":
+                tool_executed = "customer_tools.get_my_selected_cart"
+                tool_data = await customer_tools.get_my_selected_cart(user.user_id, user_jwt=user.raw_token)
+            else:
+                tool_executed = "customer_tools.get_my_cart"
+                tool_data = await customer_tools.get_my_cart(user.user_id, user_jwt=user.raw_token)
+            if tool_data.get("status") == "SUCCESS":
+                ui_data = {"cart": tool_data.get("cart")}
+            suggested = ["Show selected items in cart", "Show my recent orders", "Find discounted headphones"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent == "CART_ADD":
+            response_style = "CART_ASSISTANCE"
+            target_product = await self.retriever.resolve_single_product(message, ctx, recent_products)
+            if not target_product:
+                tool_executed = "retrieval_service.resolve_single_product"
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": "I couldn't identify which product to add to your cart. Please mention the product name or browse recommendations first.",
+                }
+            else:
+                tool_executed = "customer_tools.add_item_to_my_cart"
+                tool_data = await customer_tools.add_item_to_my_cart(user.user_id, int(target_product["id"]), ctx.quantity, user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    ui_data = {
+                        "cart": tool_data.get("cart"),
+                        "products": [normalize_product_card(target_product)],
+                    }
+            suggested = ["View my cart", "What promo codes can I use?", "Track my orders"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent in ("CART_UPDATE", "CART_REMOVE"):
+            response_style = "CART_ASSISTANCE"
+            cart_res = await customer_tools.get_my_cart(user.user_id, user_jwt=user.raw_token)
+            if cart_res.get("status") != "SUCCESS":
+                return "customer_tools.get_my_cart", cart_res, None, response_style, suggested
+
+            full_cart = cart_res.get("cart") or {}
+            items = full_cart.get("items") or []
+            if not items:
+                tool_data = {"status": "SUCCESS", "message": "Your shopping cart is already empty.", "cart": full_cart}
+                ui_data = {"cart": full_cart}
+                return "customer_tools.get_my_cart", tool_data, ui_data, response_style, suggested
+
+            if intent == "CART_REMOVE":
+                lower_msg = (message or "").lower()
+                # Check "remove all ... except <item>" or "keep only <item>"
+                except_match = re.search(
+                    r"\b(?:except(?:\s+for)?|other\s+than|leaving\s+only|keeping\s+only|keep\s+only)\b\s+(.+?)$",
+                    lower_msg,
+                )
+                if except_match:
+                    keep_raw = re.sub(
+                        r"\b(?:in\s+(?:my\s+)?cart|from\s+(?:my\s+)?cart|the|my|item|items|product|products|please)\b",
+                        " ",
+                        except_match.group(1),
+                    )
+                    keep_query = " ".join(keep_raw.split())
+                    kept_items = self._find_matching_cart_items(items, keep_query)
+                    if not kept_items:
+                        cart_names = ", ".join(str(i.get("name") or i.get("productName")) for i in items)
+                        tool_data = {
+                            "status": "NOT_FOUND",
+                            "message": (
+                                f"'{keep_query}' is not currently in your cart, so no items were removed. "
+                                f"Items currently in your cart: {cart_names}."
+                            ),
+                            "cart": full_cart,
+                        }
+                        ui_data = {"cart": full_cart}
+                        return "customer_tools.get_my_cart", tool_data, ui_data, response_style, suggested
+
+                    keep_ids = {int(it["id"]) for it in kept_items if it.get("id")}
+                    to_remove = [it for it in items if int(it.get("id") or 0) not in keep_ids]
+                    if not to_remove:
+                        tool_data = {
+                            "status": "SUCCESS",
+                            "message": "Only the requested item(s) are already in your cart; nothing else needed removal.",
+                            "cart": full_cart,
+                        }
+                        ui_data = {"cart": full_cart}
+                        return "customer_tools.get_my_cart", tool_data, ui_data, response_style, suggested
+
+                    tool_executed = "customer_tools.remove_my_cart_item"
+                    latest_cart = full_cart
+                    for rem in to_remove:
+                        rem_res = await customer_tools.remove_my_cart_item(
+                            user.user_id, int(rem["id"]), confirmed=True, user_jwt=user.raw_token
+                        )
+                        if rem_res.get("status") != "SUCCESS":
+                            return tool_executed, rem_res, {"cart": latest_cart}, response_style, suggested
+                        latest_cart = rem_res.get("cart") or latest_cart
+                    tool_data = {
+                        "status": "SUCCESS",
+                        "kept_items": [i.get("name") for i in kept_items],
+                        "removed_count": len(to_remove),
+                        "cart": latest_cart,
+                    }
+                    ui_data = {"cart": latest_cart}
+                    return tool_executed, tool_data, ui_data, response_style, suggested
+
+                # Check bulk "clear cart" / "remove all items" / "delete them from my cart"
+                wants_clear_all = bool(
+                    re.search(r"\b(?:clear|empty)\s+(?:my\s+|the\s+)?cart\b", lower_msg)
+                    or re.search(
+                        r"\b(?:all(?:\s+of)?(?:\s+the)?\s+(?:items?|products?)|everything|all\s+from\s+(?:my\s+)?cart|them(?:\s+all)?|remove\s+all|delete\s+all)\b",
+                        lower_msg,
+                    )
+                )
+                if wants_clear_all:
+                    tool_executed = "customer_tools.clear_my_cart"
+                    tool_data = await customer_tools.clear_my_cart(user.user_id, confirmed=True, user_jwt=user.raw_token)
+                    if tool_data.get("status") == "SUCCESS":
+                        empty_cart = tool_data.get("cart") or {"items": [], "totalItems": 0, "subtotal": 0}
+                        ui_data = {"cart": empty_cart}
+                    return tool_executed, tool_data, ui_data, response_style, suggested
+
+            matched_item = self._match_cart_item(items, ctx.cleaned_product_query or message)
+            if not matched_item:
+                tool_executed = "customer_tools.get_my_cart"
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": "That item was not found in your cart. Tell me the exact item name from your cart.",
+                    "cart": full_cart,
+                }
+                ui_data = {"cart": full_cart}
+                return tool_executed, tool_data, ui_data, response_style, suggested
+
+            if intent == "CART_REMOVE":
+                tool_executed = "customer_tools.remove_my_cart_item"
+                tool_data = await customer_tools.remove_my_cart_item(user.user_id, int(matched_item["id"]), confirmed=True, user_jwt=user.raw_token)
+            else:
+                tool_executed = "customer_tools.update_my_cart_item"
+                tool_data = await customer_tools.update_my_cart_item(user.user_id, int(matched_item["id"]), ctx.quantity, user_jwt=user.raw_token)
+
+            if tool_data.get("status") == "SUCCESS":
+                ui_data = {"cart": tool_data.get("cart")}
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- CUSTOMER ORDERS & AFTER-SALES ----
+        if intent == "ORDER_TRACKING":
+            response_style = "ORDER_SUPPORT"
+            if ctx.order_no:
+                tool_executed = "customer_tools.track_my_order"
+                tool_data = await customer_tools.track_my_order(user.user_id, ctx.order_no, user_jwt=user.raw_token)
+            else:
+                tool_executed = "customer_tools.get_my_orders"
+                tool_data = await customer_tools.get_my_orders(user.user_id, user_jwt=user.raw_token)
+            suggested = ["Show my order history", "How do returns work?", "View my cart"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent == "ORDER_LIST":
+            response_style = "ORDER_SUPPORT"
+            tool_executed = "customer_tools.get_my_orders"
+            tool_data = await customer_tools.get_my_orders(user.user_id, user_jwt=user.raw_token)
+            suggested = ["Check my return or refund status", "View my cart", "Recommend top smartphones"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent == "AFTER_SALES_REQUEST":
+            response_style = "ORDER_SUPPORT"
+            orders_res = await customer_tools.get_my_orders(user.user_id, user_jwt=user.raw_token)
+            if orders_res.get("status") != "SUCCESS":
+                return "customer_tools.get_my_orders", orders_res, None, response_style, suggested
+
+            orders = orders_res.get("orders") or []
+            if not orders:
+                return (
+                    "customer_tools.get_my_orders",
+                    {"status": "NOT_FOUND", "message": "You have no orders on your account yet."},
+                    None,
+                    response_style,
+                    suggested,
+                )
+
+            lower_msg = (message or "").lower()
+            case_type = "RETURN" if re.search(r"\b(?:return|refund|exchange|replace)\b", lower_msg) else "CANCELLATION"
+            required_status = "DELIVERED" if case_type == "RETURN" else "PROCESSING"
+
+            candidate_orders = (
+                [o for o in orders if str(o.get("orderNo") or "").upper() == ctx.order_no]
+                if ctx.order_no
+                else orders
+            )
+            if ctx.order_no and not candidate_orders:
+                return (
+                    "customer_tools.get_my_orders",
+                    {"status": "NOT_FOUND", "message": f"Order {ctx.order_no} was not found on your account."},
+                    None,
+                    response_style,
+                    suggested,
+                )
+
+            wants_all = bool(
+                re.search(r"\b(?:all(?:\s+the)?\s+(?:items?|products?)|entire\s+order|whole\s+order|everything)\b", lower_msg)
+            )
+            cleaned_item_q = re.sub(
+                r"\b(?:request|submit|initiate|file|please|can|you|i|want|to|for|my|the|a|order|orders|cancellation|cancel|return|refund|exchange|replace|specific|product|products|item|items|from|in|of|all|entire|whole|everything|this|that)\b",
+                " ",
+                re.sub(r"\bEDK-[A-Z0-9]{4,}\b", " ", lower_msg, flags=re.IGNORECASE),
+            )
+            prod_query = " ".join(cleaned_item_q.split())
+
+            target_order: Optional[Dict[str, Any]] = None
+            target_items: List[Dict[str, Any]] = []
+
+            if wants_all or not prod_query:
+                eligible_orders = []
+                for o in candidate_orders:
+                    elig = [
+                        it
+                        for it in (o.get("orderItem") or [])
+                        if str(it.get("fulfillmentStatus") or "").upper() == required_status
+                    ]
+                    if elig:
+                        eligible_orders.append((o, elig))
+                if not eligible_orders:
+                    msg_hint = (
+                        "Only delivered items (within 7 days of delivery) can be returned."
+                        if case_type == "RETURN"
+                        else "Only items currently in PROCESSING status (before shipping) can be cancelled."
+                    )
+                    return (
+                        "customer_tools.get_my_orders",
+                        {"status": "ERROR", "message": f"No eligible items were found to {case_type.lower()}. {msg_hint}", "orders": candidate_orders[:5]},
+                        None,
+                        response_style,
+                        suggested,
+                    )
+                if len(eligible_orders) > 1 and not ctx.order_no:
+                    order_list = ", ".join(o.get("orderNo") for o, _ in eligible_orders[:5])
+                    return (
+                        "customer_tools.get_my_orders",
+                        {
+                            "status": "CONFIRMATION_REQUIRED",
+                            "message": (
+                                f"You have multiple orders eligible for {case_type.lower()}: {order_list}. "
+                                f"Please specify the order number (for example: 'Cancel all products in {eligible_orders[0][0].get('orderNo')}')."
+                            ),
+                            "orders": [o for o, _ in eligible_orders[:5]],
+                        },
+                        None,
+                        response_style,
+                        suggested,
+                    )
+                target_order, target_items = eligible_orders[0]
+            else:
+                ineligible_matches: List[str] = []
+                for o in candidate_orders:
+                    o_items = o.get("orderItem") or []
+                    matched = self._find_matching_cart_items(o_items, prod_query)
+                    if matched:
+                        elig = [
+                            it
+                            for it in matched
+                            if str(it.get("fulfillmentStatus") or "").upper() == required_status
+                        ]
+                        if elig:
+                            target_order = o
+                            target_items = elig
+                            break
+                        for it in matched:
+                            ineligible_matches.append(
+                                f"{it.get('name')} (Order {o.get('orderNo')}, status: {it.get('fulfillmentStatus')})"
+                            )
+                if not target_order or not target_items:
+                    if ineligible_matches:
+                        msg = (
+                            f"Found matching item(s) {', '.join(ineligible_matches)}, which are not currently eligible for "
+                            f"{case_type.lower()} (requires {required_status} status)."
+                        )
+                    else:
+                        msg = f"No ordered product matching '{prod_query}' was found in your orders."
+                    return "customer_tools.get_my_orders", {"status": "NOT_FOUND", "message": msg}, None, response_style, suggested
+
+            req_items = [
+                {
+                    "orderItemId": int(it["id"]),
+                    "quantity": min(ctx.quantity, int(it.get("quantity") or 1)) if len(target_items) == 1 else int(it.get("quantity") or 1),
+                }
+                for it in target_items
+                if it.get("id")
+            ]
+            tool_executed = "customer_tools.request_after_sales_case"
+            tool_data = await customer_tools.request_after_sales_case(
+                user_id=user.user_id,
+                order_no=str(target_order.get("orderNo")),
+                case_type=case_type,
+                items=req_items,
+                reason_code="CUSTOMER_REQUEST",
+                customer_note=message[:300],
+                confirmed=True,
+                user_jwt=user.raw_token,
+            )
+            if tool_data.get("status") == "SUCCESS":
+                ui_data = {"after_sales_cases": tool_data.get("cases") or []}
+            suggested = ["Check my return or refund status", "Show my recent orders"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent == "AFTER_SALES":
+            response_style = "ORDER_SUPPORT"
+            tool_executed = "customer_tools.get_my_after_sales"
+            tool_data = await customer_tools.get_my_after_sales(user.user_id, user_jwt=user.raw_token)
+            suggested = ["Show my recent orders", "What is the return policy?"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- DISCOUNT DISCOVERY ----
+        if intent == "DISCOUNT_DISCOVERY":
+            response_style = "PRODUCT_RECOMMENDATION"
+            tool_executed = "retrieval_service.retrieve_discounted_products"
+            products, categories = await self.retriever.retrieve_discounted_products(ctx.categories, limit=6)
+            cards = [normalize_product_card(p) for p in products]
+            tool_data = {"status": "SUCCESS", "products": cards, "available_categories": categories}
+            if cards:
+                ui_data = {"products": cards}
+            suggested = ["Compare the top two", "Add the first one to my cart", "View my cart"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- PRODUCT DISCOVERY / COMPARISON / DETAILS ----
+        if intent == "PRODUCT_COMPARISON":
+            response_style = "PRODUCT_COMPARISON"
+            tool_executed = "retrieval_service.resolve_comparison_products"
+            products, categories = await self.retriever.resolve_comparison_products(message, ctx, recent_products)
+            cards = [normalize_product_card(p) for p in products]
+            tool_data = {"status": "SUCCESS", "products": cards, "available_categories": categories}
+            if cards:
+                ui_data = {"products": cards}
+            suggested = ["Add the first one to my cart", "Compare top laptops", "Show smartphones under ₹1,20,000"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent in ("PRODUCT_RECOMMENDATION", "PRODUCT_DETAILS"):
+            response_style = "PRODUCT_RECOMMENDATION" if intent == "PRODUCT_RECOMMENDATION" else "PRODUCT_DETAILS"
+            tool_executed = "retrieval_service.retrieve_products"
+            products, categories = await self.retriever.retrieve_products(message, ctx, limit=5)
+            cards = [normalize_product_card(p) for p in products]
+            tool_data = {"status": "SUCCESS", "products": cards, "available_categories": categories}
+            if not cards and ctx.categories and (ctx.max_price is not None or ctx.min_price is not None):
+                alternatives = await self.retriever.retrieve_price_alternatives(ctx, limit=3)
+                if alternatives:
+                    alt_cards = [normalize_product_card(p) for p in alternatives]
+                    cat_label = ", ".join(ctx.categories)
+                    if ctx.max_price is not None:
+                        lowest_price = min(float(p.get("price") or 0) for p in alt_cards)
+                        tool_data["filter_note"] = (
+                            f"No {cat_label} found under ₹{ctx.max_price:,.2f} "
+                            f"(starting from ₹{lowest_price:,.2f})"
+                        )
+                    else:
+                        tool_data["filter_note"] = f"No {cat_label} found above ₹{ctx.min_price:,.2f}"
+                    tool_data["alternatives"] = alt_cards
+                    ui_data = {"products": alt_cards}
+            elif cards:
+                ui_data = {"products": cards}
+            suggested = (
+                ["Compare the top two", "Add the first one to my cart", "Show my cart"]
+                if cards
+                else ["Suggest a laptop for programming", "Show Smartphones", "View my cart"]
+            )
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- PAYMENT / GENERAL CHAT ----
+        if intent == "PAYMENT_HELP":
+            response_style = "GENERAL_CHAT"
+            tool_data = {
+                "status": "SUCCESS",
+                "policies": {
+                    "payment_methods": ["Razorpay Online (UPI, Cards, Netbanking)", "Cash on Delivery (COD)"],
+                    "tax": "5% GST applied at checkout",
+                    "shipping": "Free above ₹1,000, otherwise ₹99",
+                    "coupons": {"EDKART10": "10% off", "SUPER20": "20% off"},
+                },
+            }
+            return "store_policies", tool_data, None, response_style, suggested
+
+        # General greeting / open-ended support: provide available categories for grounding
+        try:
+            catalog = await self.retriever.get_catalog()
+            categories = sorted({str(p.get("category")).strip() for p in catalog if p.get("category")})
+            tool_data = {"status": "SUCCESS", "available_categories": categories}
+        except Exception:
+            tool_data = {"status": "SUCCESS", "available_categories": []}
+
+        return None, tool_data, None, "GENERAL_CHAT", suggested
+
+    async def _generate_response(
+        self,
+        *,
+        user: AuthenticatedUser,
+        message: str,
+        intent: str,
+        response_style: str,
+        tool_data: Dict[str, Any],
+        history: List[Dict[str, str]],
+    ) -> str:
+        # Fast-path simple greeting to save unnecessary LLM API calls
+        if intent == "GENERAL_CHAT" and re.match(r"^(?:hi|hello|hey|thanks|thank\s+you)[!.\s]*$", message.strip(), re.IGNORECASE):
+            name = f" {user.full_name.split()[0]}" if user.full_name else ""
+            if user.role == "SELLER":
+                return (
+                    f"Hello{name}! I'm your EdKart Seller Copilot. Ask me about your **low-stock alerts**, "
+                    f"**sales & profit analytics**, **orders**, or **return requests**."
+                )
+            return (
+                f"Hello{name}! Welcome to **EdKart**. I can help you **discover or compare products**, "
+                f"**manage your shopping cart**, **track orders**, or answer **payment & return questions**. "
+                f"What are you looking for today?"
+            )
+
+        if not self.provider.is_configured():
+            return format_fallback_response(
+                intent,
+                tool_data,
+                notice="AI model key is not configured; showing verified store data.",
+            )
+
+        system_prompt = build_system_prompt(user.role, response_style)
+        data_snapshot = json.dumps(tool_data, ensure_ascii=False, default=str)[:9000]
+        user_prompt = (
+            f"USER QUESTION:\n{message}\n\n"
+            f"[RETRIEVED_STORE_DATA]\n{data_snapshot}\n[/RETRIEVED_STORE_DATA]\n\n"
+            f"Answer the user accurately using ONLY facts from [RETRIEVED_STORE_DATA] and the EdKart store policies."
+        )
+
+        try:
+            return await self.provider.generate(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                history=history,
+            )
+        except LLMAuthError:
+            logger.error("LLM authentication failed; returning safe grounded fallback.")
+            return format_fallback_response(
+                intent,
+                tool_data,
+                notice="AI provider authentication is unavailable; showing verified store data.",
+            )
+        except LLMRateLimitError:
+            logger.warning("LLM rate-limited; returning safe grounded fallback.")
+            return format_fallback_response(
+                intent,
+                tool_data,
+                notice="The AI assistant is experiencing high traffic right now; here is your live store data.",
+            )
+        except LLMTimeoutError:
+            logger.warning("LLM timed out; returning safe grounded fallback.")
+            return format_fallback_response(
+                intent,
+                tool_data,
+                notice="The AI response took longer than expected; here is your live store data.",
+            )
+        except LLMProviderError as exc:
+            logger.warning("LLM provider error (%s); returning safe grounded fallback.", type(exc).__name__)
+            return format_fallback_response(
+                intent,
+                tool_data,
+                notice="Showing verified live store data while AI generation is temporarily unavailable.",
+            )
+
+    @staticmethod
+    def _find_matching_cart_items(items: List[Dict[str, Any]], query: str) -> List[Dict[str, Any]]:
+        tokens = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if len(t) > 1]
+        if not tokens:
+            return []
+        matches: List[Dict[str, Any]] = []
+        for item in items:
+            name = str(item.get("name") or item.get("productName") or "").lower()
+            category = str(item.get("category") or "").lower()
+            hay = f"{name} {category}".strip()
+            if name and name in (query or "").lower():
+                matches.append(item)
+                continue
+            hits = sum(
+                1
+                for t in tokens
+                if t in hay or (len(t) > 3 and t.endswith("s") and t[:-1] in hay)
+            )
+            if (len(tokens) <= 2 and hits == len(tokens)) or (len(tokens) > 2 and hits >= max(2, (len(tokens) + 1) // 2)):
+                matches.append(item)
+        return matches
+
+    @staticmethod
+    def _verify_query_matches_product(query: str, product: Dict[str, Any]) -> bool:
+        tokens = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if len(t) > 1]
+        if not tokens:
+            return False
+        hay = (
+            f"{product.get('name', '')} {product.get('brand', '')} "
+            f"{product.get('category', '')} {product.get('subcategory', '')}"
+        ).lower()
+        hits = sum(1 for t in tokens if t in hay)
+        if len(tokens) <= 2:
+            return hits == len(tokens)
+        return hits >= max(2, (len(tokens) + 1) // 2)
+
+    @staticmethod
+    def _match_cart_item(
+        items: List[Dict[str, Any]], query: str, allow_single_fallback: bool = True
+    ) -> Optional[Dict[str, Any]]:
+        tokens = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if len(t) > 1]
+        best_item = None
+        best_score = 0
+        for item in items:
+            name = str(item.get("name") or item.get("productName") or "").lower()
+            category = str(item.get("category") or "").lower()
+            hay = f"{name} {category}".strip()
+            if name and name in (query or "").lower():
+                return item
+            score = sum(1 for t in tokens if t in hay)
+            if score > best_score:
+                best_score = score
+                best_item = item
+        if best_score > 0:
+            if not allow_single_fallback and len(tokens) >= 2 and best_score < max(2, (len(tokens) + 1) // 2):
+                return None
+            return best_item
+        return items[0] if (allow_single_fallback and len(items) == 1) else None
+
+    @staticmethod
+    def _default_suggestions(role: str) -> List[str]:
+        if (role or "").upper() == "SELLER":
+            return ["Show low stock alerts", "Summarize my sales & profit", "Check my pending orders"]
+        if (role or "").upper() == "ADMIN":
+            return ["Show platform analytics", "Any pending return requests?", "Show recent platform orders"]
+        return ["Suggest a laptop for programming", "View my cart", "Show my recent orders"]
+
+
+chat_service = ChatOrchestrationService()

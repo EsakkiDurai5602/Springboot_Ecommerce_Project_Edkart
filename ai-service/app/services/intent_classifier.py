@@ -1,0 +1,152 @@
+import re
+
+AFTER_SALES_TERMS = (
+    r"\b(?:return|returns|returned|refund|refunds|refunded|cancel|cancellations?|cancelled|canceled|"
+    r"replacement|exchange|after[-\s]?sales)\b"
+)
+
+COMPARISON_TERMS = r"\b(?:compare|comparison|versus|vs\.?|difference\s+between|better\s+between)\b"
+RECOMMENDATION_TERMS = r"\b(?:suggest|recommend|recommendations?|best|top|which\s+one\s+should|looking\s+for|need\s+a|want\s+to\s+buy|under|below|budget|find\s+(?:a|me|the))\b"
+GREETING_TERMS = r"^(?:hi|hello|hey|good\s+(?:morning|afternoon|evening)|thanks|thank\s+you|bye|ok|okay)[!.\s]*$"
+PAYMENT_HELP_TERMS = r"\b(?:razorpay|upi|cod|cash\s+on\s+delivery|payment\s+method|checkout|coupon|promo\s*code|gst|shipping\s+fee)\b"
+DISCOUNT_QUERY_TERMS = r"\b(?:discounted|deals?|offers?|on\s+sale|best\s+discount|highest\s+discount|promo\s+deals)\b"
+
+PRODUCT_DOMAIN_TERMS = [
+    "product", "products", "catalog", "price", "cost", "stock", "available", "availability",
+    "specs", "specification", "specifications", "details", "feature", "rating", "review",
+    "iphone", "samsung", "galaxy", "pixel", "oneplus", "macbook", "dell", "xps", "lenovo", "thinkpad", "asus",
+    "sony", "bose", "sennheiser", "headphone", "headphones", "earbuds", "watch", "smartwatch", "garmin",
+    "camera", "canon", "mirrorless", "mouse", "keyboard", "razer", "logitech", "anker", "ps5", "playstation",
+    "tv", "oled", "monitor", "smartphone", "phone", "mobile", "laptop", "gaming", "audio", "wearable", "accessory",
+    "vacuum", "dyson", "microwave", "air fryer", "espresso", "coffee", "jacket", "sweater", "allen solly", "levi", "levis",
+    "shirt", "denim", "fashion", "apparel", "clothing", "shoes", "footwear", "sneakers", "nike", "adidas", "book", "books",
+    "kleppmann", "java", "programming", "kitchen", "appliance", "appliances",
+]
+
+
+class IntentClassifier:
+    def classify(self, message: str, user_role: str = "USER", has_seller_profile: bool = False) -> str:
+        text = (message or "").strip().lower()
+        role = (user_role or "USER").upper()
+
+        # Admin-specific intents
+        if role == "ADMIN":
+            if any(k in text for k in ["platform", "analytics", "gross", "profit", "revenue", "summary", "gmv", "dashboard"]):
+                return "ADMIN_ANALYTICS"
+            if re.search(AFTER_SALES_TERMS, text):
+                return "ADMIN_AFTER_SALES"
+            if any(k in text for k in ["all orders", "recent orders", "platform orders", "orders"]):
+                return "ADMIN_ORDERS"
+
+        # Seller-specific intents
+        if role == "SELLER" or (role == "ADMIN" and has_seller_profile):
+            if any(k in text for k in ["store profile", "my profile", "business name", "verification status", "seller profile"]):
+                return "SELLER_PROFILE"
+            if any(k in text for k in ["my discounts", "active discounts", "promotions", "seller discounts", "discount history"]):
+                return "SELLER_DISCOUNTS"
+            if re.search(AFTER_SALES_TERMS, text) and any(k in text for k in ["customer", "store", "request", "approve", "pending", "case", "my "]):
+                return "SELLER_AFTER_SALES"
+            if any(k in text for k in ["update stock", "set stock", "restock", "change stock"]):
+                return "SELLER_STOCK_UPDATE"
+            if any(k in text for k in ["low stock", "out of stock", "inventory", "stock level", "shortage", "unit cost", "inventory value"]):
+                return "SELLER_INVENTORY"
+            if any(k in text for k in ["revenue", "sales", "analytics", "top selling", "best selling", "gross profit", "margin", "profit", "performance"]):
+                return "SELLER_ANALYTICS"
+            if any(k in text for k in ["seller orders", "my orders", "pending shipment", "shipped", "cod collection", "orders"]):
+                return "SELLER_ORDERS"
+            if any(k in text for k in ["my products", "my catalog", "my listings", "store products"]):
+                return "SELLER_PRODUCTS"
+
+        if re.match(GREETING_TERMS, text):
+            return "GENERAL_CHAT"
+
+        # Apply coupon action (including common spelling like "coupen", standalone code with "use"/"apply")
+        if re.search(
+            r"\b(?:use|apply)\b.*\b(?:coupon|coupen|promo(?:\s*code)?|EDKART10|SUPER20)\b|"
+            r"\b(?:apply|use)\s+(?:code\s+)?[A-Z0-9]{4,20}\b",
+            message or "",
+            re.IGNORECASE,
+        ) and not re.search(r"\b(?:checkout|payment|proceed|go\s+to|redirect|buy)\b", text):
+            return "APPLY_COUPON"
+
+        # Checkout / Payment page redirect actions (handles all natural phrasings across all categories)
+        has_question_or_policy = bool(
+            re.search(r"\b(?:what|how|why|which|when|accept|accepted|support|supported|policy|policies|does)\b", text)
+        )
+        has_discovery_filter = bool(
+            re.search(r"\b(?:under|below|above|budget|best|top|suggest|recommend|compare|versus|vs|cheaper|alternative)\b", text)
+        )
+        if not has_question_or_policy and not has_discovery_filter and re.search(
+            r"\b(?:(?:proceed|go|redirect|take\s+me|head|move|send|navigate)\b.*\b(?:checkout|payment(?:\s+page)?|buy)|"
+            r"(?:open)\b.*\b(?:checkout|payment(?:\s+page)?)|"
+            r"checkout\b|"
+            r"(?:buy|purchase|pay\s+for)\b.*\b(?:cart|selected|only|now|directly|this|it|that|them|first|second|third)\b|"
+            r"pay\s+(?:now|for\b)|"
+            r"complete\s+(?:my\s+)?(?:order|payment|purchase))\b",
+            text,
+        ):
+            return "CHECKOUT_REDIRECT"
+
+        # Actionable Order Cancellation / Product Return requests (before generic AFTER_SALES status/policy check)
+        if not re.match(r"^(?:can\s+i|how\s+(?:do|can)|what\s+is|check\s+(?:my|the)|show\s+(?:my|the)|status\s+of)\b", text) and (
+            re.search(r"\b(?:request|submit|initiate|file)\b.*\b(?:cancel(?:lation)?|return|refund)\b", text)
+            or re.search(r"\b(?:cancel|return)\b.*\b(?:order|EDK-[A-Z0-9]+|product|products|item|items|all|everything)\b", text)
+            or re.match(r"^(?:cancel|return)\s+\S+", text)
+        ):
+            return "AFTER_SALES_REQUEST"
+
+        # Cart actions (bulk remove/clear/except, update, add, view)
+        if re.search(r"\b(?:clear|empty)\s+(?:my\s+|the\s+)?cart\b", text) or re.search(
+            r"\b(?:remove|delete|drop|clear)\b.*\b(?:from\s+(?:my\s+)?cart|cart|all(?:\s+the)?\s+items?|everything|them)\b",
+            text,
+        ) or re.search(r"\bkeep\s+only\b.*\b(?:cart)\b", text):
+            return "CART_REMOVE"
+        if re.search(r"\b(?:update|change|set|increase|decrease)\b.*\b(?:quantity|cart)\b", text) or (
+            "quantity" in text and "cart" in text
+        ):
+            return "CART_UPDATE"
+        if any(k in text for k in ["selected cart", "selected items in cart", "ready for checkout"]):
+            return "CART_SELECTED"
+        if re.match(r"^(?:show|view|check|see|list|open|get|what(?:'s| is)|how\s+many)\b.*\bcart\b", text) or text in (
+            "my cart", "cart", "cart total", "cart summary", "view cart", "show cart"
+        ):
+            return "CART_VIEW"
+        if re.search(r"\b(?:add|put)\b.*\b(?:to|into|in)\s+(?:my\s+)?cart\b|\b(?:add|put)\b.*\b(?:first\s+one|second\s+one|this|it)\b", text) or (
+            re.search(r"\b(?:to|into)\s+(?:my\s+)?cart\b", text) and len(text.split()) >= 4
+        ):
+            return "CART_ADD"
+        if any(k in text for k in ["my cart", "view cart", "show cart", "what is in my cart", "what's in my cart", "cart total", "cart summary"]):
+            return "CART_VIEW"
+
+        # After-sales
+        if re.search(AFTER_SALES_TERMS, text):
+            return "AFTER_SALES"
+
+        # Orders & tracking
+        if re.search(r"\bEDK-[A-Z0-9]{4,}\b", message or "", re.IGNORECASE) or any(
+            k in text for k in ["track", "where is my order", "delivery status", "shipment"]
+        ):
+            return "ORDER_TRACKING"
+        if any(k in text for k in ["my orders", "order history", "past orders", "recent orders", "my purchases", "payment status", "failed payment"]):
+            return "ORDER_LIST"
+
+        # Payment / checkout / coupon policy help (not product discount search)
+        if re.search(PAYMENT_HELP_TERMS, text) and not any(w in text for w in PRODUCT_DOMAIN_TERMS):
+            return "PAYMENT_HELP"
+
+        # Discount discovery
+        if re.search(DISCOUNT_QUERY_TERMS, text) or ("discount" in text and any(w in text for w in PRODUCT_DOMAIN_TERMS)):
+            return "DISCOUNT_DISCOVERY"
+
+        # Product discovery, comparison, details
+        if re.search(COMPARISON_TERMS, text):
+            return "PRODUCT_COMPARISON"
+        if re.search(RECOMMENDATION_TERMS, text):
+            return "PRODUCT_RECOMMENDATION"
+        if re.search(r"\bdo\s+you\s+(?:sell|have|carry|stock)\b", text) or any(k in text for k in PRODUCT_DOMAIN_TERMS):
+            return "PRODUCT_DETAILS"
+
+        return "GENERAL_CHAT"
+
+
+intent_classifier = IntentClassifier()

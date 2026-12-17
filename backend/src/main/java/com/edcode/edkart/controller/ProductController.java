@@ -1,0 +1,119 @@
+package com.edcode.edkart.controller;
+
+import com.edcode.edkart.dto.ProductDto;
+import com.edcode.edkart.entity.Product;
+import com.edcode.edkart.security.CustomUserPrincipal;
+import com.edcode.edkart.services.ProductServices;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+
+    @Autowired
+    private ProductServices productServices;
+
+    @GetMapping
+    public ResponseEntity<Map<String, Object>> getAllProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        Map<String, Object> products = productServices.getProductList(page, size);
+        return ResponseEntity.ok(products);
+    }
+
+    @GetMapping("/{id}")
+    public ProductDto getSingleProduct(@PathVariable Long id) {
+        return productServices.getProductDtoById(id);
+    }
+
+    @GetMapping("/search")
+    public List<ProductDto> searchProducts(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String subcategory,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String seller,
+            @RequestParam(required = false) Long sellerId,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Double ratings,
+            @RequestParam(required = false) Double rating,
+            @RequestParam(required = false) Boolean inStock,
+            @RequestParam(required = false) Double minDiscount,
+            @RequestParam(required = false) Boolean discountedOnly,
+            @RequestParam(required = false) String sortBy) {
+        Double effectiveRating = ratings != null ? ratings : rating;
+        return productServices.filterProducts(
+                category, subcategory, brand, seller, sellerId,
+                minPrice, maxPrice, keyword, effectiveRating, inStock, minDiscount, discountedOnly, sortBy
+        );
+    }
+
+    @GetMapping("/catalog")
+    public ResponseEntity<Map<String, Object>> searchCatalogPaginated(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String subcategory,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String seller,
+            @RequestParam(required = false) Long sellerId,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Double ratings,
+            @RequestParam(required = false) Double rating,
+            @RequestParam(required = false) Boolean inStock,
+            @RequestParam(required = false) Double minDiscount,
+            @RequestParam(required = false) Boolean discountedOnly,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "24") int size) {
+        Double effectiveRating = ratings != null ? ratings : rating;
+        return ResponseEntity.ok(productServices.searchCatalogPaginated(
+                category, subcategory, brand, seller, sellerId,
+                minPrice, maxPrice, keyword, effectiveRating, inStock, minDiscount, discountedOnly, sortBy, page, size
+        ));
+    }
+
+    @GetMapping("/facets")
+    public ResponseEntity<Map<String, Object>> getCatalogFacets() {
+        return ResponseEntity.ok(productServices.getCatalogFacets());
+    }
+
+    @GetMapping("/discounted")
+    public ResponseEntity<List<ProductDto>> getDiscountedProducts() {
+        return ResponseEntity.ok(productServices.getDiscountedProducts());
+    }
+
+    @PostMapping
+    public ResponseEntity<ProductDto> createProduct(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @Valid @RequestBody Product product) {
+        ProductDto created = productServices.createProduct(product, principal);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ProductDto> updateProduct(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long id,
+            @RequestBody Product product) {
+        ProductDto updated = productServices.updateProduct(id, product, principal);
+        return ResponseEntity.ok(updated);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, String>> deleteProduct(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long id) {
+        productServices.deleteProduct(id, principal);
+        return ResponseEntity.ok(Map.of("message", "Product deleted successfully"));
+    }
+}
