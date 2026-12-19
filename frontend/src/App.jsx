@@ -25,6 +25,8 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SignedOutPage } from './features/auth/SignedOutPage';
+import { WelcomeAuthPage } from './features/auth/WelcomeAuthPage';
+import { useAuth } from './context/AuthContext';
 import { AddressesPage } from './features/addresses/AddressesPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { WishlistPage } from './features/wishlist/WishlistPage';
@@ -49,6 +51,15 @@ import { NotFoundPage } from './features/system/NotFoundPage';
 import { ReduxSessionReset } from './store/ReduxSessionReset';
 import { store } from './store/store';
 
+const RequireStoreAuth = ({ children }) => {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return null;
+  if (!isAuthenticated) {
+    return <Navigate to="/welcome" replace />;
+  }
+  return children;
+};
+
 export const App = () => {
   return (
     <Provider store={store}>
@@ -59,8 +70,21 @@ export const App = () => {
             <ToastProvider>
               <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <Routes>
-                {/* Public Storefront Routes */}
-                <Route element={<StoreLayout />}>
+                {/* Auth-first entry routes */}
+                <Route path="/welcome" element={<WelcomeAuthPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/signed-out" element={<SignedOutPage />} />
+
+                {/* Authenticated Storefront Routes */}
+                <Route
+                  element={
+                    <RequireStoreAuth>
+                      <StoreLayout />
+                    </RequireStoreAuth>
+                  }
+                >
                   <Route path="/" element={<HomePage />} />
                   <Route path="/shop" element={<ShopPage />} />
                   <Route path="/product/:id" element={<ProductDetailPage />} />
@@ -68,10 +92,6 @@ export const App = () => {
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/orders/success/:orderNo" element={<OrderSuccessPage />} />
                   <Route path="/orders" element={<OrdersPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage />} />
-                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                  <Route path="/signed-out" element={<SignedOutPage />} />
                   <Route path="/addresses" element={<AddressesPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/wishlist" element={<WishlistPage />} />

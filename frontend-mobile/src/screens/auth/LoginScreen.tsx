@@ -26,7 +26,6 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     try {
       await login(email.trim(), password);
       await Promise.all([refreshCart(), refreshWishlist()]);
-      navigation.goBack();
     } catch (err: any) {
       Alert.alert('Sign In Failed', err?.message || 'Unable to sign in.');
     } finally {

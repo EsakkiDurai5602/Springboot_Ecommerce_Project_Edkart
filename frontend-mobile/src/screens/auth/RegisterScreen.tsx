@@ -47,7 +47,6 @@ export const RegisterScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
     try {
       await register({ fullName: fullName.trim(), email: email.trim(), password, otp: otp.trim() || undefined });
       await Promise.all([refreshCart(), refreshWishlist()]);
-      navigation.popToTop();
     } catch (err: any) {
       Alert.alert('Registration Failed', err?.message || 'Could not create account.');
     } finally {
