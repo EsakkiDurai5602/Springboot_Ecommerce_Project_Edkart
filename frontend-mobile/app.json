@@ -37,6 +37,12 @@
     "plugins": [
       "expo-secure-store",
       "expo-sqlite"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ba2debc0-c41b-48d6-a8f7-d953b210b466"
+      }
+    },
+    "owner": "esakkidurai56"
   }
 }
