@@ -136,9 +136,11 @@ export const Navbar = () => {
           {/* Logo & Category trigger */}
           <div className="flex items-center gap-6 flex-shrink-0">
             <Link to="/" className="flex items-center gap-2 group">
-              <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform">
-                <ShoppingBag className="w-5 h-5" />
-              </div>
+              <img
+                src="/assets/edkart-logo.png"
+                alt="EdKart logo"
+                className="h-10 w-10 rounded-2xl object-cover shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform"
+              />
               <div>
                 <span className="font-black text-xl tracking-tight text-slate-900 dark:text-white block">
                   Ed<span className="text-indigo-600 dark:text-emerald-400">Kart</span>

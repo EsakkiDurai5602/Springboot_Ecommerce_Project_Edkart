@@ -63,9 +63,11 @@ export const Footer = () => {
         {/* Brand Column */}
         <div className="md:col-span-2 space-y-4">
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center text-white font-black">
-              <ShoppingBag className="w-4 h-4" />
-            </div>
+            <img
+              src="/assets/edkart-logo.png"
+              alt="EdKart logo"
+              className="h-9 w-9 rounded-xl object-cover shadow-md"
+            />
             <span className="font-black text-xl text-white tracking-tight">
               Ed<span className="text-emerald-400">Kart</span>
             </span>

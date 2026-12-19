@@ -10,9 +10,11 @@ export const WelcomeAuthPage = () => {
         {/* Brand & Value Proposition */}
         <div className="space-y-6">
           <div className="inline-flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg">
-              <ShoppingBag className="w-6 h-6" />
-            </div>
+            <img
+              src="/assets/edkart-logo.png"
+              alt="EdKart logo"
+              className="w-12 h-12 rounded-2xl object-cover shadow-lg"
+            />
             <div>
               <p className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">EdKart</p>
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
