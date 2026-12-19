@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -49,9 +49,26 @@ const Bootstrapper: React.FC = () => {
       } else if (event.topic === 'PRODUCTS' || event.topic === 'DISCOUNTS') {
         queryClient.invalidateQueries({ queryKey: ['catalog'] });
         queryClient.invalidateQueries({ queryKey: ['products'] });
+      } else if (event.topic === 'COUPONS') {
+        queryClient.invalidateQueries({ queryKey: ['admin', 'coupons'] });
+      } else if (event.topic === 'ADDRESSES') {
+        queryClient.invalidateQueries({ queryKey: ['addresses'] });
       }
     });
-    return unsub;
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        refreshCart();
+        refreshWishlist();
+        queryClient.invalidateQueries({ queryKey: ['orders'] });
+        queryClient.invalidateQueries({ queryKey: ['catalog'] });
+      }
+    });
+
+    return () => {
+      unsub();
+      appStateSub.remove();
+    };
   }, [isAuthenticated]);
 
   if (isLoading) {

@@ -6,6 +6,7 @@ import { cartService } from '../services/cartService';
 import apiClient from '../services/apiClient';
 import { useGetCustomerCartQuery, edkartApi } from '../store/edkartApi';
 import { useDispatch } from 'react-redux';
+import { subscribeLiveSync, SYNC_TOPICS } from '../utils/liveSync';
 
 const CartContext = createContext(null);
 
@@ -308,7 +309,12 @@ export const CartProvider = ({ children }) => {
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleVisibility);
 
+    const unsubLiveSync = subscribeLiveSync([SYNC_TOPICS.CART], () => {
+      refreshCart();
+    });
+
     return () => {
+      unsubLiveSync();
       if (channel) channel.close();
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('focus', handleFocus);

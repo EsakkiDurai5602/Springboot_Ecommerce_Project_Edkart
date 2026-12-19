@@ -2,6 +2,7 @@ package com.edcode.edkart.controller;
 
 import com.edcode.edkart.dto.CouponDto;
 import com.edcode.edkart.services.CouponService;
+import com.edcode.edkart.services.RealtimeSyncService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,9 @@ public class AdminCouponController {
     @Autowired
     private CouponService couponService;
 
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
+
     @GetMapping
     public ResponseEntity<List<CouponDto>> listCoupons() {
         return ResponseEntity.ok(couponService.getAllCoupons());
@@ -26,17 +30,22 @@ public class AdminCouponController {
 
     @PostMapping
     public ResponseEntity<CouponDto> createCoupon(@Valid @RequestBody CouponDto dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(couponService.createCoupon(dto));
+        CouponDto created = couponService.createCoupon(dto);
+        if (realtimeSyncService != null) realtimeSyncService.publishBroadcast("COUPONS", "CREATED");
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<CouponDto> updateCoupon(@PathVariable Long id, @Valid @RequestBody CouponDto dto) {
-        return ResponseEntity.ok(couponService.updateCoupon(id, dto));
+        CouponDto updated = couponService.updateCoupon(id, dto);
+        if (realtimeSyncService != null) realtimeSyncService.publishBroadcast("COUPONS", "UPDATED");
+        return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCoupon(@PathVariable Long id) {
         couponService.deleteCoupon(id);
+        if (realtimeSyncService != null) realtimeSyncService.publishBroadcast("COUPONS", "DELETED");
         return ResponseEntity.noContent().build();
     }
 }

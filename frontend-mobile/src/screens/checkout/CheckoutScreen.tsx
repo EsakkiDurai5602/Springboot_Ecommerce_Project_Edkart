@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Tag, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
@@ -19,6 +20,15 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'RAZORPAY'>('COD');
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [couponFeedback, setCouponFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (appliedCoupon?.code) {
+      setCouponInput(appliedCoupon.code);
+    }
+  }, [appliedCoupon?.code]);
 
   useEffect(() => {
     addressService
@@ -58,6 +68,37 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       : Math.round(subtotal * (Number(appliedCoupon.discountValue || 0) / 100) * 100) / 100
     : 0;
   const total = Math.max(0, subtotal + tax + shipping - discount);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    setCouponFeedback(null);
+    if (!code) {
+      setCouponFeedback({ type: 'error', text: 'Enter a promo code (e.g. EDKART10 or SUPER20).' });
+      return;
+    }
+    setApplyingCoupon(true);
+    try {
+      const res = await orderService.validateCoupon(code, subtotal);
+      if (res?.valid) {
+        setAppliedCoupon({ ...res, code: res.code || code });
+        setCouponFeedback({
+          type: 'success',
+          text:
+            res.discountType === 'FIXED'
+              ? `Coupon ${res.code || code} applied (₹${res.discountValue} off)!`
+              : `Coupon ${res.code || code} applied (${res.discountValue}% off)!`,
+        });
+      } else {
+        setAppliedCoupon(null);
+        setCouponFeedback({ type: 'error', text: res?.message || 'Invalid coupon code.' });
+      }
+    } catch (err: any) {
+      setAppliedCoupon(null);
+      setCouponFeedback({ type: 'error', text: err?.message || 'Unable to validate coupon.' });
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
 
   const placeOrder = async () => {
     if (!selectedAddress) {
@@ -180,6 +221,51 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       </View>
 
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.head, { color: colors.text }]}>Promo / Coupon Code</Text>
+        <View style={styles.couponRow}>
+          <View style={[styles.couponInputWrap, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+            <Tag size={15} color={colors.textSubtle} />
+            <TextInput
+              value={couponInput}
+              onChangeText={setCouponInput}
+              placeholder="EDKART10 or SUPER20"
+              placeholderTextColor={colors.textSubtle}
+              autoCapitalize="characters"
+              returnKeyType="done"
+              onSubmitEditing={handleApplyCoupon}
+              style={[styles.couponTextInput, { color: colors.text }]}
+            />
+          </View>
+          <Button title="Apply" onPress={handleApplyCoupon} loading={applyingCoupon} style={styles.applyBtn} />
+        </View>
+        {appliedCoupon?.valid ? (
+          <View style={[styles.appliedPill, { backgroundColor: colors.successSoft, borderColor: colors.success }]}>
+            <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700', flex: 1 }}>
+              {appliedCoupon.code} applied (
+              {appliedCoupon.discountType === 'FIXED'
+                ? `₹${appliedCoupon.discountValue} off`
+                : `${appliedCoupon.discountValue}% off`}
+              )
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                setAppliedCoupon(null);
+                setCouponInput('');
+                setCouponFeedback(null);
+              }}
+            >
+              <X size={15} color={colors.success} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {couponFeedback ? (
+          <Text style={{ color: couponFeedback.type === 'success' ? colors.success : colors.danger, fontSize: 12, fontWeight: '600' }}>
+            {couponFeedback.text}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.head, { color: colors.text }]}>Order Summary ({selectedItems.length})</Text>
         {selectedItems.map((it) => (
           <View key={it.id} style={styles.line}>
@@ -229,5 +315,27 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   head: { fontSize: 15, fontWeight: '800' },
   addrOption: { padding: 12, borderRadius: 12, borderWidth: 1 },
+  couponRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  couponInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  couponTextInput: { flex: 1, fontSize: 13, paddingVertical: 0 },
+  applyBtn: { height: 44, paddingHorizontal: 18 },
+  appliedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
 });

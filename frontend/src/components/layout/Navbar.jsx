@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CATEGORIES } from '../../utils/constants';
 import { productService, wishlistService } from '../../services/ecommerceServices';
+import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 
 export const Navbar = () => {
@@ -40,15 +41,25 @@ export const Navbar = () => {
 
   useEffect(() => {
     const updateWishlistCount = () => setWishlistCount(wishlistService.getItems().length);
+    const syncRemoteWishlist = () => {
+      if (isAuthenticated) {
+        wishlistService.syncFromServer().then((list) => setWishlistCount(list.length)).catch(() => {});
+      } else {
+        updateWishlistCount();
+      }
+    };
+    syncRemoteWishlist();
+    const unsubWishlist = subscribeLiveSync([SYNC_TOPICS.WISHLIST], syncRemoteWishlist, { syncOnFocus: true });
     window.addEventListener('edkart:wishlist_updated', updateWishlistCount);
-    window.addEventListener('edkart:login', updateWishlistCount);
+    window.addEventListener('edkart:login', syncRemoteWishlist);
     window.addEventListener('edkart:logout', updateWishlistCount);
     return () => {
+      unsubWishlist();
       window.removeEventListener('edkart:wishlist_updated', updateWishlistCount);
-      window.removeEventListener('edkart:login', updateWishlistCount);
+      window.removeEventListener('edkart:login', syncRemoteWishlist);
       window.removeEventListener('edkart:logout', updateWishlistCount);
     };
-  }, []);
+  }, [isAuthenticated]);
 
   // Live search suggestion state
   const [suggestions, setSuggestions] = useState([]);
