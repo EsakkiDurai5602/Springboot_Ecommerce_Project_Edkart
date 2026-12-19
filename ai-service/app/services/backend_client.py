@@ -167,6 +167,37 @@ class BackendClient:
     async def clear_cart(self, user_id: int) -> Dict[str, Any]:
         return await self._request("DELETE", f"/api/internal/users/{user_id}/cart")
 
+    # ---- Customer Wishlist Operations ----
+    async def get_wishlist(self, user_id: int) -> Dict[str, Any]:
+        return await self._request("GET", f"/api/internal/users/{user_id}/wishlist")
+
+    async def add_to_wishlist(self, user_id: int, product_id: int) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/wishlist/items",
+            json_body={"productId": product_id},
+        )
+
+    async def remove_from_wishlist(self, user_id: int, product_id: int) -> Dict[str, Any]:
+        return await self._request("DELETE", f"/api/internal/users/{user_id}/wishlist/items/{product_id}")
+
+    async def clear_wishlist(self, user_id: int) -> Dict[str, Any]:
+        return await self._request("DELETE", f"/api/internal/users/{user_id}/wishlist")
+
+    async def move_wishlist_to_cart(self, user_id: int, product_id: int, quantity: int = 1) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/wishlist/items/{product_id}/move-to-cart",
+            json_body={"quantity": quantity},
+        )
+
+    async def copy_wishlist_to_cart(self, user_id: int, product_id: int, quantity: int = 1) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/wishlist/items/{product_id}/copy-to-cart",
+            json_body={"quantity": quantity},
+        )
+
     async def validate_coupon(self, code: str, subtotal: float = 0.0) -> Dict[str, Any]:
         return await self._request(
             "POST",

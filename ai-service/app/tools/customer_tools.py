@@ -138,6 +138,219 @@ class CustomerTools:
         except BackendClientError as e:
             return {"status": "ERROR", "message": e.user_message}
 
+    # ---- Wishlist Tools (MCP-first with Backend Fallback) ----
+    async def get_my_wishlist(self, user_id: int, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool("get_wishlist", {"userId": user_id}, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            wishlist = await backend_client.get_wishlist(user_id)
+            return {"status": "SUCCESS", "wishlist": wishlist}
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def add_item_to_my_wishlist(
+        self, user_id: int, product_id: int, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "add_to_wishlist",
+                    {"userId": user_id, "productId": product_id},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            wishlist = await backend_client.add_to_wishlist(user_id, product_id)
+            return {"status": "SUCCESS", "productId": product_id, "wishlist": wishlist}
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def remove_item_from_my_wishlist(
+        self, user_id: int, product_id: int, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "remove_from_wishlist",
+                    {"userId": user_id, "productId": product_id, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            wishlist = await backend_client.remove_from_wishlist(user_id, product_id)
+            return {"status": "SUCCESS", "productId": product_id, "wishlist": wishlist}
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def clear_my_wishlist(
+        self, user_id: int, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "clear_wishlist",
+                    {"userId": user_id, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            wishlist = await backend_client.clear_wishlist(user_id)
+            return {"status": "SUCCESS", "wishlist": wishlist}
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def move_wishlist_to_cart(
+        self,
+        user_id: int,
+        product_ids: Optional[list[int]] = None,
+        move_all: bool = False,
+        quantity: int = 1,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args: Dict[str, Any] = {"userId": user_id, "all": move_all, "quantity": quantity}
+                if product_ids:
+                    args["productIds"] = product_ids
+                return await mcp_client.call_tool("move_wishlist_to_cart", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            current = await backend_client.get_wishlist(user_id)
+            items = current.get("items") or []
+            targets = (
+                [int(it.get("productId") or it.get("id")) for it in items if (it.get("productId") or it.get("id"))]
+                if move_all
+                else list(product_ids or [])
+            )
+            if not targets:
+                return {"status": "NOT_FOUND", "message": "No matching wishlist items found to move to cart.", "wishlist": current}
+            last_res: Dict[str, Any] = {}
+            for pid in targets:
+                last_res = await backend_client.move_wishlist_to_cart(user_id, int(pid), quantity)
+            return {
+                "status": "SUCCESS",
+                "action": "MOVED_TO_CART",
+                "movedProductIds": targets,
+                "wishlist": last_res.get("wishlist") or await backend_client.get_wishlist(user_id),
+                "cart": last_res.get("cart") or await backend_client.get_cart(user_id),
+            }
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def copy_wishlist_to_cart(
+        self,
+        user_id: int,
+        product_ids: Optional[list[int]] = None,
+        copy_all: bool = False,
+        quantity: int = 1,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args: Dict[str, Any] = {"userId": user_id, "all": copy_all, "quantity": quantity}
+                if product_ids:
+                    args["productIds"] = product_ids
+                return await mcp_client.call_tool("copy_wishlist_to_cart", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            current = await backend_client.get_wishlist(user_id)
+            items = current.get("items") or []
+            targets = (
+                [int(it.get("productId") or it.get("id")) for it in items if (it.get("productId") or it.get("id"))]
+                if copy_all
+                else list(product_ids or [])
+            )
+            if not targets:
+                return {"status": "NOT_FOUND", "message": "No matching wishlist items found to copy to cart.", "wishlist": current}
+            last_res: Dict[str, Any] = {}
+            for pid in targets:
+                last_res = await backend_client.copy_wishlist_to_cart(user_id, int(pid), quantity)
+            return {
+                "status": "SUCCESS",
+                "action": "COPIED_TO_CART",
+                "copiedProductIds": targets,
+                "wishlist": last_res.get("wishlist") or await backend_client.get_wishlist(user_id),
+                "cart": last_res.get("cart") or await backend_client.get_cart(user_id),
+            }
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def checkout_wishlist_items(
+        self,
+        user_id: int,
+        product_ids: Optional[list[int]] = None,
+        checkout_all: bool = False,
+        remove_from_wishlist: bool = False,
+        quantity: int = 1,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args: Dict[str, Any] = {
+                    "userId": user_id,
+                    "all": checkout_all,
+                    "removeFromWishlist": remove_from_wishlist,
+                    "quantity": quantity,
+                }
+                if product_ids:
+                    args["productIds"] = product_ids
+                return await mcp_client.call_tool("checkout_wishlist_items", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            current = await backend_client.get_wishlist(user_id)
+            items = current.get("items") or []
+            targets = (
+                [int(it.get("productId") or it.get("id")) for it in items if (it.get("productId") or it.get("id"))]
+                if checkout_all
+                else list(product_ids or [])
+            )
+            if not targets:
+                return {"status": "NOT_FOUND", "message": "No matching wishlist items found for checkout.", "wishlist": current}
+            latest_wishlist = current
+            latest_cart = await backend_client.get_cart(user_id)
+            target_set = {str(pid) for pid in targets}
+            for pid in targets:
+                res = (
+                    await backend_client.move_wishlist_to_cart(user_id, int(pid), quantity)
+                    if remove_from_wishlist
+                    else await backend_client.copy_wishlist_to_cart(user_id, int(pid), quantity)
+                )
+                if res.get("wishlist"):
+                    latest_wishlist = res["wishlist"]
+                if res.get("cart"):
+                    latest_cart = res["cart"]
+            cart_items = latest_cart.get("items") or []
+            cart_item_ids = [
+                int(it["id"]) for it in cart_items if str(it.get("productId")) in target_set and it.get("id")
+            ]
+            await backend_client.select_all_cart(user_id, False)
+            for cid in cart_item_ids:
+                latest_cart = await backend_client.select_cart_item(user_id, cid, True)
+            selected_cart = await backend_client.get_selected_cart(user_id)
+            selected_items = [it for it in (selected_cart.get("items") or []) if it.get("selected") is not False]
+            return {
+                "status": "SUCCESS",
+                "action": "REDIRECT_CHECKOUT",
+                "redirectUrl": "/checkout",
+                "source": "WISHLIST",
+                "removeFromWishlist": remove_from_wishlist,
+                "selectedItems": selected_items,
+                "wishlist": latest_wishlist,
+                "cart": latest_cart,
+                "selectedCart": selected_cart,
+            }
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
     async def validate_coupon(
         self, code: str, subtotal: float = 0.0, user_jwt: Optional[str] = None
     ) -> Dict[str, Any]:

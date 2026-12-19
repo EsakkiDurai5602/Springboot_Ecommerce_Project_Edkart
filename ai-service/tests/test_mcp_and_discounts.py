@@ -569,3 +569,72 @@ async def test_mixed_cart_asks_selected_unselected_or_all_and_trailing_quantity(
     res_direct_all = await svc.process_chat(user, "check out all selected and unselected items in my cart")
     assert res_direct_all.data["action"] == "REDIRECT_CHECKOUT"
     assert res_direct_all.data["redirect_url"] == "/checkout"
+
+
+@pytest.mark.asyncio
+async def test_wishlist_view_move_copy_remove_and_checkout_redirect(tmp_path, monkeypatch):
+    # Including common typo "whislist" from real user query
+    assert intent_classifier.classify("What are the products in my whislist") == "WISHLIST_VIEW"
+    assert intent_classifier.classify("Copy Dell XPS from wishlist to cart") == "WISHLIST_COPY_TO_CART"
+    assert intent_classifier.classify("Move Dell XPS from wishlist to cart") == "WISHLIST_MOVE_TO_CART"
+    assert intent_classifier.classify("Buy Dell XPS from my wishlist") == "WISHLIST_CHECKOUT"
+    assert intent_classifier.classify("Remove Dell XPS from my wishlist") == "WISHLIST_REMOVE"
+
+    conv_mgr = ConversationManager(db_path=str(tmp_path / "wishlist.db"))
+    retriever = ProductRetrievalService(ttl_seconds=60)
+    monkeypatch.setattr(settings, "MCP_ENABLED", False)
+
+    wl_with_xps = {
+        "userId": 101,
+        "totalItems": 1,
+        "items": [
+            {"id": 2, "productId": 2, "name": "Dell XPS 16 OLED Laptop", "category": "Laptops", "price": 249990.0, "stock": 10, "rating": 4.7}
+        ],
+    }
+    wl_empty = {"userId": 101, "totalItems": 0, "items": []}
+    cart_with_xps = {
+        "items": [
+            {"id": 501, "productId": 2, "name": "Dell XPS 16 OLED Laptop", "category": "Laptops", "price": 249990.0, "quantity": 1, "selected": True, "itemTotal": 249990.0}
+        ],
+        "totalItems": 1,
+        "selectedItemCount": 1,
+        "subtotal": 249990.0,
+    }
+
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_wishlist", AsyncMock(return_value=wl_with_xps))
+    copy_mock = AsyncMock(return_value={"status": "SUCCESS", "wishlist": wl_with_xps, "cart": cart_with_xps})
+    move_mock = AsyncMock(return_value={"status": "SUCCESS", "wishlist": wl_empty, "cart": cart_with_xps})
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.copy_wishlist_to_cart", copy_mock)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.move_wishlist_to_cart", move_mock)
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_cart", AsyncMock(return_value=cart_with_xps))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.select_all_cart", AsyncMock(return_value=cart_with_xps))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.select_cart_item", AsyncMock(return_value=cart_with_xps))
+    monkeypatch.setattr("app.tools.customer_tools.backend_client.get_selected_cart", AsyncMock(return_value=cart_with_xps))
+
+    svc = ChatOrchestrationService(provider=DummyLLM(text="Wishlist updated."), conv_manager=conv_mgr, retriever=retriever)
+    user = AuthenticatedUser(user_id=101, email="u@edkart.com", role="USER", raw_token="tok")
+
+    # 1. View wishlist (with typo)
+    res_view = await svc.process_chat(user, "What are the products in my whislist")
+    assert res_view.intent == "WISHLIST_VIEW"
+    assert res_view.data["wishlist"]["items"][0]["name"] == "Dell XPS 16 OLED Laptop"
+
+    # 2. Copy from wishlist to cart (keeps item in wishlist)
+    res_copy = await svc.process_chat(user, "Copy Dell XPS from wishlist to cart")
+    assert res_copy.intent == "WISHLIST_COPY_TO_CART"
+    copy_mock.assert_awaited_once_with(101, 2, 1)
+    assert res_copy.data["wishlist"]["totalItems"] == 1
+
+    # 3. Move from wishlist to cart (removes item from wishlist)
+    res_move = await svc.process_chat(user, "Move Dell XPS from wishlist to cart")
+    assert res_move.intent == "WISHLIST_MOVE_TO_CART"
+    move_mock.assert_awaited_once_with(101, 2, 1)
+    assert res_move.data["wishlist"]["totalItems"] == 0
+
+    # 4. Buy/checkout directly from wishlist redirects to /checkout
+    res_checkout = await svc.process_chat(user, "Buy Dell XPS from my wishlist")
+    assert res_checkout.intent == "WISHLIST_CHECKOUT"
+    assert res_checkout.data["action"] == "REDIRECT_CHECKOUT"
+    assert res_checkout.data["redirect_url"] == "/checkout"
+    assert res_checkout.data["source"] == "WISHLIST"
+    assert res_checkout.data["selected_items"][0]["name"] == "Dell XPS 16 OLED Laptop"

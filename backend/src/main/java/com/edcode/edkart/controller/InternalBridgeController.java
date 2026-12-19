@@ -9,6 +9,7 @@ import com.edcode.edkart.repository.ProductRepository;
 import com.edcode.edkart.repository.UserRepository;
 import com.edcode.edkart.services.CartService;
 import com.edcode.edkart.services.DiscountService;
+import com.edcode.edkart.services.WishlistService;
 import com.edcode.edkart.services.OrderServices;
 import com.edcode.edkart.services.PaymentAttemptService;
 import com.edcode.edkart.services.ProductServices;
@@ -40,6 +41,9 @@ public class InternalBridgeController {
 
     @Autowired
     private CartService cartService;
+
+    @Autowired
+    private WishlistService wishlistService;
 
     @Autowired
     private OrderServices orderServices;
@@ -99,6 +103,7 @@ public class InternalBridgeController {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         CartResponseDto cart = cartService.getCart(userId);
+        Map<String, Object> wishlist = wishlistService.getWishlist(userId);
         List<Order> recentOrders = orderServices.getUserOrders(userId);
 
         Map<String, Object> context = new HashMap<>();
@@ -107,6 +112,7 @@ public class InternalBridgeController {
         context.put("email", user.getEmail());
         context.put("cartItemCount", cart.getTotalItems());
         context.put("cartTotal", cart.getSubtotal());
+        context.put("wishlistItemCount", wishlist.get("totalItems"));
         context.put("recentOrdersCount", recentOrders.size());
         context.put("recentOrders", recentOrders.stream().limit(5).collect(Collectors.toList()));
 
@@ -186,6 +192,69 @@ public class InternalBridgeController {
         validateInternalToken(token);
         cartService.clearCart(userId);
         return ResponseEntity.ok(cartService.getCart(userId));
+    }
+
+    // ---- Customer Wishlist Bridge Endpoints ----
+
+    @GetMapping("/users/{userId}/wishlist")
+    public ResponseEntity<Map<String, Object>> getUserWishlist(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(wishlistService.getWishlist(userId));
+    }
+
+    @PostMapping("/users/{userId}/wishlist/items")
+    public ResponseEntity<Map<String, Object>> addUserWishlistItem(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        Object rawId = body.get("productId");
+        Long productId = rawId instanceof Number n ? n.longValue() : null;
+        if (productId == null || productId <= 0) {
+            throw new RuntimeException("Valid productId is required");
+        }
+        return ResponseEntity.ok(wishlistService.addItem(userId, productId));
+    }
+
+    @DeleteMapping("/users/{userId}/wishlist/items/{productId}")
+    public ResponseEntity<Map<String, Object>> removeUserWishlistItem(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @PathVariable Long productId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(wishlistService.removeItem(userId, productId));
+    }
+
+    @DeleteMapping("/users/{userId}/wishlist")
+    public ResponseEntity<Map<String, Object>> clearUserWishlist(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(wishlistService.clearWishlist(userId));
+    }
+
+    @PostMapping("/users/{userId}/wishlist/items/{productId}/move-to-cart")
+    public ResponseEntity<Map<String, Object>> moveWishlistItemToCart(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @PathVariable Long productId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        validateInternalToken(token);
+        int quantity = body != null && body.get("quantity") instanceof Number n ? n.intValue() : 1;
+        return ResponseEntity.ok(wishlistService.moveToCart(userId, productId, quantity));
+    }
+
+    @PostMapping("/users/{userId}/wishlist/items/{productId}/copy-to-cart")
+    public ResponseEntity<Map<String, Object>> copyWishlistItemToCart(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @PathVariable Long productId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        validateInternalToken(token);
+        int quantity = body != null && body.get("quantity") instanceof Number n ? n.intValue() : 1;
+        return ResponseEntity.ok(wishlistService.copyToCart(userId, productId, quantity));
     }
 
     @GetMapping("/users/{userId}/orders")

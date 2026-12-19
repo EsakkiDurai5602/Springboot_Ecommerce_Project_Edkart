@@ -1,33 +1,44 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
+import { Heart, ShoppingBag, Copy, Trash2, ArrowRight } from 'lucide-react';
 import { wishlistService } from '../../services/ecommerceServices';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { emitLiveSync, subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
 import { StarRating } from '../../components/ui/StarRating';
 
 export const WishlistPage = () => {
   const [items, setItems] = useState(() => wishlistService.getItems());
-  const { addToCart, setIsCartDrawerOpen } = useCart();
+  const { addToCart, syncServerCart, setIsCartDrawerOpen } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    const sync = () => setItems(wishlistService.getItems());
-    window.addEventListener('edkart:wishlist_updated', sync);
-    window.addEventListener('edkart:login', sync);
-    window.addEventListener('edkart:logout', sync);
-    return () => {
-      window.removeEventListener('edkart:wishlist_updated', sync);
-      window.removeEventListener('edkart:login', sync);
-      window.removeEventListener('edkart:logout', sync);
+    const syncLocal = () => setItems(wishlistService.getItems());
+    const syncRemote = () => {
+      if (isAuthenticated) {
+        wishlistService.syncFromServer().then((list) => setItems(list)).catch(() => {});
+      } else {
+        syncLocal();
+      }
     };
-  }, []);
+    syncRemote();
+    const unsubLive = subscribeLiveSync([SYNC_TOPICS.WISHLIST], syncRemote, { syncOnFocus: true });
+    window.addEventListener('edkart:wishlist_updated', syncLocal);
+    window.addEventListener('edkart:login', syncRemote);
+    window.addEventListener('edkart:logout', syncLocal);
+    return () => {
+      unsubLive();
+      window.removeEventListener('edkart:wishlist_updated', syncLocal);
+      window.removeEventListener('edkart:login', syncRemote);
+      window.removeEventListener('edkart:logout', syncLocal);
+    };
+  }, [isAuthenticated]);
 
-  const handleMoveToCart = (product) => {
+  const handleMoveToCart = async (product) => {
     if (!isAuthenticated) {
       navigate('/login', {
         state: {
@@ -37,8 +48,42 @@ export const WishlistPage = () => {
       });
       return;
     }
-    addToCart(product, 1);
-    wishlistService.removeItem(product.id);
+    try {
+      const res = await wishlistService.moveToCart(product.id, 1);
+      if (res?.cart) {
+        syncServerCart(res.cart);
+      } else {
+        addToCart(product, 1);
+      }
+    } catch {
+      addToCart(product, 1);
+      wishlistService.removeItem(product.id);
+    }
+    emitLiveSync([SYNC_TOPICS.CART, SYNC_TOPICS.WISHLIST]);
+    setIsCartDrawerOpen(true);
+  };
+
+  const handleCopyToCart = async (product) => {
+    if (!isAuthenticated) {
+      navigate('/login', {
+        state: {
+          from: location,
+          authNotice: 'Please sign in or create an account to copy wishlist items to your cart.',
+        },
+      });
+      return;
+    }
+    try {
+      const res = await wishlistService.copyToCart(product.id, 1);
+      if (res?.cart) {
+        syncServerCart(res.cart);
+      } else {
+        addToCart(product, 1);
+      }
+    } catch {
+      addToCart(product, 1);
+    }
+    emitLiveSync([SYNC_TOPICS.CART, SYNC_TOPICS.WISHLIST]);
     setIsCartDrawerOpen(true);
   };
 
@@ -123,6 +168,16 @@ export const WishlistPage = () => {
               >
                 {(product.stock ?? 1) <= 0 ? 'Out of Stock' : 'Move to Cart'}
               </Button>
+              <button
+                type="button"
+                aria-label={`Copy ${product.name} to cart`}
+                disabled={(product.stock ?? 1) <= 0}
+                onClick={() => handleCopyToCart(product)}
+                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-brand-600 hover:border-brand-300 disabled:opacity-40 transition-colors"
+                title="Copy to Cart (keep in Wishlist)"
+              >
+                <Copy className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 aria-label={`Remove ${product.name} from wishlist`}

@@ -27,6 +27,7 @@ PRODUCT_DOMAIN_TERMS = [
 
 class IntentClassifier:
     _CHECKOUT_WORD = r"(?:check[\s-]*out|vheck[\s-]*out|chck[\s-]*out)"
+    _WISHLIST_WORD = r"(?:wish[\s-]*list|whis[\s-]*list|wis[\s-]*list|saved\s+items?|favo(?:u)?rites?)"
     _CHECKOUT_PROMPT_PAT = re.compile(
         r"\b(?:proceed\s+to\s+(?:check[\s-]*out|payment)|complete\s+your\s+(?:payment|purchase|order)|"
         r"checkout\s+now|ready\s+for\s+(?:final\s+)?checkout|ready\s+to\s+proceed|"
@@ -114,6 +115,22 @@ class IntentClassifier:
 
         if re.match(GREETING_TERMS, text):
             return "GENERAL_CHAT"
+
+        # Wishlist management, move/copy to cart, and direct checkout from wishlist (supports "whislist" typo)
+        if role == "USER" and re.search(rf"\b{self._WISHLIST_WORD}\b", text):
+            if re.search(rf"\b(?:{self._CHECKOUT_WORD}|buy|purchase|pay\s+for|order)\b", text) and not re.search(
+                r"\b(?:what|how|why|which|when|policy|policies|does)\b", text
+            ):
+                return "WISHLIST_CHECKOUT"
+            if re.search(r"\b(?:move|transfer|shift)\b", text) and re.search(r"\bcart\b", text):
+                return "WISHLIST_MOVE_TO_CART"
+            if re.search(r"\b(?:copy|duplicate|add)\b", text) and re.search(r"\bcart\b", text):
+                return "WISHLIST_COPY_TO_CART"
+            if re.search(r"\b(?:clear|empty)\b", text) or re.search(r"\b(?:remove|delete|drop)\b", text):
+                return "WISHLIST_REMOVE"
+            if re.search(r"\b(?:add|save|put|bookmark)\b", text):
+                return "WISHLIST_ADD"
+            return "WISHLIST_VIEW"
 
         # Apply coupon action (including common spelling like "coupen", standalone code with "use"/"apply")
         if re.search(

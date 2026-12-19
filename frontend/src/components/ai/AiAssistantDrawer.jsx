@@ -23,6 +23,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { aiService } from '../../services/aiService';
+import { wishlistService } from '../../services/ecommerceServices';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { formatCurrency, getProductImageUrl } from '../../utils/formatters';
@@ -84,8 +85,11 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
+      if (isAuthenticated) {
+        wishlistService.syncFromServer().catch(() => {});
+      }
     }
-  }, [messages, isOpen]);
+  }, [messages, isOpen, isAuthenticated]);
 
   useEffect(() => {
     return () => {
@@ -199,6 +203,18 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
         const activeSubtotal = res.data.cart?.selectedSubtotal ?? res.data.cart?.subtotal;
         await validateAndApplyCouponAsync(res.data.coupon_code, activeSubtotal);
         emitLiveSync([SYNC_TOPICS.COUPONS, SYNC_TOPICS.CART]);
+      }
+
+      // Live-sync wishlist state across WishlistPage, Navbar badge, and open tabs whenever AI touches wishlist
+      if (res.data?.wishlist && Array.isArray(res.data.wishlist.items)) {
+        wishlistService.setServerItems(res.data.wishlist.items);
+        emitLiveSync([SYNC_TOPICS.WISHLIST]);
+      } else if (
+        res.tool_executed &&
+        /(?:wishlist|move_wishlist|copy_wishlist|checkout_wishlist)/.test(res.tool_executed)
+      ) {
+        wishlistService.syncFromServer().catch(() => {});
+        emitLiveSync([SYNC_TOPICS.WISHLIST]);
       }
 
       // Live-sync orders, cancellations, and returns across OrdersPage, Seller, and Admin views

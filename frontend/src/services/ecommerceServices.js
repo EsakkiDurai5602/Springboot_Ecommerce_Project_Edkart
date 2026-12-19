@@ -999,6 +999,30 @@ const getWishlistKey = () => {
   return 'edkart_wishlist_guest';
 };
 
+const isWishlistAuthenticated = () => {
+  try {
+    return Boolean(localStorage.getItem('edkart_auth_token') && localStorage.getItem('edkart_user'));
+  } catch {
+    return false;
+  }
+};
+
+const emitWishlistUpdated = (items) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('edkart:wishlist_updated', { detail: items }));
+  }
+};
+
+const persistWishlistCache = (items) => {
+  try {
+    localStorage.setItem(getWishlistKey(), JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+  emitWishlistUpdated(items);
+  return items;
+};
+
 export const wishlistService = {
   getItems: () => {
     try {
@@ -1013,6 +1037,35 @@ export const wishlistService = {
     return wishlistService.getItems().some((p) => String(p.id) === String(productId));
   },
 
+  setServerItems: (items) => {
+    if (!Array.isArray(items)) return wishlistService.getItems();
+    const normalized = items.map((p) => normalizeProduct(p));
+    return persistWishlistCache(normalized);
+  },
+
+  syncFromServer: async () => {
+    if (!isWishlistAuthenticated()) return wishlistService.getItems();
+    try {
+      const localItems = wishlistService.getItems();
+      const localIds = localItems
+        .map((p) => Number(p?.id ?? p?.productId))
+        .filter((id) => Number.isFinite(id) && id > 0);
+      if (localIds.length > 0) {
+        const res = await apiClient.post('/wishlist/sync', { productIds: localIds });
+        if (Array.isArray(res?.data?.items)) {
+          return wishlistService.setServerItems(res.data.items);
+        }
+      }
+      const res = await apiClient.get('/wishlist');
+      if (Array.isArray(res?.data?.items)) {
+        return wishlistService.setServerItems(res.data.items);
+      }
+    } catch {
+      // Keep local cache if backend is temporarily unreachable
+    }
+    return wishlistService.getItems();
+  },
+
   toggleItem: (product) => {
     if (!product || !product.id) return [];
     const items = wishlistService.getItems();
@@ -1020,20 +1073,53 @@ export const wishlistService = {
     const next = exists
       ? items.filter((p) => String(p.id) !== String(product.id))
       : [normalizeProduct(product), ...items];
-    localStorage.setItem(getWishlistKey(), JSON.stringify(next));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('edkart:wishlist_updated', { detail: next }));
+    persistWishlistCache(next);
+
+    if (isWishlistAuthenticated()) {
+      const req = exists
+        ? apiClient.delete(`/wishlist/items/${product.id}`)
+        : apiClient.post('/wishlist/items', { productId: Number(product.id) });
+      req
+        .then((res) => {
+          if (Array.isArray(res?.data?.items)) {
+            wishlistService.setServerItems(res.data.items);
+          }
+        })
+        .catch(() => {});
     }
     return next;
   },
 
   removeItem: (productId) => {
     const next = wishlistService.getItems().filter((p) => String(p.id) !== String(productId));
-    localStorage.setItem(getWishlistKey(), JSON.stringify(next));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('edkart:wishlist_updated', { detail: next }));
+    persistWishlistCache(next);
+
+    if (isWishlistAuthenticated()) {
+      apiClient.delete(`/wishlist/items/${productId}`)
+        .then((res) => {
+          if (Array.isArray(res?.data?.items)) {
+            wishlistService.setServerItems(res.data.items);
+          }
+        })
+        .catch(() => {});
     }
     return next;
+  },
+
+  moveToCart: async (productId, quantity = 1) => {
+    const res = await apiClient.post(`/wishlist/items/${productId}/move-to-cart`, { quantity });
+    if (Array.isArray(res?.data?.wishlist?.items)) {
+      wishlistService.setServerItems(res.data.wishlist.items);
+    }
+    return res?.data;
+  },
+
+  copyToCart: async (productId, quantity = 1) => {
+    const res = await apiClient.post(`/wishlist/items/${productId}/copy-to-cart`, { quantity });
+    if (Array.isArray(res?.data?.wishlist?.items)) {
+      wishlistService.setServerItems(res.data.wishlist.items);
+    }
+    return res?.data;
   },
 };
 

@@ -61,6 +61,15 @@ export function registerAllTools(server, handlers, getAuthContext = () => null) 
     ['clear_cart', 'Remove all items from the authenticated customer cart (requires confirmed=true).', schemas.clearCartSchema],
     ['validate_coupon', 'Validate a promo/coupon code against backend coupon rules and return discount details.', schemas.validateCouponSchema],
 
+    // Wishlist Tools
+    ['get_wishlist', 'Retrieve all products saved in the authenticated customer wishlist.', schemas.getWishlistSchema],
+    ['add_to_wishlist', 'Save a product to the authenticated customer wishlist.', schemas.addToWishlistSchema],
+    ['remove_from_wishlist', 'Remove a product from the authenticated customer wishlist (requires confirmed=true).', schemas.removeFromWishlistSchema],
+    ['clear_wishlist', 'Remove all products from the authenticated customer wishlist (requires confirmed=true).', schemas.clearWishlistSchema],
+    ['move_wishlist_to_cart', 'Move specific or all products from wishlist into the shopping cart (removes them from wishlist).', schemas.moveWishlistToCartSchema],
+    ['copy_wishlist_to_cart', 'Copy specific or all products from wishlist into the shopping cart while keeping them in wishlist.', schemas.copyWishlistToCartSchema],
+    ['checkout_wishlist_items', 'Add/move specified wishlist products into cart, exclusively select them, and return checkout redirect state for /checkout.', schemas.checkoutWishlistItemsSchema],
+
     // Order Tools
     ['get_user_orders', 'Retrieve order history and payment attempts for the authenticated customer.', schemas.getUserOrdersSchema],
     ['get_order_details', 'Retrieve full details of a specific order owned by the authenticated customer.', schemas.getOrderDetailsSchema],

@@ -244,6 +244,271 @@ class ChatOrchestrationService:
             suggested = ["Show low stock alerts", "Summarize my sales & profit", "Show my active discounts"]
             return tool_executed, tool_data, ui_data, response_style, suggested
 
+        # ---- CUSTOMER WISHLIST OPERATIONS (MCP / BACKEND PERSISTENT) ----
+        if intent == "WISHLIST_VIEW":
+            response_style = "CART_ASSISTANCE"
+            tool_executed = "customer_tools.get_my_wishlist"
+            tool_data = await customer_tools.get_my_wishlist(user.user_id, user_jwt=user.raw_token)
+            if tool_data.get("status") == "SUCCESS":
+                wl = tool_data.get("wishlist") or {}
+                cards = [normalize_product_card(p) for p in (wl.get("items") or [])[:8]]
+                ui_data = {"wishlist": wl}
+                if cards:
+                    ui_data["products"] = cards
+            suggested = ["Move all from wishlist to cart", "Copy all from wishlist to cart", "Buy from my wishlist"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent == "WISHLIST_ADD":
+            response_style = "CART_ASSISTANCE"
+            targets = await self._resolve_multi_cart_products(message, ctx, recent_products)
+            if not targets:
+                tool_executed = "retrieval_service.resolve_single_product"
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": "I couldn't identify which product to save to your wishlist. Please mention the product name.",
+                }
+            else:
+                tool_executed = "customer_tools.add_item_to_my_wishlist"
+                added_cards = []
+                last_res: Dict[str, Any] = {}
+                for target_product in targets:
+                    res = await customer_tools.add_item_to_my_wishlist(
+                        user.user_id, int(target_product["id"]), user_jwt=user.raw_token
+                    )
+                    last_res = res
+                    if res.get("status") == "SUCCESS":
+                        added_cards.append(normalize_product_card(target_product))
+                tool_data = dict(last_res)
+                if added_cards:
+                    tool_data["status"] = "SUCCESS"
+                    tool_data["added_products"] = added_cards
+                    ui_data = {"wishlist": tool_data.get("wishlist"), "products": added_cards}
+            suggested = ["Show my wishlist", "Move all from wishlist to cart", "View my cart"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
+        if intent == "WISHLIST_REMOVE":
+            response_style = "CART_ASSISTANCE"
+            wl_res = await customer_tools.get_my_wishlist(user.user_id, user_jwt=user.raw_token)
+            if wl_res.get("status") != "SUCCESS":
+                return "customer_tools.get_my_wishlist", wl_res, None, response_style, suggested
+            wl = wl_res.get("wishlist") or {}
+            wl_items = wl.get("items") or []
+            if not wl_items:
+                tool_data = {"status": "SUCCESS", "message": "Your wishlist is already empty.", "wishlist": wl}
+                ui_data = {"wishlist": wl}
+                return "customer_tools.get_my_wishlist", tool_data, ui_data, response_style, suggested
+
+            lower_msg = (message or "").lower()
+            except_match = re.search(
+                r"\b(?:except(?:\s+for)?|other\s+than|leaving\s+only|keeping\s+only|keep\s+only)\b\s+(.+?)$",
+                lower_msg,
+            )
+            if except_match:
+                keep_q = re.sub(
+                    r"\b(?:in|from|my|the|wish[\s-]*list|whis[\s-]*list|wis[\s-]*list|saved|items?|products?|please)\b",
+                    " ",
+                    except_match.group(1),
+                )
+                keep_q = " ".join(keep_q.split())
+                kept = self._find_matching_cart_items(wl_items, keep_q)
+                if not kept:
+                    names = ", ".join(str(i.get("name")) for i in wl_items)
+                    tool_data = {
+                        "status": "NOT_FOUND",
+                        "message": f"'{keep_q}' is not in your wishlist, so nothing was removed. Wishlist items: {names}.",
+                        "wishlist": wl,
+                    }
+                    ui_data = {"wishlist": wl}
+                    return "customer_tools.get_my_wishlist", tool_data, ui_data, response_style, suggested
+                keep_ids = {int(it.get("productId") or it.get("id")) for it in kept if (it.get("productId") or it.get("id"))}
+                to_remove = [it for it in wl_items if int(it.get("productId") or it.get("id") or 0) not in keep_ids]
+                tool_executed = "customer_tools.remove_item_from_my_wishlist"
+                last_res = wl_res
+                for it in to_remove:
+                    pid = int(it.get("productId") or it.get("id"))
+                    last_res = await customer_tools.remove_item_from_my_wishlist(user.user_id, pid, confirmed=True, user_jwt=user.raw_token)
+                tool_data = last_res
+                ui_data = {"wishlist": last_res.get("wishlist") or wl}
+                return tool_executed, tool_data, ui_data, response_style, ["Show my wishlist"]
+
+            wants_clear_all = bool(
+                re.search(r"\b(?:clear|empty)\b|\b(?:all(?:\s+the)?\s+(?:items?|products?)|everything)\b", lower_msg)
+            )
+            if wants_clear_all:
+                tool_executed = "customer_tools.clear_my_wishlist"
+                tool_data = await customer_tools.clear_my_wishlist(user.user_id, confirmed=True, user_jwt=user.raw_token)
+                ui_data = {"wishlist": tool_data.get("wishlist") or {"items": [], "totalItems": 0}}
+                return tool_executed, tool_data, ui_data, response_style, ["Suggest laptops for programming", "View my cart"]
+
+            clean_q = re.sub(
+                r"\b(?:remove|delete|drop|from|in|my|the|wish[\s-]*list|whis[\s-]*list|wis[\s-]*list|saved|items?|products?|please)\b",
+                " ",
+                lower_msg,
+            )
+            clean_q = " ".join(clean_q.split())
+            matched = self._match_cart_item(wl_items, clean_q, allow_single_fallback=False)
+            if not matched:
+                names = ", ".join(str(i.get("name")) for i in wl_items)
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": f"I couldn't find '{clean_q}' in your wishlist. Saved items: {names}.",
+                    "wishlist": wl,
+                }
+                ui_data = {"wishlist": wl}
+                return "customer_tools.get_my_wishlist", tool_data, ui_data, response_style, suggested
+
+            pid = int(matched.get("productId") or matched.get("id"))
+            tool_executed = "customer_tools.remove_item_from_my_wishlist"
+            tool_data = await customer_tools.remove_item_from_my_wishlist(user.user_id, pid, confirmed=True, user_jwt=user.raw_token)
+            ui_data = {"wishlist": tool_data.get("wishlist") or wl}
+            return tool_executed, tool_data, ui_data, response_style, ["Show my wishlist", "View my cart"]
+
+        if intent in ("WISHLIST_MOVE_TO_CART", "WISHLIST_COPY_TO_CART", "WISHLIST_CHECKOUT"):
+            response_style = "CART_ASSISTANCE"
+            wl_res = await customer_tools.get_my_wishlist(user.user_id, user_jwt=user.raw_token)
+            if wl_res.get("status") != "SUCCESS":
+                return "customer_tools.get_my_wishlist", wl_res, None, response_style, suggested
+            wl = wl_res.get("wishlist") or {}
+            wl_items = wl.get("items") or []
+            if not wl_items:
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": "Your wishlist is currently empty. Save products to your wishlist first or browse the catalog.",
+                    "wishlist": wl,
+                }
+                ui_data = {"wishlist": wl}
+                return "customer_tools.get_my_wishlist", tool_data, ui_data, response_style, ["Suggest laptops", "Show Smartphones"]
+
+            lower_msg = (message or "").lower()
+            coupon_code: Optional[str] = None
+            if intent == "WISHLIST_CHECKOUT":
+                explicit_coupon = re.search(
+                    r"\b(EDKART10|SUPER20)\b|(?:coupon|promo(?:\s*code)?|code)\s*[:=]?\s*([A-Z0-9]{4,20})\b",
+                    message or "",
+                    re.IGNORECASE,
+                )
+                if explicit_coupon:
+                    coupon_code = (explicit_coupon.group(1) or explicit_coupon.group(2)).upper()
+                elif conversation_id:
+                    coupon_code = self.conv_manager.get_recent_coupon(conversation_id, user.user_id)
+
+            msg_wo_coupon = re.sub(r"\b(?:EDKART10|SUPER20)\b", " ", lower_msg, flags=re.IGNORECASE)
+            wants_all = bool(re.search(r"\b(?:all|everything|all\s+items?|all\s+products?)\b", msg_wo_coupon))
+            remove_from_wl = bool(intent == "WISHLIST_MOVE_TO_CART" or (intent == "WISHLIST_CHECKOUT" and re.search(r"\bmove\b", msg_wo_coupon)))
+
+            stripped = re.sub(
+                r"\b(?:move|transfer|shift|copy|duplicate|add|buy|purchase|pay|for|check|vheck|chckout|out|checkout|order|"
+                r"proceed|go|redirect|take|me|to|from|in|into|my|the|a|an|wish[\s-]*list|whis[\s-]*list|wis[\s-]*list|"
+                r"saved|favo(?:u)?rites?|cart|all|everything|items?|products?|only|now|directly|please|with|use|apply|"
+                r"coupon|coupen|promo|code|selected|this|it|that|them|and)\b",
+                " ",
+                msg_wo_coupon,
+            )
+            cleaned_q = " ".join(stripped.split())
+
+            target_pids: List[int] = []
+            if wants_all or (not cleaned_q and len(wl_items) == 1):
+                target_pids = [int(it.get("productId") or it.get("id")) for it in wl_items if (it.get("productId") or it.get("id"))]
+            elif cleaned_q:
+                is_pure_cat = self._is_pure_category_reference(cleaned_q, ctx.categories)
+                if is_pure_cat:
+                    matched_list = self._find_matching_cart_items(wl_items, cleaned_q, target_categories=ctx.categories)
+                    target_pids = [int(it.get("productId") or it.get("id")) for it in matched_list if (it.get("productId") or it.get("id"))]
+                else:
+                    raw_parts = [p.strip() for p in re.split(r"\s*(?:,|\band\b|&)\s*", re.sub(r"\b(?:move|copy|buy|checkout|from|to|my|the|wish[\s-]*list|whis[\s-]*list|cart|all|items?|products?|only|please|EDKART10|SUPER20)\b", " ", msg_wo_coupon, flags=re.IGNORECASE)) if p.strip()]
+                    seen = set()
+                    for part in raw_parts:
+                        m = self._match_cart_item(wl_items, part, allow_single_fallback=False)
+                        if m:
+                            pid = int(m.get("productId") or m.get("id"))
+                            if pid not in seen:
+                                seen.add(pid)
+                                target_pids.append(pid)
+                    if not target_pids:
+                        m = self._match_cart_item(wl_items, cleaned_q, allow_single_fallback=False)
+                        if m:
+                            target_pids = [int(m.get("productId") or m.get("id"))]
+
+            if not target_pids:
+                names = ", ".join(str(i.get("name")) for i in wl_items)
+                tool_data = {
+                    "status": "NOT_FOUND",
+                    "message": (
+                        f"I couldn't find '{cleaned_q or 'that item'}' in your wishlist. "
+                        f"Items currently in your wishlist: {names}."
+                    ),
+                    "wishlist": wl,
+                }
+                ui_data = {"wishlist": wl}
+                return "customer_tools.get_my_wishlist", tool_data, ui_data, response_style, ["Show my wishlist", "Move all from wishlist to cart"]
+
+            if intent == "WISHLIST_MOVE_TO_CART":
+                tool_executed = "customer_tools.move_wishlist_to_cart"
+                tool_data = await customer_tools.move_wishlist_to_cart(
+                    user.user_id,
+                    product_ids=target_pids,
+                    move_all=wants_all,
+                    quantity=ctx.quantity,
+                    user_jwt=user.raw_token,
+                )
+                ui_data = {"wishlist": tool_data.get("wishlist"), "cart": tool_data.get("cart")}
+                suggested = ["Proceed to checkout", "View my cart", "Show my wishlist"]
+                return tool_executed, tool_data, ui_data, response_style, suggested
+
+            if intent == "WISHLIST_COPY_TO_CART":
+                tool_executed = "customer_tools.copy_wishlist_to_cart"
+                tool_data = await customer_tools.copy_wishlist_to_cart(
+                    user.user_id,
+                    product_ids=target_pids,
+                    copy_all=wants_all,
+                    quantity=ctx.quantity,
+                    user_jwt=user.raw_token,
+                )
+                ui_data = {"wishlist": tool_data.get("wishlist"), "cart": tool_data.get("cart")}
+                suggested = ["Proceed to checkout", "View my cart", "Show my wishlist"]
+                return tool_executed, tool_data, ui_data, response_style, suggested
+
+            # WISHLIST_CHECKOUT: move/copy specified wishlist products to cart, select exclusively, redirect to /checkout
+            tool_executed = "customer_tools.checkout_wishlist_items"
+            res = await customer_tools.checkout_wishlist_items(
+                user.user_id,
+                product_ids=target_pids,
+                checkout_all=wants_all,
+                remove_from_wishlist=remove_from_wl,
+                quantity=ctx.quantity,
+                user_jwt=user.raw_token,
+            )
+            if res.get("status") != "SUCCESS":
+                return tool_executed, res, {"wishlist": wl}, response_style, suggested
+
+            selected_cart = res.get("selectedCart") or res.get("cart") or {}
+            selected_items = res.get("selectedItems") or [
+                it for it in (selected_cart.get("items") or []) if it.get("selected") is not False
+            ]
+            tool_data = {
+                "status": "SUCCESS",
+                "action": "REDIRECT_CHECKOUT",
+                "source": "WISHLIST",
+                "redirect_url": "/checkout",
+                "coupon_code": coupon_code,
+                "remove_from_wishlist": remove_from_wl,
+                "selected_items": selected_items,
+                "wishlist": res.get("wishlist") or wl,
+                "cart": selected_cart,
+            }
+            ui_data = {
+                "wishlist": res.get("wishlist") or wl,
+                "cart": res.get("cart") or selected_cart,
+                "selected_cart": selected_cart,
+                "action": "REDIRECT_CHECKOUT",
+                "source": "WISHLIST",
+                "redirect_url": "/checkout",
+                "coupon_code": coupon_code,
+                "selected_items": selected_items,
+            }
+            suggested = ["Show my wishlist", "View my cart", "Show my recent orders"]
+            return tool_executed, tool_data, ui_data, response_style, suggested
+
         # ---- CUSTOMER COUPON VALIDATION / APPLICATION ----
         if intent == "APPLY_COUPON":
             response_style = "CART_ASSISTANCE"

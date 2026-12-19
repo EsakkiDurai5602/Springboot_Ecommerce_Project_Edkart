@@ -4,6 +4,7 @@ const LIVE_SYNC_STORAGE_KEY = 'edkart_live_sync_ping';
 
 export const SYNC_TOPICS = {
   CART: 'CART',
+  WISHLIST: 'WISHLIST',
   ORDERS: 'ORDERS',
   PRODUCTS: 'PRODUCTS',
   DISCOUNTS: 'DISCOUNTS',

@@ -73,6 +73,48 @@ export const clearCartSchema = {
   confirmed: z.boolean().default(false).describe('Must be true after explicit user confirmation'),
 };
 
+export const getWishlistSchema = {
+  userId: z.number().int().positive().optional().describe('Authenticated customer user ID (verified against JWT)'),
+};
+
+export const addToWishlistSchema = {
+  userId: z.number().int().positive().optional(),
+  productId: z.number().int().positive().describe('Product ID to save to wishlist'),
+};
+
+export const removeFromWishlistSchema = {
+  userId: z.number().int().positive().optional(),
+  productId: z.number().int().positive().describe('Product ID to remove from wishlist'),
+  confirmed: z.boolean().default(false).describe('Must be true after explicit user confirmation'),
+};
+
+export const clearWishlistSchema = {
+  userId: z.number().int().positive().optional(),
+  confirmed: z.boolean().default(false).describe('Must be true after explicit user confirmation'),
+};
+
+export const moveWishlistToCartSchema = {
+  userId: z.number().int().positive().optional(),
+  productIds: z.array(z.number().int().positive()).optional().describe('Specific wishlist product IDs to move to cart'),
+  all: z.boolean().default(false).describe('When true, moves every item in the wishlist to cart'),
+  quantity: z.number().int().min(1).max(20).default(1).describe('Quantity per moved product (1-20)'),
+};
+
+export const copyWishlistToCartSchema = {
+  userId: z.number().int().positive().optional(),
+  productIds: z.array(z.number().int().positive()).optional().describe('Specific wishlist product IDs to copy to cart (keeps them in wishlist)'),
+  all: z.boolean().default(false).describe('When true, copies every item in the wishlist to cart'),
+  quantity: z.number().int().min(1).max(20).default(1).describe('Quantity per copied product (1-20)'),
+};
+
+export const checkoutWishlistItemsSchema = {
+  userId: z.number().int().positive().optional(),
+  productIds: z.array(z.number().int().positive()).optional().describe('Specific wishlist product IDs to checkout'),
+  all: z.boolean().default(false).describe('When true, checks out all items in wishlist'),
+  removeFromWishlist: z.boolean().default(false).describe('When true, moves items out of wishlist; otherwise copies them into cart for checkout'),
+  quantity: z.number().int().min(1).max(20).default(1).describe('Quantity per item (1-20)'),
+};
+
 export const validateCouponSchema = {
   code: z.string().min(2).max(40).describe('Coupon code (e.g., EDKART10, SUPER20)'),
   subtotal: z.number().min(0).default(0).describe('Subtotal in INR to preview discount eligibility'),

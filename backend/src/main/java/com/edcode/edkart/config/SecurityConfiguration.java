@@ -118,8 +118,9 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/after-sales/**").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
-                        // Cart operations - any authenticated EdKart account (strictly isolated by principal ID)
+                        // Cart & wishlist operations - any authenticated EdKart account (strictly isolated by principal ID)
                         .requestMatchers("/api/cart/**").hasAnyRole("USER", "SELLER", "ADMIN")
+                        .requestMatchers("/api/wishlist/**").hasAnyRole("USER", "SELLER", "ADMIN")
 
                         // Seller operations - seller or admin only
                         .requestMatchers("/api/seller/**").hasAnyRole("SELLER", "ADMIN")

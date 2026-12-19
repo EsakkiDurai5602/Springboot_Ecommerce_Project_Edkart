@@ -127,6 +127,43 @@ def format_fallback_response(intent: str, tool_data: Dict[str, Any], notice: str
         lines.append("\nOpening `/checkout` with your selected item(s) ready for payment.")
         return "\n".join(lines)
 
+    if tool_data.get("action") == "MOVED_TO_CART":
+        wl = tool_data.get("wishlist") or {}
+        cart = tool_data.get("cart") or {}
+        moved = tool_data.get("movedProductIds") or []
+        return (
+            f"{prefix}**Moved {len(moved)} item(s) from Wishlist to Cart**\n\n"
+            f"- **Remaining Wishlist Items:** {wl.get('totalItems', len(wl.get('items') or []))}\n"
+            f"- **Cart Total Items:** {cart.get('totalItems', len(cart.get('items') or []))}\n"
+            f"- **Cart Subtotal:** ₹{float(cart.get('subtotal') or 0):,.2f}"
+        )
+
+    if tool_data.get("action") == "COPIED_TO_CART":
+        wl = tool_data.get("wishlist") or {}
+        cart = tool_data.get("cart") or {}
+        copied = tool_data.get("copiedProductIds") or []
+        return (
+            f"{prefix}**Copied {len(copied)} item(s) from Wishlist to Cart** *(kept in your wishlist)*\n\n"
+            f"- **Wishlist Items:** {wl.get('totalItems', len(wl.get('items') or []))}\n"
+            f"- **Cart Total Items:** {cart.get('totalItems', len(cart.get('items') or []))}\n"
+            f"- **Cart Subtotal:** ₹{float(cart.get('subtotal') or 0):,.2f}"
+        )
+
+    if "wishlist" in tool_data and tool_data.get("action") != "REDIRECT_CHECKOUT":
+        wl = tool_data.get("wishlist") or {}
+        items = wl.get("items") or []
+        if not items:
+            return f"{prefix}**Your Saved Wishlist**\n\nYour wishlist is currently empty. Ask me to save any product to your wishlist!"
+        lines = [f"{prefix}**Your Saved Wishlist ({len(items)})**\n"]
+        for idx, item in enumerate(items, 1):
+            stock = int(item.get("stock") or 0)
+            avail = f"In Stock ({stock})" if stock > 0 else "Out of Stock"
+            lines.append(
+                f"{idx}. **{item.get('name')}** — ₹{float(item.get('price') or 0):,.2f} ({avail})"
+            )
+        lines.append("\nYou can ask me to **move**, **copy**, or **buy/checkout** any item from your wishlist!")
+        return "\n".join(lines)
+
     if "cart" in tool_data:
         cart = tool_data["cart"] or {}
         items = cart.get("items") or []

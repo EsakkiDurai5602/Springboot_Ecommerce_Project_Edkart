@@ -186,6 +186,168 @@ export function createToolHandlers(backendClient) {
       return { status: 'SUCCESS', cart };
     },
 
+    // ================= WISHLIST TOOLS (CUSTOMER-SCOPED) =================
+    async get_wishlist(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const wishlist = await backendClient.getWishlist(userId);
+      return { status: 'SUCCESS', wishlist };
+    },
+
+    async add_to_wishlist(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const productId = assertPositiveInt(args.productId, 'productId');
+      const wishlist = await backendClient.addToWishlist(userId, productId);
+      return { status: 'SUCCESS', productId, wishlist };
+    },
+
+    async remove_from_wishlist(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const productId = assertPositiveInt(args.productId, 'productId');
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'remove_from_wishlist',
+          { userId, productId },
+          'Please confirm removing this item from your wishlist.'
+        );
+      }
+      const wishlist = await backendClient.removeFromWishlist(userId, productId);
+      return { status: 'SUCCESS', productId, wishlist };
+    },
+
+    async clear_wishlist(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'clear_wishlist',
+          { userId },
+          'Please confirm clearing all items from your wishlist.'
+        );
+      }
+      const wishlist = await backendClient.clearWishlist(userId);
+      return { status: 'SUCCESS', wishlist };
+    },
+
+    async move_wishlist_to_cart(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const qty = assertPositiveInt(args.quantity ?? 1, 'quantity');
+      const currentWishlist = await backendClient.getWishlist(userId);
+      const items = Array.isArray(currentWishlist?.items) ? currentWishlist.items : [];
+      const targetIds = args.all
+        ? items.map((it) => Number(it.productId ?? it.id)).filter((id) => id > 0)
+        : [...new Set((args.productIds || []).map((id) => assertPositiveInt(id, 'productId')))];
+
+      if (targetIds.length === 0) {
+        return {
+          status: 'NOT_FOUND',
+          message: 'No matching wishlist items found to move to cart.',
+          wishlist: currentWishlist,
+        };
+      }
+
+      let lastResult = null;
+      const movedProductIds = [];
+      for (const productId of targetIds) {
+        lastResult = await backendClient.moveWishlistToCart(userId, productId, qty);
+        movedProductIds.push(productId);
+      }
+      return {
+        status: 'SUCCESS',
+        action: 'MOVED_TO_CART',
+        movedProductIds,
+        wishlist: lastResult?.wishlist || (await backendClient.getWishlist(userId)),
+        cart: lastResult?.cart || (await backendClient.getCart(userId)),
+      };
+    },
+
+    async copy_wishlist_to_cart(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const qty = assertPositiveInt(args.quantity ?? 1, 'quantity');
+      const currentWishlist = await backendClient.getWishlist(userId);
+      const items = Array.isArray(currentWishlist?.items) ? currentWishlist.items : [];
+      const targetIds = args.all
+        ? items.map((it) => Number(it.productId ?? it.id)).filter((id) => id > 0)
+        : [...new Set((args.productIds || []).map((id) => assertPositiveInt(id, 'productId')))];
+
+      if (targetIds.length === 0) {
+        return {
+          status: 'NOT_FOUND',
+          message: 'No matching wishlist items found to copy to cart.',
+          wishlist: currentWishlist,
+        };
+      }
+
+      let lastResult = null;
+      const copiedProductIds = [];
+      for (const productId of targetIds) {
+        lastResult = await backendClient.copyWishlistToCart(userId, productId, qty);
+        copiedProductIds.push(productId);
+      }
+      return {
+        status: 'SUCCESS',
+        action: 'COPIED_TO_CART',
+        copiedProductIds,
+        wishlist: lastResult?.wishlist || (await backendClient.getWishlist(userId)),
+        cart: lastResult?.cart || (await backendClient.getCart(userId)),
+      };
+    },
+
+    async checkout_wishlist_items(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const qty = assertPositiveInt(args.quantity ?? 1, 'quantity');
+      const removeFromWishlist = Boolean(args.removeFromWishlist);
+      const currentWishlist = await backendClient.getWishlist(userId);
+      const wishlistItems = Array.isArray(currentWishlist?.items) ? currentWishlist.items : [];
+      const targetProductIds = args.all
+        ? wishlistItems.map((it) => Number(it.productId ?? it.id)).filter((id) => id > 0)
+        : [...new Set((args.productIds || []).map((id) => assertPositiveInt(id, 'productId')))];
+
+      if (targetProductIds.length === 0) {
+        return {
+          status: 'NOT_FOUND',
+          message: 'No matching wishlist items found for checkout.',
+          wishlist: currentWishlist,
+        };
+      }
+
+      let latestWishlist = currentWishlist;
+      let latestCart = await backendClient.getCart(userId);
+      const targetIdSet = new Set(targetProductIds.map((id) => String(id)));
+
+      for (const productId of targetProductIds) {
+        const res = removeFromWishlist
+          ? await backendClient.moveWishlistToCart(userId, productId, qty)
+          : await backendClient.copyWishlistToCart(userId, productId, qty);
+        if (res?.wishlist) latestWishlist = res.wishlist;
+        if (res?.cart) latestCart = res.cart;
+      }
+
+      // Exclusively select the requested wishlist products in cart for /checkout
+      const cartItems = Array.isArray(latestCart?.items) ? latestCart.items : [];
+      const cartItemIdsToSelect = cartItems
+        .filter((it) => targetIdSet.has(String(it.productId)))
+        .map((it) => Number(it.id))
+        .filter((id) => id > 0);
+
+      await backendClient.selectAllCart(userId, false);
+      for (const cartItemId of cartItemIdsToSelect) {
+        latestCart = await backendClient.selectCartItem(userId, cartItemId, true);
+      }
+      const selectedCart = await backendClient.getSelectedCart(userId);
+      const selectedItems = (selectedCart?.items || []).filter((it) => it.selected !== false);
+
+      return {
+        status: 'SUCCESS',
+        action: 'REDIRECT_CHECKOUT',
+        redirectUrl: '/checkout',
+        source: 'WISHLIST',
+        removeFromWishlist,
+        selectedItems,
+        wishlist: latestWishlist,
+        cart: latestCart,
+        selectedCart,
+      };
+    },
+
     async validate_coupon(args) {
       const code = sanitizeText(args.code, 'code', 40).toUpperCase();
       const subtotal = Number(args.subtotal || 0);

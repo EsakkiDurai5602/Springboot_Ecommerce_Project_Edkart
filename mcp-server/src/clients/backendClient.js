@@ -136,6 +136,37 @@ export class BackendClient {
     return this.request('DELETE', `/api/internal/users/${userId}/cart`);
   }
 
+  // ---- Customer Wishlist Bridge Endpoints ----
+  getWishlist(userId) {
+    return this.request('GET', `/api/internal/users/${userId}/wishlist`);
+  }
+
+  addToWishlist(userId, productId) {
+    return this.request('POST', `/api/internal/users/${userId}/wishlist/items`, {
+      body: { productId },
+    });
+  }
+
+  removeFromWishlist(userId, productId) {
+    return this.request('DELETE', `/api/internal/users/${userId}/wishlist/items/${productId}`);
+  }
+
+  clearWishlist(userId) {
+    return this.request('DELETE', `/api/internal/users/${userId}/wishlist`);
+  }
+
+  moveWishlistToCart(userId, productId, quantity = 1) {
+    return this.request('POST', `/api/internal/users/${userId}/wishlist/items/${productId}/move-to-cart`, {
+      body: { quantity },
+    });
+  }
+
+  copyWishlistToCart(userId, productId, quantity = 1) {
+    return this.request('POST', `/api/internal/users/${userId}/wishlist/items/${productId}/copy-to-cart`, {
+      body: { quantity },
+    });
+  }
+
   validateCoupon(code, subtotal = 0) {
     return this.request('POST', '/api/coupons/validate', {
       internal: false,

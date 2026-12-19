@@ -115,6 +115,38 @@ function createMockBackendClient() {
       totalItems: 0,
       subtotal: 0,
     })),
+    getWishlist: vi.fn(async (userId) => ({
+      userId,
+      totalItems: 1,
+      items: [{ id: 1, productId: 1, name: 'Dell XPS 16 OLED Laptop', price: 249990, stock: 5 }],
+    })),
+    addToWishlist: vi.fn(async (userId, productId) => ({
+      userId,
+      totalItems: 1,
+      items: [{ id: productId, productId, name: 'Dell XPS 16 OLED Laptop', price: 249990, stock: 5 }],
+    })),
+    removeFromWishlist: vi.fn(async (userId) => ({
+      userId,
+      totalItems: 0,
+      items: [],
+    })),
+    clearWishlist: vi.fn(async (userId) => ({
+      userId,
+      totalItems: 0,
+      items: [],
+    })),
+    moveWishlistToCart: vi.fn(async (userId, productId) => ({
+      status: 'SUCCESS',
+      action: 'MOVED_TO_CART',
+      wishlist: { userId, totalItems: 0, items: [] },
+      cart: { userId, items: [{ id: 55, productId, name: 'Dell XPS 16 OLED Laptop', quantity: 1, selected: true }], totalItems: 1, subtotal: 249990 },
+    })),
+    copyWishlistToCart: vi.fn(async (userId, productId) => ({
+      status: 'SUCCESS',
+      action: 'COPIED_TO_CART',
+      wishlist: { userId, totalItems: 1, items: [{ id: productId, productId, name: 'Dell XPS 16 OLED Laptop', price: 249990, stock: 5 }] },
+      cart: { userId, items: [{ id: 55, productId, name: 'Dell XPS 16 OLED Laptop', quantity: 1, selected: true }], totalItems: 1, subtotal: 249990 },
+    })),
     validateCoupon: vi.fn(async (code) => ({
       valid: true,
       code,
@@ -363,5 +395,72 @@ describe('EdKart Independent MCP Server', () => {
     const discountPayload = JSON.parse(parseMcpResponse(discountRes).result.content[0].text);
     expect(discountPayload.status).toBe('SUCCESS');
     expect(mockBackend.createProductDiscount).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Flash 15%' }));
+  });
+
+  it('supports wishlist view, move, copy, and direct checkout redirect tools', async () => {
+    const customerJwt = await mintJwt({ sub: 'u1@edkart.com', userId: 101, role: 'USER' });
+    const wlRes = await request(app)
+      .post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('X-MCP-Token', MCP_TOKEN)
+      .set('Authorization', `Bearer ${customerJwt}`)
+      .send({
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'tools/call',
+        params: { name: 'get_wishlist', arguments: {} },
+      });
+    const wlPayload = JSON.parse(parseMcpResponse(wlRes).result.content[0].text);
+    expect(wlPayload.status).toBe('SUCCESS');
+    expect(wlPayload.wishlist.items[0].name).toBe('Dell XPS 16 OLED Laptop');
+
+    const copyRes = await request(app)
+      .post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('X-MCP-Token', MCP_TOKEN)
+      .set('Authorization', `Bearer ${customerJwt}`)
+      .send({
+        jsonrpc: '2.0',
+        id: 21,
+        method: 'tools/call',
+        params: { name: 'copy_wishlist_to_cart', arguments: { productIds: [1], quantity: 1 } },
+      });
+    const copyPayload = JSON.parse(parseMcpResponse(copyRes).result.content[0].text);
+    expect(copyPayload.status).toBe('SUCCESS');
+    expect(copyPayload.action).toBe('COPIED_TO_CART');
+    expect(copyPayload.wishlist.totalItems).toBe(1);
+
+    const moveRes = await request(app)
+      .post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('X-MCP-Token', MCP_TOKEN)
+      .set('Authorization', `Bearer ${customerJwt}`)
+      .send({
+        jsonrpc: '2.0',
+        id: 22,
+        method: 'tools/call',
+        params: { name: 'move_wishlist_to_cart', arguments: { productIds: [1], quantity: 1 } },
+      });
+    const movePayload = JSON.parse(parseMcpResponse(moveRes).result.content[0].text);
+    expect(movePayload.status).toBe('SUCCESS');
+    expect(movePayload.action).toBe('MOVED_TO_CART');
+    expect(movePayload.wishlist.totalItems).toBe(0);
+
+    const coRes = await request(app)
+      .post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('X-MCP-Token', MCP_TOKEN)
+      .set('Authorization', `Bearer ${customerJwt}`)
+      .send({
+        jsonrpc: '2.0',
+        id: 23,
+        method: 'tools/call',
+        params: { name: 'checkout_wishlist_items', arguments: { productIds: [1], quantity: 1 } },
+      });
+    const coPayload = JSON.parse(parseMcpResponse(coRes).result.content[0].text);
+    expect(coPayload.status).toBe('SUCCESS');
+    expect(coPayload.action).toBe('REDIRECT_CHECKOUT');
+    expect(coPayload.redirectUrl).toBe('/checkout');
+    expect(coPayload.source).toBe('WISHLIST');
   });
 });
