@@ -74,7 +74,7 @@ export const OrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={styles.scroll}
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { query.refetch(); }} tintColor={colors.primary} />}
     >
       {orders.map((order) => (
         <View key={order.orderNo} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>

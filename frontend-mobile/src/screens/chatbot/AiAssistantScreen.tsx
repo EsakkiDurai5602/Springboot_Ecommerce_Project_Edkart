@@ -37,7 +37,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
   const { colors, currency } = useTheme();
   const { isAuthenticated, user } = useAuthStore();
   const { setCart, setWishlist, setAppliedCoupon } = useStore();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [input, setInput] = useState('');
