@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Send, ShoppingCart, Sparkles } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -37,11 +39,29 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
   const { colors, currency } = useTheme();
   const { isAuthenticated, user } = useAuthStore();
   const { setCart, setWishlist, setAppliedCoupon } = useStore();
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       id: 'welcome',
@@ -140,13 +160,19 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
+      style={{
+        flex: 1,
+        backgroundColor: colors.background,
+        paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0,
+      }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}
     >
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
         {messages.map((m) => {
@@ -228,13 +254,23 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
         </ScrollView>
       ) : null}
 
-      <View style={[styles.inputBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      <View
+        style={[
+          styles.inputBar,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            paddingBottom: keyboardHeight > 0 ? 10 : Math.max(10, insets.bottom),
+          },
+        ]}
+      >
         <TextInput
           value={input}
           onChangeText={setInput}
           placeholder="Ask about products, cart, wishlist, or orders..."
           placeholderTextColor={colors.textSubtle}
           style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.text, borderColor: colors.border }]}
+          onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
           onSubmitEditing={() => sendMessage()}
         />
         <TouchableOpacity
