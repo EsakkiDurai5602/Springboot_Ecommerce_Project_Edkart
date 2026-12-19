@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { authService } from '../../services/authService';
 import { Input } from '../../components/Input';
@@ -7,13 +7,31 @@ import { Button } from '../../components/Button';
 
 export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const sendOtp = async () => {
+    Keyboard.dismiss();
     setLoading(true);
     try {
       await authService.sendForgotPasswordOtp(email.trim());
@@ -27,6 +45,7 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
   };
 
   const verifyOtp = async () => {
+    Keyboard.dismiss();
     setLoading(true);
     try {
       await authService.verifyForgotPasswordOtp(email.trim(), otp.trim());
@@ -39,6 +58,7 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
   };
 
   const resetPwd = async () => {
+    Keyboard.dismiss();
     setLoading(true);
     try {
       await authService.resetPassword(email.trim(), otp.trim(), newPassword);
@@ -51,35 +71,68 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
     }
   };
 
+  const isKeyboardOpen = keyboardHeight > 0;
+
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container}>
-      <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Input
-          label="Account Email"
-          value={email}
-          onChangeText={setEmail}
-          editable={step === 1}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          placeholder="name@example.com"
-        />
-        {step >= 2 ? (
-          <Input label="6-Digit OTP" value={otp} onChangeText={setOtp} editable={step === 2} keyboardType="number-pad" />
-        ) : null}
-        {step === 3 ? (
-          <Input label="New Password" value={newPassword} onChangeText={setNewPassword} secureTextEntry placeholder="New password" />
-        ) : null}
-        {step === 1 ? <Button title="Send OTP" onPress={sendOtp} loading={loading} /> : null}
-        {step === 2 ? <Button title="Verify OTP" onPress={verifyOtp} loading={loading} /> : null}
-        {step === 3 ? <Button title="Update Password" onPress={resetPwd} loading={loading} /> : null}
-      </View>
-    </ScrollView>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 24}
+    >
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[
+          styles.container,
+          {
+            justifyContent: isKeyboardOpen ? 'flex-start' : 'center',
+            paddingBottom: isKeyboardOpen ? keyboardHeight + 36 : 28,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Input
+            label="Account Email"
+            value={email}
+            onChangeText={setEmail}
+            editable={step === 1}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="name@example.com"
+          />
+          {step >= 2 ? (
+            <Input
+              label="6-Digit OTP"
+              value={otp}
+              onChangeText={setOtp}
+              editable={step === 2}
+              keyboardType="number-pad"
+            />
+          ) : null}
+          {step === 3 ? (
+            <Input
+              label="New Password"
+              value={newPassword}
+              onChangeText={setNewPassword}
+              secureTextEntry
+              placeholder="New password"
+            />
+          ) : null}
+          {step === 1 ? <Button title="Send OTP" onPress={sendOtp} loading={loading} /> : null}
+          {step === 2 ? <Button title="Verify OTP" onPress={verifyOtp} loading={loading} /> : null}
+          {step === 3 ? <Button title="Update Password" onPress={resetPwd} loading={loading} /> : null}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 24, justifyContent: 'center' },
+  container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24 },
   title: { fontSize: 24, fontWeight: '900', marginBottom: 16 },
   card: { padding: 18, borderRadius: 20, borderWidth: 1 },
 });

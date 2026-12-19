@@ -1,5 +1,15 @@
-import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
@@ -13,11 +23,35 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const refreshCart = useStore((s) => s.refreshCart);
   const refreshWishlist = useStore((s) => s.refreshWishlist);
 
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToInput = (yOffset: number) => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 120);
+  };
 
   const handleLogin = async () => {
+    Keyboard.dismiss();
     if (!email.trim() || !password) {
       Alert.alert('Missing details', 'Please enter your email and password.');
       return;
@@ -33,12 +67,28 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     }
   };
 
+  const isKeyboardOpen = keyboardHeight > 0;
+
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 24}
     >
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[
+          styles.container,
+          {
+            justifyContent: isKeyboardOpen ? 'flex-start' : 'center',
+            paddingBottom: isKeyboardOpen ? keyboardHeight + 32 : 28,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
           <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
           <ThemeToggle />
@@ -57,6 +107,8 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             placeholder="name@example.com"
             autoCapitalize="none"
             keyboardType="email-address"
+            returnKeyType="next"
+            onFocus={() => scrollToInput(80)}
           />
           <Input
             label="Password"
@@ -64,6 +116,9 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             onChangeText={setPassword}
             placeholder="Enter password"
             secureTextEntry
+            returnKeyType="done"
+            onFocus={() => scrollToInput(140)}
+            onSubmitEditing={handleLogin}
           />
           <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} style={styles.forgot}>
             <Text style={[styles.link, { color: colors.primary }]}>Forgot Password?</Text>
@@ -84,11 +139,11 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flexGrow: 1, padding: 24, justifyContent: 'center' },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
+  container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   brand: { fontSize: 24, fontWeight: '900' },
   title: { fontSize: 26, fontWeight: '900' },
-  subtitle: { fontSize: 13, marginTop: 6, marginBottom: 20, lineHeight: 19 },
+  subtitle: { fontSize: 13, marginTop: 6, marginBottom: 18, lineHeight: 19 },
   card: { padding: 18, borderRadius: 20, borderWidth: 1 },
   forgot: { alignSelf: 'flex-end', marginBottom: 14 },
   link: { fontSize: 12, fontWeight: '700' },
