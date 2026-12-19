@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Send, ShoppingCart, Sparkles } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
+import { MarkdownText } from '../../components/MarkdownText';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
 import { aiService } from '../../services/aiService';
@@ -194,9 +195,13 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
                     <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>EdKart AI • MCP</Text>
                   </View>
                 ) : null}
-                <Text style={{ color: isUser ? '#FFFFFF' : colors.text, fontSize: 13, lineHeight: 19 }}>
-                  {m.content}
-                </Text>
+                {isUser ? (
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, lineHeight: 19 }}>
+                    {m.content}
+                  </Text>
+                ) : (
+                  <MarkdownText content={m.content} color={colors.text} fontSize={13} lineHeight={19} />
+                )}
 
                 {Array.isArray(m.products) && m.products.length > 0 ? (
                   <View style={{ marginTop: 8, gap: 6 }}>
