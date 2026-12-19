@@ -4,7 +4,9 @@ import {
   Alert,
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { Send, ShoppingCart, Sparkles } from 'lucide-react-native';
+import { History, Plus, Send, ShoppingCart, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { MarkdownText } from '../../components/MarkdownText';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -47,6 +49,9 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
+  const [conversations, setConversations] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -157,6 +162,83 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
     }
   };
 
+  const createWelcomeMessage = (): ChatMsg => ({
+    id: `welcome_${Date.now()}`,
+    role: 'assistant',
+    content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Shopping & MCP Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`,
+    suggestions: [
+      'Find laptops under ₹60,000',
+      'Show my wishlist',
+      'Show items in my cart',
+      'Best discounted headphones',
+    ],
+  });
+
+  const handleNewChat = () => {
+    setConversationId(null);
+    setMessages([createWelcomeMessage()]);
+    setShowHistory(false);
+  };
+
+  const loadConversations = async () => {
+    if (!isAuthenticated) {
+      setConversations([]);
+      return;
+    }
+    setLoadingHistory(true);
+    try {
+      const list = await aiService.getConversations();
+      setConversations(Array.isArray(list) ? list : []);
+    } catch {
+      setConversations([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const openHistory = () => {
+    if (!isAuthenticated) {
+      navigation.navigate('Login');
+      return;
+    }
+    setShowHistory(true);
+    loadConversations();
+  };
+
+  const handleLoadConversation = async (id: string) => {
+    try {
+      const detail = await aiService.getConversation(id);
+      const rawMsgs = Array.isArray(detail?.messages) ? detail.messages : [];
+      const loaded: ChatMsg[] = rawMsgs.map((m: any, idx: number) => ({
+        id: String(m.id || `${id}_${idx}`),
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: String(m.content || ''),
+        products: m.data?.products,
+        action: m.data?.action,
+        redirectUrl: m.data?.redirect_url,
+        couponCode: m.data?.coupon_code,
+      }));
+      setMessages(loaded.length > 0 ? loaded : [createWelcomeMessage()]);
+      setConversationId(id);
+      setShowHistory(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 120);
+    } catch (err: any) {
+      Alert.alert('History Error', err?.message || 'Unable to load that conversation.');
+    }
+  };
+
+  const handleDeleteConversation = async (id: string) => {
+    try {
+      await aiService.deleteConversation(id);
+      setConversations((prev) => prev.filter((c) => String(c.conversation_id || c.id) !== String(id)));
+      if (conversationId === id) {
+        handleNewChat();
+      }
+    } catch (err: any) {
+      Alert.alert('Delete Failed', err?.message || 'Could not delete conversation.');
+    }
+  };
+
   const lastSuggestions = [...messages].reverse().find((m) => m.suggestions?.length)?.suggestions || [];
 
   return (
@@ -169,6 +251,31 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}
     >
+      <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={styles.topBarLeft}>
+          <Sparkles size={15} color={colors.primary} />
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>EdKart AI • MCP</Text>
+        </View>
+        <View style={styles.topBarActions}>
+          <TouchableOpacity
+            onPress={openHistory}
+            style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+            accessibilityLabel="Chat history"
+          >
+            <History size={15} color={colors.text} />
+            <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>History</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleNewChat}
+            style={[styles.iconBtn, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}
+            accessibilityLabel="New chat"
+          >
+            <Plus size={15} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>New</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.scroll}
@@ -286,11 +393,126 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
           <Send size={18} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
+
+      <Modal visible={showHistory} animationType="slide" onRequestClose={() => setShowHistory(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.historyHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+            <View style={styles.topBarLeft}>
+              <History size={18} color={colors.primary} />
+              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Chat History</Text>
+            </View>
+            <TouchableOpacity onPress={() => setShowHistory(false)} style={{ padding: 4 }}>
+              <X size={22} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+
+          {loadingHistory ? (
+            <View style={styles.historyCenter}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={{ color: colors.textMuted, marginTop: 10, fontSize: 13 }}>Loading conversations…</Text>
+            </View>
+          ) : conversations.length === 0 ? (
+            <View style={styles.historyCenter}>
+              <Sparkles size={32} color={colors.textSubtle} />
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 10 }}>
+                No Saved Conversations
+              </Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4, textAlign: 'center', paddingHorizontal: 28 }}>
+                Start chatting with EdKart AI and your conversations will automatically appear here across web and mobile.
+              </Text>
+            </View>
+          ) : (
+            <ScrollView contentContainerStyle={styles.historyList}>
+              {conversations.map((conv) => {
+                const cid = String(conv.conversation_id || conv.id);
+                const isActive = cid === conversationId;
+                const title = conv.title || conv.last_message || conv.preview || 'Shopping Conversation';
+                const dateRaw = conv.updated_at || conv.created_at;
+                const dateLabel = dateRaw
+                  ? new Date(dateRaw).toLocaleString([], {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : '';
+                return (
+                  <TouchableOpacity
+                    key={cid}
+                    onPress={() => handleLoadConversation(cid)}
+                    style={[
+                      styles.historyItem,
+                      {
+                        backgroundColor: isActive ? colors.primarySoft : colors.card,
+                        borderColor: isActive ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={2}>
+                        {title}
+                      </Text>
+                      {dateLabel ? (
+                        <Text style={{ color: colors.textSubtle, fontSize: 11, marginTop: 3 }}>{dateLabel}</Text>
+                      ) : null}
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteConversation(cid)}
+                      style={styles.deleteBtn}
+                      accessibilityLabel="Delete conversation"
+                    >
+                      <Trash2 size={16} color={colors.danger} />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+        </SafeAreaView>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  topBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topBarActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  historyCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  historyList: { padding: 14, gap: 10 },
+  historyItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  deleteBtn: { padding: 6 },
   scroll: { padding: 14, gap: 10 },
   msgWrap: { width: '100%' },
   bubble: { maxWidth: '88%', padding: 12, borderRadius: 16, borderWidth: 1 },

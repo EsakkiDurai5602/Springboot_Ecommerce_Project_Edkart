@@ -35,6 +35,16 @@ export const orderService = {
     return res.data;
   },
 
+  async verifyRazorpayPayment(payload: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+    orderRequest: unknown;
+  }): Promise<{ orderNo: string }> {
+    const res = await apiClient.post<{ orderNo: string }>('/payments/razorpay/verify', payload);
+    return res.data;
+  },
+
   async recordRazorpayFailure(payload: {
     razorpayOrderId?: string;
     razorpayPaymentId?: string;

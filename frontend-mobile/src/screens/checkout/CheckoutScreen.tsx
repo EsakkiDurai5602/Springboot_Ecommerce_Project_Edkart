@@ -7,6 +7,12 @@ import { useStore } from '../../store/useCartStore';
 import { addressService, orderService } from '../../services/orderService';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import {
+  RazorpayCheckoutModal,
+  RazorpayCheckoutSession,
+  RazorpayFailurePayload,
+  RazorpaySuccessPayload,
+} from '../../components/RazorpayCheckoutModal';
 import { DeliveryAddress } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 
@@ -19,6 +25,7 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
   const [selectedAddress, setSelectedAddress] = useState<DeliveryAddress | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'RAZORPAY'>('COD');
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [razorpaySession, setRazorpaySession] = useState<RazorpayCheckoutSession | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
   const [applyingCoupon, setApplyingCoupon] = useState(false);
@@ -129,10 +136,20 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
     try {
       if (paymentMethod === 'RAZORPAY' && razorpayEnabled) {
         const rpOrder = await orderService.createRazorpayOrder(payload);
-        Alert.alert(
-          'Online Payment Initiated',
-          `Razorpay order ${rpOrder?.razorpayOrderId || ''} created. Complete verified online payment on the checkout gateway or choose COD.`
-        );
+        if (!rpOrder?.keyId || !rpOrder?.razorpayOrderId) {
+          throw new Error('Payment gateway did not return valid order details.');
+        }
+        setRazorpaySession({
+          keyId: rpOrder.keyId,
+          razorpayOrderId: rpOrder.razorpayOrderId,
+          amountPaise: Number(rpOrder.amountPaise || Math.round(total * 100)),
+          currency: rpOrder.currency || 'INR',
+          name: selectedAddress.fullName || user?.fullName,
+          email: user?.email,
+          contact: selectedAddress.phone || '',
+          description: `EdKart Order (${selectedItems.length} item${selectedItems.length === 1 ? '' : 's'})`,
+          orderPayload: payload,
+        });
         return;
       }
 
@@ -149,7 +166,50 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
     }
   };
 
+  const handleRazorpaySuccess = async (rpRes: RazorpaySuccessPayload) => {
+    const orderPayload = razorpaySession?.orderPayload;
+    setRazorpaySession(null);
+    setSubmitting(true);
+    try {
+      const created = await orderService.verifyRazorpayPayment({
+        razorpayOrderId: rpRes.razorpay_order_id,
+        razorpayPaymentId: rpRes.razorpay_payment_id,
+        razorpaySignature: rpRes.razorpay_signature,
+        orderRequest: orderPayload,
+      });
+      setAppliedCoupon(null);
+      await refreshCart();
+      Alert.alert('Payment Verified & Order Confirmed', `Order #${created.orderNo} placed successfully!`, [
+        { text: 'View Orders', onPress: () => navigation.replace('Orders') },
+      ]);
+    } catch (err: any) {
+      Alert.alert(
+        'Verification Pending',
+        err?.message || 'Payment succeeded on gateway, but server verification failed. Please check Orders before retrying.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRazorpayFailure = async (errPayload: RazorpayFailurePayload) => {
+    const orderId = razorpaySession?.razorpayOrderId;
+    setRazorpaySession(null);
+    if (orderId) {
+      orderService
+        .recordRazorpayFailure({
+          razorpayOrderId: orderId,
+          razorpayPaymentId: errPayload.razorpay_payment_id,
+          errorCode: errPayload.code,
+          errorDescription: errPayload.description,
+        })
+        .catch(() => {});
+    }
+    Alert.alert('Payment Failed', errPayload.description || 'Your payment was not completed. Your cart items are still saved.');
+  };
+
   return (
+    <>
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll}>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.cardHeader}>
@@ -306,6 +366,14 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
         size="lg"
       />
     </ScrollView>
+    <RazorpayCheckoutModal
+      visible={Boolean(razorpaySession)}
+      session={razorpaySession}
+      onSuccess={handleRazorpaySuccess}
+      onFailure={handleRazorpayFailure}
+      onClose={() => setRazorpaySession(null)}
+    />
+    </>
   );
 };
 
