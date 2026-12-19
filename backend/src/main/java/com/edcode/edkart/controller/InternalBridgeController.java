@@ -9,6 +9,7 @@ import com.edcode.edkart.repository.ProductRepository;
 import com.edcode.edkart.repository.UserRepository;
 import com.edcode.edkart.services.CartService;
 import com.edcode.edkart.services.DiscountService;
+import com.edcode.edkart.services.RealtimeSyncService;
 import com.edcode.edkart.services.WishlistService;
 import com.edcode.edkart.services.OrderServices;
 import com.edcode.edkart.services.PaymentAttemptService;
@@ -44,6 +45,9 @@ public class InternalBridgeController {
 
     @Autowired
     private WishlistService wishlistService;
+
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
 
     @Autowired
     private OrderServices orderServices;
@@ -288,8 +292,11 @@ public class InternalBridgeController {
             @PathVariable Long userId,
             @Valid @RequestBody AfterSalesRequestDto request) {
         validateInternalToken(token);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(afterSalesService.requestCase(userId, request));
+        var cases = afterSalesService.requestCase(userId, request);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishToUser(userId, "ORDERS", "AFTER_SALES_REQUESTED");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(cases);
     }
 
     @GetMapping("/users/{userId}/orders/{orderNo}")

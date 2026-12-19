@@ -1,0 +1,315 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Bell, Heart, Search, Sparkles } from 'lucide-react-native';
+import { useTheme } from '../../theme/ThemeContext';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useStore } from '../../store/useCartStore';
+import { productService } from '../../services/productService';
+import { cartService } from '../../services/cartService';
+import { wishlistService } from '../../services/wishlistService';
+import { getCachedCategories, getCachedProducts } from '../../database/offlineDb';
+import { ProductCard } from '../../components/ProductCard';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import { OfflineBanner } from '../../components/OfflineBanner';
+import { Product } from '../../types';
+
+export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors } = useTheme();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
+  const { wishlist, setCart, setWishlist, notifications } = useStore();
+  const [offlineProducts, setOfflineProducts] = useState<Product[]>([]);
+  const [offlineCats, setOfflineCats] = useState<string[]>([]);
+
+  const catalogQuery = useQuery({
+    queryKey: ['catalog', 'home'],
+    queryFn: () => productService.getCatalog({ page: 0, size: 20, sortBy: 'featured' }),
+  });
+
+  const discountedQuery = useQuery({
+    queryKey: ['products', 'discounted'],
+    queryFn: () => productService.getDiscounted(),
+  });
+
+  const facetsQuery = useQuery({
+    queryKey: ['facets'],
+    queryFn: () => productService.getFacets(),
+  });
+
+  useEffect(() => {
+    getCachedProducts().then(setOfflineProducts).catch(() => {});
+    getCachedCategories().then(setOfflineCats).catch(() => {});
+  }, []);
+
+  const products = catalogQuery.data?.products ?? offlineProducts;
+  const discounted = discountedQuery.data ?? [];
+  const categories = facetsQuery.data?.categories ?? offlineCats;
+  const wishIds = new Set((wishlist.items || []).map((i) => Number(i.productId ?? i.id)));
+  const unreadNotifs = notifications.filter((n) => !n.read).length;
+
+  const handleAddToCart = async (product: Product) => {
+    if (!isAuthenticated) {
+      navigation.navigate('Login');
+      return;
+    }
+    try {
+      const updated = await cartService.addItem(product.id, 1);
+      setCart(updated);
+      Alert.alert('Added to Cart', `${product.name} added to your cart.`);
+    } catch (err: any) {
+      Alert.alert('Cart Error', err?.message || 'Unable to add item.');
+    }
+  };
+
+  const handleToggleWishlist = async (product: Product) => {
+    if (!isAuthenticated) {
+      navigation.navigate('Login');
+      return;
+    }
+    try {
+      const res = wishIds.has(product.id)
+        ? await wishlistService.removeItem(product.id)
+        : await wishlistService.addItem(product.id);
+      setWishlist(res);
+    } catch (err: any) {
+      Alert.alert('Wishlist Error', err?.message || 'Unable to update wishlist.');
+    }
+  };
+
+  const onRefresh = () => {
+    catalogQuery.refetch();
+    discountedQuery.refetch();
+    facetsQuery.refetch();
+  };
+
+  return (
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
+      <OfflineBanner />
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View>
+          <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
+          <Text style={[styles.greet, { color: colors.textSubtle }]}>
+            {user?.fullName ? `Hello, ${user.fullName.split(' ')[0]}` : 'Web • Android • iOS'}
+          </Text>
+        </View>
+        <View style={styles.headerActions}>
+          <ThemeToggle />
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Wishlist')}
+            style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+          >
+            <Heart size={18} color={colors.text} />
+            {wishlist.totalItems > 0 ? (
+              <View style={[styles.badge, { backgroundColor: colors.danger }]}>
+                <Text style={styles.badgeText}>{wishlist.totalItems}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Notifications')}
+            style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+          >
+            <Bell size={18} color={colors.text} />
+            {unreadNotifs > 0 ? (
+              <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                <Text style={styles.badgeText}>{unreadNotifs}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView
+        refreshControl={
+          <RefreshControl refreshing={catalogQuery.isRefetching} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
+        contentContainerStyle={styles.content}
+      >
+        {/* Search Trigger */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('Search')}
+          style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <Search size={18} color={colors.textSubtle} />
+          <Text style={{ color: colors.textSubtle, fontSize: 13 }}>
+            Search smartphones, laptops, fashion, books...
+          </Text>
+        </TouchableOpacity>
+
+        {/* Hero Banner */}
+        <View style={[styles.hero, { backgroundColor: colors.primary }]}>
+          <View style={styles.flex}>
+            <Text style={styles.heroTitle}>Smart Shopping, Synced Live</Text>
+            <Text style={styles.heroSub}>
+              Same cart, wishlist, orders & AI Assistant across Web, Android, and iOS.
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AiAssistant')}
+              style={styles.heroBtn}
+            >
+              <Sparkles size={14} color="#4F46E5" />
+              <Text style={styles.heroBtnText}>Ask AI Assistant</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Categories */}
+        {categories.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Categories</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {categories.slice(0, 14).map((cat) => (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => navigation.navigate('Search', { initialCategory: cat })}
+                  style={[styles.chip, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{cat}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {/* Active Discounts */}
+        {discounted.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Special Offers & Discounts</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {discounted.slice(0, 10).map((item) => (
+                <ProductCard
+                  key={`disc-${item.id}`}
+                  product={item}
+                  compact
+                  isWishlisted={wishIds.has(item.id)}
+                  onPress={() => navigation.navigate('ProductDetail', { productId: item.id })}
+                  onAddToCart={() => handleAddToCart(item)}
+                  onToggleWishlist={() => handleToggleWishlist(item)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {/* Featured Catalog */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Featured Products</Text>
+          <View style={styles.grid}>
+            {products.map((item) => (
+              <ProductCard
+                key={item.id}
+                product={item}
+                isWishlisted={wishIds.has(item.id)}
+                onPress={() => navigation.navigate('ProductDetail', { productId: item.id })}
+                onAddToCart={() => handleAddToCart(item)}
+                onToggleWishlist={() => handleToggleWishlist(item)}
+              />
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Floating AI Assistant Trigger */}
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={() => navigation.navigate('AiAssistant')}
+        style={[styles.fab, { backgroundColor: colors.primary }]}
+        accessibilityLabel="Open AI Shopping Assistant"
+      >
+        <Sparkles size={22} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  brand: { fontSize: 20, fontWeight: '900' },
+  greet: { fontSize: 11, fontWeight: '600' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: { color: '#FFF', fontSize: 9, fontWeight: '800' },
+  content: { padding: 16, paddingBottom: 88 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  hero: { borderRadius: 20, padding: 18, marginBottom: 18 },
+  heroTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  heroSub: { color: '#E0E7FF', fontSize: 12, marginTop: 4, lineHeight: 17 },
+  heroBtn: {
+    marginTop: 12,
+    backgroundColor: '#FFFFFF',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  heroBtnText: { color: '#4F46E5', fontSize: 12, fontWeight: '800' },
+  section: { marginBottom: 18 },
+  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 10 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
+  chipText: { fontSize: 12, fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  fab: {
+    position: 'absolute',
+    right: 18,
+    bottom: 18,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+});

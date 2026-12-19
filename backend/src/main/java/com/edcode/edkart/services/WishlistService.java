@@ -35,6 +35,21 @@ public class WishlistService {
     @Autowired
     private CartService cartService;
 
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
+
+    private void notifyWishlistSync(Long userId, String action) {
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishToUser(userId, "WISHLIST", action);
+        }
+    }
+
+    private void notifyCartSync(Long userId, String action) {
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishToUser(userId, "CART", action);
+        }
+    }
+
     @Transactional(readOnly = true)
     public Map<String, Object> getWishlist(Long userId) {
         List<WishlistItem> entries = wishlistItemRepository.findByUserIdOrderByCreatedAtDesc(userId);
@@ -94,6 +109,7 @@ public class WishlistService {
                 throw new RuntimeException("Product is currently unavailable");
             }
             wishlistItemRepository.save(new WishlistItem(user, product));
+            notifyWishlistSync(userId, "ITEM_ADDED");
         }
         return getWishlist(userId);
     }
@@ -114,6 +130,7 @@ public class WishlistService {
                         .filter(p -> !"INACTIVE".equalsIgnoreCase(p.getStatus()))
                         .ifPresent(p -> wishlistItemRepository.save(new WishlistItem(user, p)));
             }
+            notifyWishlistSync(userId, "SYNCED");
         }
         return getWishlist(userId);
     }
@@ -121,12 +138,14 @@ public class WishlistService {
     @Transactional
     public Map<String, Object> removeItem(Long userId, Long productId) {
         wishlistItemRepository.deleteByUserIdAndProductId(userId, productId);
+        notifyWishlistSync(userId, "ITEM_REMOVED");
         return getWishlist(userId);
     }
 
     @Transactional
     public Map<String, Object> clearWishlist(Long userId) {
         wishlistItemRepository.deleteByUserId(userId);
+        notifyWishlistSync(userId, "CLEARED");
         return getWishlist(userId);
     }
 
@@ -135,6 +154,8 @@ public class WishlistService {
         int safeQty = Math.max(1, Math.min(quantity, 20));
         CartResponseDto cart = cartService.addItem(userId, productId, safeQty);
         wishlistItemRepository.deleteByUserIdAndProductId(userId, productId);
+        notifyWishlistSync(userId, "MOVED_TO_CART");
+        notifyCartSync(userId, "ITEM_ADDED");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "SUCCESS");
         result.put("action", "MOVED_TO_CART");
@@ -149,6 +170,7 @@ public class WishlistService {
     public Map<String, Object> copyToCart(Long userId, Long productId, int quantity) {
         int safeQty = Math.max(1, Math.min(quantity, 20));
         CartResponseDto cart = cartService.addItem(userId, productId, safeQty);
+        notifyCartSync(userId, "ITEM_ADDED");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "SUCCESS");
         result.put("action", "COPIED_TO_CART");

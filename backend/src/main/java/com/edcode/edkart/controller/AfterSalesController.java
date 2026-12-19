@@ -4,6 +4,7 @@ import com.edcode.edkart.dto.AfterSalesCaseDto;
 import com.edcode.edkart.dto.AfterSalesRequestDto;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.AfterSalesService;
+import com.edcode.edkart.services.RealtimeSyncService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +21,18 @@ public class AfterSalesController {
     @Autowired
     private AfterSalesService afterSalesService;
 
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
+
     @PostMapping("/cases")
     public ResponseEntity<List<AfterSalesCaseDto>> requestCase(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @Valid @RequestBody AfterSalesRequestDto request) {
-        return ResponseEntity.ok(afterSalesService.requestCase(principal.getId(), request));
+        var cases = afterSalesService.requestCase(principal.getId(), request);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishToUser(principal.getId(), "ORDERS", "AFTER_SALES_REQUESTED");
+        }
+        return ResponseEntity.ok(cases);
     }
 
     @GetMapping("/cases/my")

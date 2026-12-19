@@ -3,6 +3,7 @@ package com.edcode.edkart.controller;
 import com.edcode.edkart.dto.DeliveryAddressDto;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.AddressService;
+import com.edcode.edkart.services.RealtimeSyncService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,9 @@ public class AddressController {
     @Autowired
     private AddressService addressService;
 
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
+
     @GetMapping
     public ResponseEntity<List<DeliveryAddressDto>> getMyAddresses(@AuthenticationPrincipal CustomUserPrincipal principal) {
         if (principal == null) {
@@ -34,7 +38,9 @@ public class AddressController {
         if (principal == null) {
             return ResponseEntity.status(401).build();
         }
-        return ResponseEntity.ok(addressService.addAddress(principal.getId(), dto));
+        var saved = addressService.addAddress(principal.getId(), dto);
+        if (realtimeSyncService != null) realtimeSyncService.publishToUser(principal.getId(), "ADDRESSES", "ADDED");
+        return ResponseEntity.ok(saved);
     }
 
     @PutMapping("/{id}")
@@ -45,7 +51,9 @@ public class AddressController {
         if (principal == null) {
             return ResponseEntity.status(401).build();
         }
-        return ResponseEntity.ok(addressService.updateAddress(principal.getId(), id, dto));
+        var updated = addressService.updateAddress(principal.getId(), id, dto);
+        if (realtimeSyncService != null) realtimeSyncService.publishToUser(principal.getId(), "ADDRESSES", "UPDATED");
+        return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/{id}")
@@ -56,6 +64,7 @@ public class AddressController {
             return ResponseEntity.status(401).build();
         }
         addressService.deleteAddress(principal.getId(), id);
+        if (realtimeSyncService != null) realtimeSyncService.publishToUser(principal.getId(), "ADDRESSES", "DELETED");
         return ResponseEntity.ok(Map.of("success", true, "message", "Delivery address removed"));
     }
 
@@ -66,6 +75,8 @@ public class AddressController {
         if (principal == null) {
             return ResponseEntity.status(401).build();
         }
-        return ResponseEntity.ok(addressService.setDefaultAddress(principal.getId(), id));
+        var updated = addressService.setDefaultAddress(principal.getId(), id);
+        if (realtimeSyncService != null) realtimeSyncService.publishToUser(principal.getId(), "ADDRESSES", "DEFAULT_CHANGED");
+        return ResponseEntity.ok(updated);
     }
 }

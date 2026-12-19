@@ -4,6 +4,7 @@ import com.edcode.edkart.dto.ProductDto;
 import com.edcode.edkart.entity.Product;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.ProductServices;
+import com.edcode.edkart.services.RealtimeSyncService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,9 @@ public class ProductController {
 
     @Autowired
     private ProductServices productServices;
+
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllProducts(
@@ -97,6 +101,7 @@ public class ProductController {
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @Valid @RequestBody Product product) {
         ProductDto created = productServices.createProduct(product, principal);
+        if (realtimeSyncService != null) realtimeSyncService.publishBroadcast("PRODUCTS", "CREATED");
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -106,6 +111,7 @@ public class ProductController {
             @PathVariable Long id,
             @RequestBody Product product) {
         ProductDto updated = productServices.updateProduct(id, product, principal);
+        if (realtimeSyncService != null) realtimeSyncService.publishBroadcast("PRODUCTS", "UPDATED");
         return ResponseEntity.ok(updated);
     }
 
@@ -114,6 +120,7 @@ public class ProductController {
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Long id) {
         productServices.deleteProduct(id, principal);
+        if (realtimeSyncService != null) realtimeSyncService.publishBroadcast("PRODUCTS", "DELETED");
         return ResponseEntity.ok(Map.of("message", "Product deleted successfully"));
     }
 }

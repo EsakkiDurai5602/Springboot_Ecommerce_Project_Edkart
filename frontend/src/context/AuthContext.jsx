@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/ecommerceServices';
 import apiClient from '../services/apiClient';
+import { connectRealtimeSync, disconnectRealtimeSync } from '../utils/liveSync';
 
 const AuthContext = createContext(null);
 
@@ -74,6 +75,17 @@ export const AuthProvider = ({ children }) => {
     window.addEventListener('edkart:session_expired', handleSessionExpired);
     return () => window.removeEventListener('edkart:session_expired', handleSessionExpired);
   }, []);
+
+  useEffect(() => {
+    if (token) {
+      connectRealtimeSync(token);
+    } else {
+      disconnectRealtimeSync();
+    }
+    return () => {
+      disconnectRealtimeSync();
+    };
+  }, [token]);
 
   const login = useCallback(async (email, password) => {
     setLoading(true);

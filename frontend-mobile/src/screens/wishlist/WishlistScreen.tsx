@@ -1,0 +1,136 @@
+import React, { useEffect } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Copy, ShoppingBag, Trash2 } from 'lucide-react-native';
+import { useTheme } from '../../theme/ThemeContext';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useStore } from '../../store/useCartStore';
+import { wishlistService } from '../../services/wishlistService';
+import { cartService } from '../../services/cartService';
+import { EmptyState } from '../../components/EmptyState';
+import { Button } from '../../components/Button';
+import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
+
+export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors, currency } = useTheme();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { wishlist, setWishlist, setCart, refreshWishlist } = useStore();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshWishlist();
+    }
+  }, [isAuthenticated]);
+
+  if (!isAuthenticated) {
+    return (
+      <EmptyState
+        title="Sign In for Your Wishlist"
+        description="Your saved wishlist syncs automatically between web and mobile."
+        actionLabel="Sign In"
+        onAction={() => navigation.navigate('Login')}
+      />
+    );
+  }
+
+  const items = wishlist.items || [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="Your Wishlist is Empty"
+        description="Save products from the catalog or ask the AI Assistant to save them for you."
+        actionLabel="Explore Catalog"
+        onAction={() => navigation.navigate('Home')}
+      />
+    );
+  }
+
+  const handleMove = async (productId: number) => {
+    try {
+      const res = await wishlistService.moveToCart(productId, 1);
+      setWishlist(res.wishlist);
+      setCart(res.cart);
+      Alert.alert('Moved to Cart', 'Product moved from wishlist to cart.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Unable to move item.');
+    }
+  };
+
+  const handleCopy = async (productId: number) => {
+    try {
+      const res = await wishlistService.copyToCart(productId, 1);
+      setWishlist(res.wishlist);
+      setCart(res.cart);
+      Alert.alert('Copied to Cart', 'Item copied to cart and kept in your wishlist.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Unable to copy item.');
+    }
+  };
+
+  const handleBuy = async (productId: number) => {
+    try {
+      const res = await wishlistService.copyToCart(productId, 1);
+      setWishlist(res.wishlist);
+      await cartService.selectAll(false);
+      const item = res.cart.items.find((i) => Number(i.productId) === Number(productId));
+      if (item) {
+        const updated = await cartService.toggleSelection(item.id, true);
+        setCart(updated);
+      }
+      navigation.navigate('Checkout');
+    } catch (err: any) {
+      Alert.alert('Checkout Error', err?.message || 'Unable to proceed to checkout.');
+    }
+  };
+
+  const handleRemove = async (productId: number) => {
+    try {
+      const res = await wishlistService.removeItem(productId);
+      setWishlist(res);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Unable to remove item.');
+    }
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll}>
+      {items.map((product) => {
+        const pid = Number(product.productId ?? product.id);
+        const uri = resolveImageUrl(product);
+        return (
+          <View key={pid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.topRow}>
+              <Image source={uri ? { uri } : undefined} style={[styles.thumb, { backgroundColor: colors.surfaceAlt }]} contentFit="cover" />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.cat, { color: colors.primary }]}>{product.category}</Text>
+                <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+                  {product.name}
+                </Text>
+                <Text style={[styles.price, { color: colors.text }]}>{formatCurrency(product.price, currency)}</Text>
+              </View>
+              <TouchableOpacity onPress={() => handleRemove(pid)}>
+                <Trash2 size={18} color={colors.danger} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.actions}>
+              <Button title="Move to Cart" onPress={() => handleMove(pid)} size="sm" variant="primary" style={{ flex: 1 }} />
+              <Button title="Copy" onPress={() => handleCopy(pid)} size="sm" variant="secondary" />
+              <Button title="Buy Now" onPress={() => handleBuy(pid)} size="sm" variant="outline" />
+            </View>
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: { padding: 14, gap: 12 },
+  card: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 12 },
+  topRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  thumb: { width: 72, height: 72, borderRadius: 10 },
+  cat: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
+  name: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  price: { fontSize: 15, fontWeight: '900', marginTop: 4 },
+  actions: { flexDirection: 'row', gap: 8 },
+});

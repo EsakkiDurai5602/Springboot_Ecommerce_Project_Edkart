@@ -1,0 +1,233 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../../theme/ThemeContext';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useStore } from '../../store/useCartStore';
+import { addressService, orderService } from '../../services/orderService';
+import { Button } from '../../components/Button';
+import { EmptyState } from '../../components/EmptyState';
+import { DeliveryAddress } from '../../types';
+import { formatCurrency } from '../../utils/formatters';
+
+export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors, currency } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const { cart, appliedCoupon, setAppliedCoupon, refreshCart } = useStore();
+
+  const [addresses, setAddresses] = useState<DeliveryAddress[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState<DeliveryAddress | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'RAZORPAY'>('COD');
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    addressService
+      .getAddresses()
+      .then((list) => {
+        setAddresses(list);
+        if (list.length > 0) {
+          setSelectedAddress(list.find((a) => a.default) || list[0]);
+        }
+      })
+      .catch(() => {});
+
+    orderService
+      .getPaymentConfig()
+      .then((cfg) => setRazorpayEnabled(Boolean(cfg?.enabled)))
+      .catch(() => {});
+  }, []);
+
+  const selectedItems = (cart.items || []).filter((i) => i.selected !== false);
+  if (selectedItems.length === 0) {
+    return (
+      <EmptyState
+        title="No Items Selected"
+        description="Select at least one product in your cart or wishlist before checking out."
+        actionLabel="Go to Cart"
+        onAction={() => navigation.goBack()}
+      />
+    );
+  }
+
+  const subtotal = selectedItems.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
+  const tax = Math.round(subtotal * 0.05 * 100) / 100;
+  const shipping = subtotal > 1000 ? 0 : 99;
+  const discount = appliedCoupon?.valid
+    ? appliedCoupon.discountType === 'FIXED'
+      ? Math.min(subtotal, Number(appliedCoupon.discountValue || 0))
+      : Math.round(subtotal * (Number(appliedCoupon.discountValue || 0) / 100) * 100) / 100
+    : 0;
+  const total = Math.max(0, subtotal + tax + shipping - discount);
+
+  const placeOrder = async () => {
+    if (!selectedAddress) {
+      Alert.alert('Delivery Address Required', 'Please add or select a shipping address.');
+      navigation.navigate('Addresses');
+      return;
+    }
+
+    const payload = {
+      email: user?.email,
+      shippingAddress: selectedAddress,
+      items: selectedItems.map((it) => ({
+        productId: it.productId,
+        name: it.name,
+        price: it.price,
+        quantity: it.quantity,
+        imageUrl: it.imageUrl,
+      })),
+      couponCode: appliedCoupon?.code || null,
+      subtotal,
+      discount,
+      shippingFee: shipping,
+      totalAmount: total,
+      paymentMethod: paymentMethod === 'COD' ? 'Cash on Delivery' : 'Razorpay Online',
+    };
+
+    setSubmitting(true);
+    try {
+      if (paymentMethod === 'RAZORPAY' && razorpayEnabled) {
+        const rpOrder = await orderService.createRazorpayOrder(payload);
+        Alert.alert(
+          'Online Payment Initiated',
+          `Razorpay order ${rpOrder?.razorpayOrderId || ''} created. Complete verified online payment on the checkout gateway or choose COD.`
+        );
+        return;
+      }
+
+      const created = await orderService.createOrder(payload);
+      setAppliedCoupon(null);
+      await refreshCart();
+      Alert.alert('Order Confirmed', `Order #${created.orderNo} placed successfully!`, [
+        { text: 'View Orders', onPress: () => navigation.replace('Orders') },
+      ]);
+    } catch (err: any) {
+      Alert.alert('Checkout Failed', err?.message || 'Unable to place order.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={styles.cardHeader}>
+          <Text style={[styles.head, { color: colors.text }]}>Delivery Address</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Addresses')}>
+            <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>Manage</Text>
+          </TouchableOpacity>
+        </View>
+        {addresses.length === 0 ? (
+          <Button title="Add Delivery Address" onPress={() => navigation.navigate('Addresses')} variant="outline" size="sm" />
+        ) : (
+          addresses.map((addr) => {
+            const active = selectedAddress?.id === addr.id;
+            return (
+              <TouchableOpacity
+                key={addr.id}
+                onPress={() => setSelectedAddress(addr)}
+                style={[
+                  styles.addrOption,
+                  {
+                    borderColor: active ? colors.primary : colors.border,
+                    backgroundColor: active ? colors.primarySoft : colors.surfaceAlt,
+                  },
+                ]}
+              >
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>
+                  {addr.label} • {addr.fullName}
+                </Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
+                  {addr.street}, {addr.city}, {addr.state} - {addr.pincode}
+                </Text>
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.head, { color: colors.text }]}>Payment Method</Text>
+        <TouchableOpacity
+          onPress={() => setPaymentMethod('COD')}
+          style={[
+            styles.addrOption,
+            {
+              borderColor: paymentMethod === 'COD' ? colors.primary : colors.border,
+              backgroundColor: paymentMethod === 'COD' ? colors.primarySoft : colors.surfaceAlt,
+            },
+          ]}
+        >
+          <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>Cash on Delivery (COD)</Text>
+          <Text style={{ color: colors.textSubtle, fontSize: 11 }}>Pay upon delivery</Text>
+        </TouchableOpacity>
+
+        {razorpayEnabled ? (
+          <TouchableOpacity
+            onPress={() => setPaymentMethod('RAZORPAY')}
+            style={[
+              styles.addrOption,
+              {
+                borderColor: paymentMethod === 'RAZORPAY' ? colors.primary : colors.border,
+                backgroundColor: paymentMethod === 'RAZORPAY' ? colors.primarySoft : colors.surfaceAlt,
+              },
+            ]}
+          >
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>Razorpay Online (UPI / Card / Netbanking)</Text>
+            <Text style={{ color: colors.textSubtle, fontSize: 11 }}>Verified server-side payment</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.head, { color: colors.text }]}>Order Summary ({selectedItems.length})</Text>
+        {selectedItems.map((it) => (
+          <View key={it.id} style={styles.line}>
+            <Text style={{ color: colors.textMuted, flex: 1 }} numberOfLines={1}>
+              {it.name} × {it.quantity}
+            </Text>
+            <Text style={{ color: colors.text, fontWeight: '600' }}>
+              {formatCurrency(it.price * it.quantity, currency)}
+            </Text>
+          </View>
+        ))}
+        {discount > 0 ? (
+          <View style={styles.line}>
+            <Text style={{ color: colors.success }}>Coupon ({appliedCoupon?.code})</Text>
+            <Text style={{ color: colors.success, fontWeight: '700' }}>-{formatCurrency(discount, currency)}</Text>
+          </View>
+        ) : null}
+        <View style={styles.line}>
+          <Text style={{ color: colors.textMuted }}>GST (5%)</Text>
+          <Text style={{ color: colors.text }}>{formatCurrency(tax, currency)}</Text>
+        </View>
+        <View style={styles.line}>
+          <Text style={{ color: colors.textMuted }}>Shipping</Text>
+          <Text style={{ color: shipping === 0 ? colors.success : colors.text }}>
+            {shipping === 0 ? 'FREE' : formatCurrency(shipping, currency)}
+          </Text>
+        </View>
+        <View style={[styles.line, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 4 }]}>
+          <Text style={{ color: colors.text, fontWeight: '900', fontSize: 15 }}>Total</Text>
+          <Text style={{ color: colors.text, fontWeight: '900', fontSize: 16 }}>{formatCurrency(total, currency)}</Text>
+        </View>
+      </View>
+
+      <Button
+        title={paymentMethod === 'COD' ? `Place Order • ${formatCurrency(total, currency)}` : `Pay Online • ${formatCurrency(total, currency)}`}
+        onPress={placeOrder}
+        loading={submitting}
+        size="lg"
+      />
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: { padding: 14, gap: 12, paddingBottom: 36 },
+  card: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 8 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  head: { fontSize: 15, fontWeight: '800' },
+  addrOption: { padding: 12, borderRadius: 12, borderWidth: 1 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+});

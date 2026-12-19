@@ -6,6 +6,7 @@ import com.edcode.edkart.entity.Order;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.OrderServices;
+import com.edcode.edkart.services.RealtimeSyncService;
 import com.edcode.edkart.services.SellerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -26,12 +27,19 @@ public class OrderController {
     @Autowired
     private SellerService sellerService;
 
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
+
     @PostMapping
     public ResponseEntity<?> createOrder(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @RequestBody OrderRequestDto request) {
         User user = principal != null ? principal.getUser() : null;
         OrderCreated orderNo = orderServices.processOrder(user, request);
+        if (realtimeSyncService != null && user != null) {
+            realtimeSyncService.publishToUser(user.getId(), "ORDERS", "ORDER_CREATED");
+            realtimeSyncService.publishToUser(user.getId(), "CART", "ORDER_PLACED");
+        }
         return ResponseEntity.ok().body(orderNo);
     }
 
@@ -71,6 +79,9 @@ public class OrderController {
         String status = body.getOrDefault("status", "PROCESSING");
         if ("ADMIN".equalsIgnoreCase(principal.getRole())) {
             Order order = orderServices.updateOrderStatus(orderNo, status);
+            if (realtimeSyncService != null && order.getUser() != null) {
+                realtimeSyncService.publishToUser(order.getUser().getId(), "ORDERS", "STATUS_UPDATED");
+            }
             return ResponseEntity.ok().body(order);
         }
 
@@ -79,6 +90,9 @@ public class OrderController {
             sellerId = sellerService.getProfileByUserId(principal.getId()).getId();
         }
         Order order = sellerService.updateSellerOrderStatus(sellerId, orderNo, status);
+        if (realtimeSyncService != null && order.getUser() != null) {
+            realtimeSyncService.publishToUser(order.getUser().getId(), "ORDERS", "STATUS_UPDATED");
+        }
         return ResponseEntity.ok().body(order);
     }
 }

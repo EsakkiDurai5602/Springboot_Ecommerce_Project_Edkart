@@ -35,6 +35,15 @@ public class CartService {
     @Autowired
     private OrderPricingService orderPricingService;
 
+    @Autowired(required = false)
+    private RealtimeSyncService realtimeSyncService;
+
+    private void notifyCartSync(Long userId, String action) {
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishToUser(userId, "CART", action);
+        }
+    }
+
     @Transactional
     public Cart getOrCreateCart(Long userId) {
         return cartRepository.findByUserId(userId).orElseGet(() -> {
@@ -117,6 +126,7 @@ public class CartService {
 
         cart.setUpdatedAt(LocalDateTime.now());
         Cart saved = cartRepository.save(cart);
+        notifyCartSync(userId, "ITEM_ADDED");
         return convertToDto(saved);
     }
 
@@ -141,6 +151,7 @@ public class CartService {
 
         cart.setUpdatedAt(LocalDateTime.now());
         Cart saved = cartRepository.save(cart);
+        notifyCartSync(userId, "ITEM_UPDATED");
         return convertToDto(saved);
     }
 
@@ -154,6 +165,7 @@ public class CartService {
         item.setSelected(selected);
         cart.setUpdatedAt(LocalDateTime.now());
         Cart saved = cartRepository.save(cart);
+        notifyCartSync(userId, "SELECTION_UPDATED");
         return convertToDto(saved);
     }
 
@@ -165,6 +177,7 @@ public class CartService {
         }
         cart.setUpdatedAt(LocalDateTime.now());
         Cart saved = cartRepository.save(cart);
+        notifyCartSync(userId, "SELECTION_UPDATED");
         return convertToDto(saved);
     }
 
@@ -177,6 +190,7 @@ public class CartService {
         }
         cart.setUpdatedAt(LocalDateTime.now());
         Cart saved = cartRepository.save(cart);
+        notifyCartSync(userId, "ITEM_REMOVED");
         return convertToDto(saved);
     }
 
@@ -191,6 +205,7 @@ public class CartService {
         if (modified) {
             cart.setUpdatedAt(LocalDateTime.now());
             cartRepository.save(cart);
+            notifyCartSync(userId, "PURCHASED_REMOVED");
         }
     }
 
@@ -200,6 +215,7 @@ public class CartService {
         cart.getItems().clear();
         cart.setUpdatedAt(LocalDateTime.now());
         cartRepository.save(cart);
+        notifyCartSync(userId, "CLEARED");
     }
 
     public CartResponseDto convertToDto(Cart cart) {

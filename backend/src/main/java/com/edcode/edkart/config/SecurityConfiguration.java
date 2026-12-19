@@ -111,6 +111,9 @@ public class SecurityConfiguration {
                         // Internal Bridge for authorized MCP Server
                         .requestMatchers("/api/internal/**").permitAll()
 
+                        // Real-time WebSocket sync (JWT validated during handshake in WebSocketConfig)
+                        .requestMatchers("/ws/sync", "/ws/sync/**").permitAll()
+
                         // Delivery addresses & Razorpay payments - authenticated user only
                         .requestMatchers("/api/addresses/**").authenticated()
                         .requestMatchers("/api/payments/**").authenticated()
