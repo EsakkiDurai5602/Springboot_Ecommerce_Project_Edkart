@@ -1,51 +1,60 @@
 # EdKart E-Commerce Platform
 
-EdKart is a multi-category e-commerce web application built with a decoupled architecture separating core commerce functionality from AI assistance and Model Context Protocol (MCP) tooling.
+EdKart is a cross-platform, multi-category e-commerce application for **Web, Android, and iOS** built with a modular architecture that keeps core commerce completely independent from its AI assistant and tool server.
 
 ## Architecture Overview
 
-The repository is organized into three independent systems:
-
-- **Core E-Commerce Application (`frontend/` & `backend/`)**
-  - **Frontend (`frontend/`)**: React + Vite + Tailwind CSS storefront, selective shopping cart, checkout flow, customer order management, seller dashboard, and admin portal.
-  - **Backend (`backend/`)**: Spring Boot REST API handling authentication, product catalog & filtering, inventory, selective cart, coupons, seller discounts, payments, and order lifecycle. Runs independently even if AI or MCP services are offline.
-- **AI Shopping & Operations Assistant (`ai-service/`)**
-  - Standalone Python FastAPI service powering conversational product discovery, comparisons, cart assistance, and role-aware operations support via configurable LLM providers.
-- **MCP Server (`mcp-server/`)**
-  - Standalone Node.js Model Context Protocol server exposing structured, authenticated e-commerce tools backed exclusively by the main backend APIs.
+- **Web Application (`frontend/`)**: React + Vite + Tailwind CSS storefront with responsive customer, seller, and admin portals.
+- **Mobile Application (`frontend-mobile/`)**: React Native + TypeScript (Expo SDK 58) native app for Android and iOS sharing the same backend, authentication, cart, wishlist, orders, and AI assistant.
+- **Core Backend (`backend/`)**: Spring Boot REST API with MySQL, JWT authentication, role-based access control, payment verification, and WebSocket live sync. Core shopping works even if AI or tool services are unavailable.
+- **AI Assistant Service (`ai-service/`)**: Standalone Python FastAPI service powering conversational product discovery, wishlist/cart actions, checkout redirects, and role-scoped seller/admin operations.
+- **Tool Server (`mcp-server/`)**: Standalone Node.js Model Context Protocol (MCP) server exposing validated, role-scoped commerce tools backed exclusively by the main backend APIs.
 
 ## Key Features
 
-- Multi-category product catalog with search, filtering, ratings, reviews, and seller discounts
-- Selective shopping cart (`Select All`, individual selection, stock & price validation) and platform coupons
-- Customer checkout with online payments and Cash on Delivery (COD), order tracking, cancellations, and returns
-- Role-based dashboards for Customers, Sellers, and Admins with cross-tab live synchronization
-- Movable AI assistant UI decoupled from core commerce operations
+- **Cross-Platform Real-Time Sync**: Cart, wishlist, orders, catalog updates, discounts, and coupons sync live across Web, Android, and iOS.
+- **Smart Shopping & Selective Cart**: Multi-category catalog with search, filters, ratings, reviews, persistent wishlist (**Move/Copy to Cart** & direct checkout), selective checkout, and promo coupons.
+- **Secure Checkout & Payments**: Server-verified pricing and stock, Razorpay online payments (UPI, Cards, Netbanking) with in-app mobile checkout, and Cash on Delivery (COD).
+- **Order Lifecycle & After-Sales**: Order tracking, cancellations, 7-day returns, and refund case management.
+- **Seller & Admin Portals**: Inventory/stock management, multi-image product publishing, seller discounts, platform coupons, sales analytics, and full role-scoped AI operations support.
+- **Resilient UX**: Duplicate-request guards, rapid-click protection, structured error handling, and shared chat history across devices.
 
 ## Repository Structure
 
 ```text
 .
-├── frontend/          # React + Vite storefront & dashboards
+├── frontend/          # React + Vite web app
+├── frontend-mobile/   # React Native (Expo) Android & iOS app
 ├── backend/           # Spring Boot core e-commerce API
-├── ai-service/        # FastAPI AI assistant & MCP client
-├── mcp-server/        # Node.js Model Context Protocol server
+├── ai-service/        # FastAPI conversational AI service
+├── mcp-server/        # Node.js MCP tool server
 ├── docker-compose.yml # Multi-service container setup
-└── .env.example       # Template for required environment variables
+└── .env.example       # Environment variable template
 ```
 
 ## Quick Start
 
-1. Create a `.env` file from `.env.example` (and service-specific `.env.example` files if running services standalone) and configure your secrets and database credentials locally.
-2. Start the stack with Docker Compose:
+### Web, Backend & Supporting Services
+1. Copy `.env.example` to `.env` and configure your database and service secrets locally.
+2. Start the stack:
 
 ```bash
 docker compose up -d --build
 ```
 
+### Mobile App (Android / iOS)
+```bash
+cd frontend-mobile
+npm install
+npx expo start --clear
+```
+
+Android APKs can also be built and downloaded from **GitHub Actions → Build EdKart Android APK**.
+
 ## Running Tests
 
-- **Backend**: `cd backend && ./mvnw test` (or `mvnw.cmd test` on Windows)
-- **Frontend**: `cd frontend && npm test && npm run build`
+- **Backend**: `cd backend && ./mvnw test` (or `.\mvnw.cmd test` on Windows)
+- **Web Frontend**: `cd frontend && npm test && npm run build`
+- **Mobile App**: `cd frontend-mobile && npm run typecheck`
 - **AI Service**: `cd ai-service && pytest -v tests`
 - **MCP Server**: `cd mcp-server && npm test`
