@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { authService } from '../../services/authService';
@@ -100,6 +101,14 @@ export const RegisterScreen: React.FC<{ navigation: any }> = () => {
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.brandRow}>
+          <Image
+            source={require('../../../assets/icon.png')}
+            style={styles.logo}
+            contentFit="cover"
+          />
+          <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
+        </View>
         <Text style={[styles.title, { color: colors.text }]}>Create Account</Text>
         <Text style={[styles.subtitle, { color: colors.textSubtle }]}>
           One account across EdKart Web, Android, and iOS.
@@ -157,6 +166,9 @@ export const RegisterScreen: React.FC<{ navigation: any }> = () => {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  logo: { width: 38, height: 38, borderRadius: 11 },
+  brand: { fontSize: 24, fontWeight: '900' },
   title: { fontSize: 24, fontWeight: '900' },
   subtitle: { fontSize: 13, marginTop: 6, marginBottom: 18 },
   card: { padding: 18, borderRadius: 20, borderWidth: 1 },

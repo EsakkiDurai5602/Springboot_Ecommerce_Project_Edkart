@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
@@ -90,7 +91,14 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topRow}>
-          <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
+          <View style={styles.brandRow}>
+            <Image
+              source={require('../../../assets/icon.png')}
+              style={styles.logo}
+              contentFit="cover"
+            />
+            <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
+          </View>
           <ThemeToggle />
         </View>
 
@@ -141,6 +149,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 38, height: 38, borderRadius: 11 },
   brand: { fontSize: 24, fontWeight: '900' },
   title: { fontSize: 26, fontWeight: '900' },
   subtitle: { fontSize: 13, marginTop: 6, marginBottom: 18, lineHeight: 19 },

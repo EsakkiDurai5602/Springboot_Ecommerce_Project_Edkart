@@ -9,9 +9,11 @@ export const SignedOutPage = () => {
     <div className="max-w-lg w-full mx-auto px-4 py-14 sm:py-20">
       <Card variant="elevated" className="border-slate-200/80 dark:border-slate-800 shadow-fintech-lg">
         <CardBody className="p-7 sm:p-9 text-center space-y-6">
-          <div className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-indigo-500/25">
-            <LogOut className="w-7 h-7" />
-          </div>
+          <img
+            src="/assets/edkart-logo.png"
+            alt="EdKart"
+            className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-indigo-500/25"
+          />
 
           <div className="space-y-2">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">

@@ -112,9 +112,11 @@ export const RegisterPage = () => {
       <Card variant="elevated" className="border-slate-200/80 dark:border-slate-800 shadow-fintech-lg">
         <CardBody className="p-7 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-indigo-500/25">
-              <ShoppingBag className="w-6 h-6" />
-            </div>
+            <img
+              src="/assets/edkart-logo.png"
+              alt="EdKart"
+              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-indigo-500/25"
+            />
             <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               {step === 1 ? 'Create Verified Account' : 'Verify Your Email'}
             </h2>
