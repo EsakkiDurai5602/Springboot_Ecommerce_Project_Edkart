@@ -1,15 +1,55 @@
 import { apiClient } from '../api/client';
 import { CouponValidationResult, DeliveryAddress, Order } from '../types';
 
+function normalizeOrderItem(raw: any) {
+  const imageUrl =
+    raw?.imageUrl ||
+    raw?.image ||
+    raw?.product?.images?.[0]?.url ||
+    raw?.product?.imageUrl ||
+    undefined;
+  return {
+    id: Number(raw?.id || 0),
+    productId: raw?.productId ?? raw?.product?.id,
+    name: String(raw?.name || raw?.productName || raw?.product?.name || 'Product'),
+    quantity: Number(raw?.quantity || 1),
+    price: Number(raw?.price ?? raw?.unitPrice ?? raw?.product?.price ?? 0),
+    imageUrl,
+    status: String(raw?.fulfillmentStatus || raw?.status || 'PROCESSING').toUpperCase(),
+    fulfillmentStatus: String(raw?.fulfillmentStatus || raw?.status || 'PROCESSING').toUpperCase(),
+  };
+}
+
+function normalizeOrder(raw: any): Order {
+  const rawItems = Array.isArray(raw?.orderItem)
+    ? raw.orderItem
+    : Array.isArray(raw?.items)
+      ? raw.items
+      : [];
+  const status = String(raw?.orderStatus || raw?.status || 'PROCESSING').toUpperCase();
+  const orderNo = String(raw?.orderNo || raw?.orderNumber || raw?.id || '');
+  return {
+    ...raw,
+    orderNo,
+    orderNumber: orderNo,
+    status,
+    orderStatus: status,
+    createdAt: raw?.createdAt || raw?.orderDate,
+    orderDate: raw?.orderDate || raw?.createdAt,
+    totalAmount: Number(raw?.totalAmount ?? raw?.total ?? 0),
+    items: rawItems.map(normalizeOrderItem),
+  };
+}
+
 export const orderService = {
   async getMyOrders(): Promise<Order[]> {
-    const res = await apiClient.get<Order[]>('/orders/my-orders');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await apiClient.get<any[]>('/orders/my-orders');
+    return Array.isArray(res.data) ? res.data.map(normalizeOrder) : [];
   },
 
   async getOrderByNo(orderNo: string): Promise<Order> {
-    const res = await apiClient.get<Order>(`/orders/${encodeURIComponent(orderNo)}`);
-    return res.data;
+    const res = await apiClient.get<any>(`/orders/${encodeURIComponent(orderNo)}`);
+    return normalizeOrder(res.data);
   },
 
   async createOrder(payload: unknown): Promise<{ orderNo: string }> {

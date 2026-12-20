@@ -129,12 +129,15 @@ export interface OrderItem {
   price: number;
   imageUrl?: string;
   status?: string;
+  fulfillmentStatus?: string;
 }
 
 export interface Order {
   id?: number;
   orderNo: string;
+  orderNumber?: string;
   status: string;
+  orderStatus?: string;
   paymentStatus?: string;
   paymentMethod?: string;
   totalAmount: number;
@@ -144,7 +147,9 @@ export interface Order {
   shippingFee?: number;
   couponCode?: string;
   createdAt?: string;
+  orderDate?: string;
   items?: OrderItem[];
+  orderItem?: OrderItem[];
   shippingAddress?: DeliveryAddress;
 }
 

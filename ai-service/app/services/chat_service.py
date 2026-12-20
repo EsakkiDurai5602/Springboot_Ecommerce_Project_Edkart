@@ -1518,20 +1518,43 @@ class ChatOrchestrationService:
                         suggested,
                     )
                 if len(eligible_orders) > 1 and not ctx.order_no:
-                    order_list = ", ".join(o.get("orderNo") for o, _ in eligible_orders[:5])
+                    total_items = sum(len(items) for _, items in eligible_orders)
+                    orders_payload = [
+                        {
+                            "orderNo": o.get("orderNo"),
+                            "items": [
+                                {"orderItemId": int(it["id"]), "quantity": int(it.get("quantity") or 1)}
+                                for it in items
+                                if it.get("id")
+                            ],
+                        }
+                        for o, items in eligible_orders
+                    ]
+                    phrase = "return all products" if case_type == "RETURN" else "cancel all products"
+                    action = PendingAction(
+                        action_type="USER_BULK_AFTER_SALES",
+                        tool_name="customer_tools.request_after_sales_case",
+                        summary=f"Submit {case_type.lower()} request for all {total_items} eligible item(s) across {len(eligible_orders)} order(s).",
+                        payload={"case_type": case_type, "orders": orders_payload},
+                        required_phrase=phrase,
+                        extra_phrases={
+                            f"{case_type.lower()} all orders",
+                            f"{case_type.lower()} all",
+                            f"{case_type.lower()} all items",
+                        },
+                        risk_reason=f"This submits a {case_type.lower()} request for every eligible product across all your orders at once.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
                     return (
-                        "customer_tools.get_my_orders",
+                        "customer_tools.request_after_sales_case",
                         {
                             "status": "CONFIRMATION_REQUIRED",
-                            "message": (
-                                f"You have multiple orders eligible for {case_type.lower()}: {order_list}. "
-                                f"Please specify the order number (for example: 'Cancel all products in {eligible_orders[0][0].get('orderNo')}')."
-                            ),
+                            "prompt_markdown": confirmation_guard.format_prompt(action),
                             "orders": [o for o, _ in eligible_orders[:5]],
                         },
                         None,
                         response_style,
-                        suggested,
+                        [phrase, "okey", "cancel"],
                     )
                 target_order, target_items = eligible_orders[0]
             else:
@@ -1941,6 +1964,38 @@ class ChatOrchestrationService:
             tool_data = await seller_tools.receive_my_return(
                 p["seller_id"], p["case_id"], confirmed=True, user_jwt=user.raw_token
             )
+        elif action.action_type == "USER_BULK_AFTER_SALES":
+            response_style = "ORDER_SUPPORT"
+            case_type = p["case_type"]
+            submitted_cases = []
+            errors = []
+            for entry in p["orders"]:
+                order_no = entry.get("orderNo")
+                items = entry.get("items") or []
+                if not order_no or not items:
+                    continue
+                res = await customer_tools.request_after_sales_case(
+                    user_id=user.user_id,
+                    order_no=order_no,
+                    case_type=case_type,
+                    reason_code="CUSTOMER_REQUEST",
+                    customer_note=f"Bulk {case_type.lower()} requested via AI assistant",
+                    items=items,
+                    confirmed=True,
+                    user_jwt=user.raw_token,
+                )
+                if res.get("status") == "SUCCESS":
+                    submitted_cases.extend(res.get("cases") or [])
+                else:
+                    errors.append(f"{order_no}: {res.get('message', 'failed')}")
+            tool_data = {
+                "status": "SUCCESS" if submitted_cases else "ERROR",
+                "case_type": case_type,
+                "cases_count": len(submitted_cases),
+                "cases": submitted_cases,
+                "errors": errors,
+            }
+            ui_data = {"after_sales_cases": submitted_cases} if submitted_cases else None
         else:
             tool_data = {"status": "ERROR", "message": "Unsupported confirmed action."}
 

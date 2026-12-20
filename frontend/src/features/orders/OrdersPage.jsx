@@ -224,6 +224,15 @@ export const OrdersPage = () => {
                   <p className="font-semibold text-slate-700 dark:text-slate-300">{formatDateTime(ord.orderDate)}</p>
                 </div>
 
+                <div className="space-y-1 sm:text-center">
+                  <span className="text-[10px] uppercase font-bold text-slate-400">Products</span>
+                  <p className="font-semibold text-slate-700 dark:text-slate-300">
+                    {(ord.items || []).length} {(ord.items || []).length === 1 ? 'product' : 'products'} (
+                    {(ord.items || []).reduce((sum, it) => sum + Number(it.quantity || 1), 0)}{' '}
+                    {(ord.items || []).reduce((sum, it) => sum + Number(it.quantity || 1), 0) === 1 ? 'unit' : 'units'})
+                  </p>
+                </div>
+
                 <div className="space-y-1 sm:text-right">
                   <span className="text-[10px] uppercase font-bold text-slate-400">Order Total</span>
                   <p className="font-mono font-black text-sm text-brand-600 dark:text-amber-400">
