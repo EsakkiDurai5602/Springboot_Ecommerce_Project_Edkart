@@ -25,7 +25,43 @@ export const aiService = {
   },
 };
 
+function normalizePortalOrderItem(raw: any) {
+  return {
+    id: Number(raw?.id || 0),
+    productId: raw?.productId ?? raw?.product?.id,
+    name: String(raw?.name || raw?.productName || raw?.product?.name || 'Product'),
+    quantity: Number(raw?.quantity || 1),
+    price: Number(raw?.price ?? raw?.unitPrice ?? raw?.product?.price ?? 0),
+    imageUrl: raw?.imageUrl || raw?.image || raw?.product?.images?.[0]?.url || raw?.product?.imageUrl,
+    fulfillmentStatus: String(raw?.fulfillmentStatus || raw?.status || 'PROCESSING').toUpperCase(),
+  };
+}
+
+function normalizePortalOrder(raw: any) {
+  const rawItems = Array.isArray(raw?.orderItem)
+    ? raw.orderItem
+    : Array.isArray(raw?.items)
+      ? raw.items
+      : [];
+  const orderNo = String(raw?.orderNo || raw?.orderNumber || raw?.id || '');
+  const status = String(raw?.orderStatus || raw?.status || 'PROCESSING').toUpperCase();
+  return {
+    ...raw,
+    orderNo,
+    orderNumber: orderNo,
+    status,
+    orderStatus: status,
+    createdAt: raw?.createdAt || raw?.orderDate,
+    totalAmount: Number(raw?.totalAmount ?? raw?.total ?? 0),
+    items: rawItems.map(normalizePortalOrderItem),
+  };
+}
+
 export const sellerService = {
+  async getProfile() {
+    const res = await apiClient.get('/seller/profile');
+    return res.data;
+  },
   async getAnalytics(period = 'ALL_TIME') {
     const res = await apiClient.get('/seller/analytics', { params: { period } });
     return res.data;
@@ -34,21 +70,57 @@ export const sellerService = {
     const res = await apiClient.get('/seller/products');
     return Array.isArray(res.data) ? res.data : [];
   },
-  async getLowStock() {
-    const res = await apiClient.get('/seller/inventory/low-stock');
+  async getLowStock(threshold = 10) {
+    const res = await apiClient.get('/seller/inventory/low-stock', { params: { threshold } });
     return Array.isArray(res.data) ? res.data : [];
+  },
+  async createProduct(payload: any) {
+    const res = await apiClient.post('/seller/products', payload);
+    return res.data;
   },
   async updateStock(productId: number, stock: number) {
     const res = await apiClient.put(`/seller/products/${productId}/stock`, { stock });
     return res.data;
   },
+  async deleteProduct(productId: number) {
+    const res = await apiClient.delete(`/seller/products/${productId}`);
+    return res.data;
+  },
   async getOrders() {
     const res = await apiClient.get('/seller/orders');
+    return Array.isArray(res.data) ? res.data.map(normalizePortalOrder) : [];
+  },
+  async updateOrderStatus(orderNo: string, status: 'SHIPPED' | 'DELIVERED') {
+    const res = await apiClient.put(`/seller/orders/${encodeURIComponent(orderNo)}/status`, { status });
+    return normalizePortalOrder(res.data);
+  },
+  async confirmCodCollection(orderNo: string) {
+    const res = await apiClient.post(`/seller/orders/${encodeURIComponent(orderNo)}/collect-cod`);
+    return normalizePortalOrder(res.data);
+  },
+  async getAfterSales() {
+    const res = await apiClient.get('/seller/after-sales');
     return Array.isArray(res.data) ? res.data : [];
   },
-  async getDiscounts() {
-    const res = await apiClient.get('/seller/discounts');
+  async decideAfterSales(caseId: number, decision: 'APPROVE' | 'REJECT', sellerNote = '') {
+    const res = await apiClient.put(`/seller/after-sales/${caseId}/decision`, { decision, sellerNote });
+    return res.data;
+  },
+  async receiveReturn(caseId: number, sellerNote = '') {
+    const res = await apiClient.put(`/seller/after-sales/${caseId}/received`, { sellerNote });
+    return res.data;
+  },
+  async getDiscounts(status?: string) {
+    const res = await apiClient.get('/seller/discounts', { params: status ? { status } : undefined });
     return Array.isArray(res.data) ? res.data : [];
+  },
+  async createDiscount(payload: any) {
+    const res = await apiClient.post('/seller/discounts', payload);
+    return res.data;
+  },
+  async deactivateDiscount(discountId: number) {
+    const res = await apiClient.delete(`/seller/discounts/${discountId}`);
+    return res.data;
   },
 };
 
@@ -59,11 +131,18 @@ export const adminService = {
   },
   async getOrders() {
     const res = await apiClient.get('/orders');
-    return Array.isArray(res.data) ? res.data : [];
+    return Array.isArray(res.data) ? res.data.map(normalizePortalOrder) : [];
   },
   async getCoupons() {
     const res = await apiClient.get('/admin/coupons');
     return Array.isArray(res.data) ? res.data : [];
+  },
+  async createCoupon(dto: any) {
+    const res = await apiClient.post('/admin/coupons', dto);
+    return res.data;
+  },
+  async deleteCoupon(id: number) {
+    await apiClient.delete(`/admin/coupons/${id}`);
   },
   async getAfterSales() {
     const res = await apiClient.get('/admin/after-sales');
