@@ -202,6 +202,83 @@ class ChatOrchestrationService:
             elif intent == "SELLER_DISCOUNTS":
                 tool_executed = "seller_tools.get_my_discounts"
                 tool_data = await seller_tools.get_my_discounts(sid, user_jwt=user.raw_token)
+            elif intent == "SELLER_CREATE_DISCOUNT":
+                tool_executed = "seller_tools.create_my_discount"
+                from datetime import datetime, timedelta, timezone
+                lower_msg = message.lower()
+                pct_m = re.search(r"(\d+(?:\.\d+)?)\s*%", lower_msg)
+                fixed_m = re.search(r"(?:₹|rs\.?|inr|flat)\s*(\d+(?:\.\d+)?)", lower_msg)
+                days_m = re.search(r"for\s+(\d+)\s*days?", lower_msg)
+                if not pct_m and not fixed_m:
+                    tool_data = {
+                        "status": "MISSING_FIELDS",
+                        "message": "Please specify the discount value (e.g., 'give 10% discount to all products' or 'give ₹500 off on product 1 for 7 days').",
+                    }
+                else:
+                    discount_type = "PERCENTAGE" if pct_m else "FIXED"
+                    discount_value = float(pct_m.group(1) if pct_m else fixed_m.group(1))
+                    if discount_type == "PERCENTAGE" and (discount_value <= 0 or discount_value > 90):
+                        tool_data = {"status": "ERROR", "message": "Percentage discount must be between 1% and 90%."}
+                    else:
+                        products_res = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                        seller_prods = products_res.get("products") or []
+                        if not seller_prods:
+                            tool_data = {"status": "ERROR", "message": "No products found in your store to apply the discount to."}
+                        else:
+                            if re.search(r"\ball\b", lower_msg):
+                                target_ids = [int(p["id"]) for p in seller_prods]
+                            else:
+                                target_ids = []
+                                for idx_m in re.finditer(r"product\s*#?(\d+)", lower_msg):
+                                    idx_num = int(idx_m.group(1))
+                                    if 1 <= idx_num <= len(seller_prods):
+                                        target_ids.append(int(seller_prods[idx_num - 1]["id"]))
+                                for p in seller_prods:
+                                    if p.get("name", "").lower() in lower_msg:
+                                        target_ids.append(int(p["id"]))
+                                target_ids = list(dict.fromkeys(target_ids))
+
+                            if not target_ids:
+                                tool_data = {
+                                    "status": "MISSING_FIELDS",
+                                    "message": "Please specify which products should receive the discount (e.g., 'all products' or 'product 1').",
+                                    "available_products": [{"number": i + 1, "id": p.get("id"), "name": p.get("name")} for i, p in enumerate(seller_prods)],
+                                }
+                            else:
+                                duration_days = int(days_m.group(1)) if days_m else 30
+                                start_dt = datetime.now(timezone.utc)
+                                end_dt = start_dt + timedelta(days=max(1, min(365, duration_days)))
+                                promo_label = f"{int(discount_value) if discount_value.is_integer() else discount_value}{'%' if discount_type == 'PERCENTAGE' else ' INR'} Store Discount"
+                                tool_data = await seller_tools.create_my_discount(
+                                    seller_id=sid,
+                                    product_ids=target_ids,
+                                    name=promo_label,
+                                    discount_type=discount_type,
+                                    discount_value=discount_value,
+                                    start_date=start_dt.strftime("%Y-%m-%dT%H:%M:%S"),
+                                    end_date=end_dt.strftime("%Y-%m-%dT%H:%M:%S"),
+                                    active=True,
+                                    confirmed=True,
+                                    user_jwt=user.raw_token,
+                                )
+                                if tool_data.get("status") == "SUCCESS":
+                                    refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                                    ui_data = {
+                                        "products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]],
+                                        "discounts": tool_data.get("discounts") or [],
+                                    }
+            elif intent == "SELLER_DEACTIVATE_DISCOUNT":
+                tool_executed = "seller_tools.deactivate_my_discount"
+                disc_m = re.search(r"(?:discount\s*#?|#)(\d+)", message.lower())
+                if not disc_m:
+                    disc_res = await seller_tools.get_my_discounts(sid, user_jwt=user.raw_token)
+                    tool_data = {
+                        "status": "MISSING_FIELDS",
+                        "message": "Please specify the discount ID to deactivate (e.g., 'deactivate discount #5').",
+                        "discounts": disc_res.get("discounts") or [],
+                    }
+                else:
+                    tool_data = await seller_tools.deactivate_my_discount(sid, int(disc_m.group(1)), confirmed=True, user_jwt=user.raw_token)
             elif intent == "SELLER_PRODUCTS":
                 tool_executed = "seller_tools.get_my_products"
                 tool_data = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)

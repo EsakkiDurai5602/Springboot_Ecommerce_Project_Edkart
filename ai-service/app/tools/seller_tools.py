@@ -223,5 +223,53 @@ class SellerTools:
                 return {"status": "ERROR", "message": e.user_message}
         return {"status": "ERROR", "message": "Return receive service is currently unavailable."}
 
+    async def create_my_discount(
+        self,
+        seller_id: int,
+        product_ids: list,
+        name: str,
+        discount_type: str,
+        discount_value: float,
+        start_date: str,
+        end_date: str,
+        active: bool = True,
+        confirmed: bool = True,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "create_product_discount",
+                    {
+                        "sellerId": seller_id,
+                        "productIds": product_ids,
+                        "name": name,
+                        "discountType": discount_type,
+                        "discountValue": discount_value,
+                        "startDate": start_date,
+                        "endDate": end_date,
+                        "active": active,
+                        "confirmed": confirmed,
+                    },
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Discount creation service is currently unavailable."}
+
+    async def deactivate_my_discount(
+        self, seller_id: int, discount_id: int, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "deactivate_product_discount",
+                    {"sellerId": seller_id, "discountId": discount_id, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Discount deactivation service is currently unavailable."}
+
 
 seller_tools = SellerTools()

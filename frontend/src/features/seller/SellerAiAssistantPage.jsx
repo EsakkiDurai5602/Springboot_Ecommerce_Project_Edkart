@@ -10,6 +10,9 @@ import {
   ArrowRight,
   RefreshCw,
   ShoppingBag,
+  History,
+  Plus,
+  X,
 } from 'lucide-react';
 import { aiService } from '../../services/aiService';
 import { useAuth } from '../../context/AuthContext';
@@ -30,6 +33,9 @@ export const SellerAiAssistantPage = () => {
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [conversations, setConversations] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const messagesEndRef = useRef(null);
 
   const sellerSuggestions = [
@@ -68,9 +74,9 @@ export const SellerAiAssistantPage = () => {
       if (res.conversation_id) setConversationId(res.conversation_id);
 
       if (res.tool_executed && /seller_tools\./.test(res.tool_executed)) {
-        if (/(?:update_my_stock|discount)/.test(res.tool_executed)) {
+        if (/(?:stock|product|discount)/.test(res.tool_executed)) {
           emitLiveSync([SYNC_TOPICS.PRODUCTS, SYNC_TOPICS.DISCOUNTS]);
-        } else if (/(?:orders|after_sales)/.test(res.tool_executed)) {
+        } else if (/(?:order|after_sales|return)/.test(res.tool_executed)) {
           emitLiveSync([SYNC_TOPICS.ORDERS]);
         }
       }
@@ -101,8 +107,71 @@ export const SellerAiAssistantPage = () => {
     }
   };
 
+  const handleNewChat = () => {
+    setMessages([
+      {
+        id: 'cleared_' + Date.now(),
+        role: 'assistant',
+        content: 'New session started. What seller operations would you like to manage?',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+    setConversationId(null);
+    setShowHistory(false);
+  };
+
+  const loadConversations = async () => {
+    setLoadingHistory(true);
+    try {
+      const list = await aiService.getConversations();
+      setConversations(Array.isArray(list) ? list : list?.conversations || []);
+    } catch {
+      setConversations([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const toggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    if (next) loadConversations();
+  };
+
+  const handleLoadConversation = async (id) => {
+    try {
+      const detail = await aiService.getConversation(id);
+      const loaded = (detail?.messages || []).map((m, idx) => ({
+        id: m.id || `${id}_${idx}`,
+        role: m.role,
+        content: m.content,
+        data: m.data,
+        tool_executed: m.tool_executed,
+        timestamp: m.created_at
+          ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '',
+      }));
+      if (loaded.length > 0) setMessages(loaded);
+      setConversationId(id);
+      setShowHistory(false);
+    } catch {
+      // Keep current chat visible if loading fails
+    }
+  };
+
+  const handleDeleteConversation = async (e, id) => {
+    e.stopPropagation();
+    try {
+      await aiService.deleteConversation(id);
+      setConversations((prev) => prev.filter((c) => (c.conversation_id || c.id) !== id));
+      if (conversationId === id) handleNewChat();
+    } catch {
+      // Ignore transient delete error
+    }
+  };
+
   return (
-    <div className="h-[calc(100vh-10rem)] flex flex-col rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div className="h-[calc(100vh-10rem)] flex flex-col rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden relative">
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
         <div className="flex items-center gap-3">
@@ -120,24 +189,80 @@ export const SellerAiAssistantPage = () => {
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            setMessages([
-              {
-                id: 'cleared',
-                role: 'assistant',
-                content: 'Chat session reset. What seller operations would you like to query?',
-                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              },
-            ]);
-            setConversationId(null);
-          }}
-          className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          title="Reset Session"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={toggleHistory}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+              showHistory
+                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+            title="View Chat History"
+          >
+            <History className="w-4 h-4" />
+            <span className="hidden sm:inline">History</span>
+          </button>
+          <button
+            onClick={handleNewChat}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+            title="New Chat"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="hidden sm:inline">New</span>
+          </button>
+        </div>
       </div>
+
+      {/* Saved Chat History Panel */}
+      {showHistory && (
+        <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 max-h-64 overflow-y-auto p-4 space-y-2">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Saved Seller Chat History</span>
+            <button onClick={() => setShowHistory(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {loadingHistory ? (
+            <p className="text-xs text-slate-500 py-3">Loading saved conversations…</p>
+          ) : conversations.length === 0 ? (
+            <p className="text-xs text-slate-500 py-3">No saved conversations yet. Send a message to start saving history.</p>
+          ) : (
+            conversations.map((conv) => {
+              const cid = conv.conversation_id || conv.id;
+              const isActive = cid === conversationId;
+              return (
+                <div
+                  key={cid}
+                  onClick={() => handleLoadConversation(cid)}
+                  className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                    isActive
+                      ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/50'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      {conv.title || conv.last_message || conv.preview || 'Seller Conversation'}
+                    </p>
+                    {(conv.updated_at || conv.created_at) && (
+                      <p className="text-[10px] text-slate-400">
+                        {new Date(conv.updated_at || conv.created_at).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={(e) => handleDeleteConversation(e, cid)}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                    title="Delete conversation"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">

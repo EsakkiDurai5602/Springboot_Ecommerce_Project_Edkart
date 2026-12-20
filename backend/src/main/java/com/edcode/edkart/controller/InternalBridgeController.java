@@ -499,8 +499,13 @@ public class InternalBridgeController {
             @PathVariable Long sellerId,
             @Valid @RequestBody SellerDiscountRequestDto request) {
         validateInternalToken(token);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(discountService.createSellerDiscounts(sellerId, request));
+        List<ProductDiscountDto> created = discountService.createSellerDiscounts(sellerId, request);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("DISCOUNTS", "SELLER_DISCOUNT_CREATED");
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_DISCOUNT_CREATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_DISCOUNT_CREATED");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/sellers/{sellerId}/discounts/{discountId}")
@@ -510,7 +515,13 @@ public class InternalBridgeController {
             @PathVariable Long discountId,
             @Valid @RequestBody SellerDiscountRequestDto request) {
         validateInternalToken(token);
-        return ResponseEntity.ok(discountService.updateSellerDiscount(sellerId, discountId, request));
+        ProductDiscountDto updated = discountService.updateSellerDiscount(sellerId, discountId, request);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("DISCOUNTS", "SELLER_DISCOUNT_UPDATED");
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_DISCOUNT_UPDATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_DISCOUNT_UPDATED");
+        }
+        return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/sellers/{sellerId}/discounts/{discountId}")
@@ -519,7 +530,13 @@ public class InternalBridgeController {
             @PathVariable Long sellerId,
             @PathVariable Long discountId) {
         validateInternalToken(token);
-        return ResponseEntity.ok(discountService.deactivateSellerDiscount(sellerId, discountId));
+        ProductDiscountDto deactivated = discountService.deactivateSellerDiscount(sellerId, discountId);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("DISCOUNTS", "SELLER_DISCOUNT_DEACTIVATED");
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_DISCOUNT_DEACTIVATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_DISCOUNT_DEACTIVATED");
+        }
+        return ResponseEntity.ok(deactivated);
     }
 
     // =========================================================================

@@ -80,6 +80,10 @@ class IntentClassifier:
         if role == "SELLER" or (role == "ADMIN" and has_seller_profile):
             if any(k in text for k in ["store profile", "my profile", "business name", "verification status", "seller profile"]):
                 return "SELLER_PROFILE"
+            if re.search(r"\b(?:disable|remove|deactivate|stop|end|delete)\b.*\bdiscount", text):
+                return "SELLER_DEACTIVATE_DISCOUNT"
+            if re.search(r"\b(?:give|apply|create|add|set|offer|put)\b.*\b(?:\d+\s*%|discount|off)\b", text):
+                return "SELLER_CREATE_DISCOUNT"
             if any(k in text for k in ["my discounts", "active discounts", "promotions", "seller discounts", "discount history"]):
                 return "SELLER_DISCOUNTS"
             if re.search(r"\b(?:approve|reject|decline|accept|deny)\b.*\b(?:return|cancel|cancellation|refund|case)\b|\b(?:mark|set)\b.*\breturn\b.*\breceived\b", text):
