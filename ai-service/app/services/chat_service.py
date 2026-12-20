@@ -16,6 +16,12 @@ from app.providers.base import (
 from app.providers.factory import get_llm_provider
 from app.schemas.chat import ChatResponse
 from app.services.context_manager import CATEGORY_KEYWORDS, ExtractedContext, context_manager
+from app.services.confirmation_guard import (
+    PendingAction,
+    confirmation_guard,
+    evaluate_discount_risk,
+    evaluate_stock_risk,
+)
 from app.services.conversation_manager import ConversationManager, conversation_manager
 from app.services.guardrails import guardrail_service
 from app.services.intent_classifier import intent_classifier
@@ -99,6 +105,54 @@ class ChatOrchestrationService:
                 suggested_queries=self._default_suggestions(user.role),
             )
 
+        # 1.5 One-time confirmation gate for sensitive/destructive actions
+        pending = confirmation_guard.get_pending(user.user_id, conv_id)
+        if pending is not None:
+            if pending.matches_cancellation(message):
+                confirmation_guard.clear_pending(user.user_id, conv_id)
+                cancel_reply = f"Cancelled: **{pending.summary}** was **not** executed. No changes were made."
+                self.conv_manager.add_message(conv_id, user.user_id, "user", message)
+                self.conv_manager.add_message(conv_id, user.user_id, "assistant", cancel_reply, tool_executed="confirmation_cancelled")
+                return ChatResponse(
+                    conversation_id=conv_id,
+                    response=cancel_reply,
+                    intent="CONFIRMATION_CANCELLED",
+                    user_role=user.role,
+                    tool_executed="confirmation_cancelled",
+                    suggested_queries=self._default_suggestions(user.role),
+                )
+            if pending.matches_confirmation(message):
+                consumed = confirmation_guard.pop_pending(user.user_id, conv_id)
+                if consumed is not None:
+                    tool_executed, tool_data, ui_data, response_style, suggested = await self._execute_confirmed_action(
+                        user=user,
+                        action=consumed,
+                    )
+                    answer = await self._generate_response(
+                        user=user,
+                        message=f"Confirmed: {consumed.summary}",
+                        intent=consumed.action_type,
+                        response_style=response_style,
+                        tool_data=tool_data,
+                        history=self.conv_manager.get_recent_history(conv_id, user.user_id, limit=6),
+                    )
+                    self.conv_manager.add_message(conv_id, user.user_id, "user", message)
+                    self.conv_manager.add_message(
+                        conv_id, user.user_id, "assistant", answer, tool_executed=tool_executed, data=ui_data
+                    )
+                    return ChatResponse(
+                        conversation_id=conv_id,
+                        response=answer,
+                        intent=consumed.action_type,
+                        user_role=user.role,
+                        tool_executed=tool_executed,
+                        data=ui_data,
+                        suggested_queries=suggested,
+                    )
+            else:
+                # User moved on to a different request — expire the stale confirmation
+                confirmation_guard.clear_pending(user.user_id, conv_id)
+
         # 2. Fetch history BEFORE appending current user message (prevents duplicate user turn!)
         history = self.conv_manager.get_recent_history(conv_id, user.user_id, limit=8)
         recent_products = self.conv_manager.get_recent_products(conv_id, user.user_id)
@@ -121,6 +175,28 @@ class ChatOrchestrationService:
             recent_products=recent_products,
             conversation_id=conv_id,
         )
+
+        # Short-circuit with exact deterministic confirmation prompt when sensitive action is queued
+        if isinstance(tool_data, dict) and tool_data.get("status") == "CONFIRMATION_REQUIRED" and tool_data.get("prompt_markdown"):
+            answer = str(tool_data["prompt_markdown"])
+            self.conv_manager.add_message(conv_id, user.user_id, "user", message)
+            self.conv_manager.add_message(
+                conv_id,
+                user.user_id,
+                "assistant",
+                answer,
+                tool_executed=tool_executed,
+                data={"confirmation_required": True, "action": "CONFIRMATION_REQUIRED"},
+            )
+            return ChatResponse(
+                conversation_id=conv_id,
+                response=answer,
+                intent=intent,
+                user_role=user.role,
+                tool_executed=tool_executed,
+                data={"confirmation_required": True, "action": "CONFIRMATION_REQUIRED"},
+                suggested_queries=["okey", "cancel"],
+            )
 
         # 5. Generate natural, structured response using configured LLMProvider
         answer = await self._generate_response(
@@ -249,24 +325,49 @@ class ChatOrchestrationService:
                                 start_dt = datetime.now(timezone.utc)
                                 end_dt = start_dt + timedelta(days=max(1, min(365, duration_days)))
                                 promo_label = f"{int(discount_value) if discount_value.is_integer() else discount_value}{'%' if discount_type == 'PERCENTAGE' else ' INR'} Store Discount"
-                                tool_data = await seller_tools.create_my_discount(
-                                    seller_id=sid,
-                                    product_ids=target_ids,
-                                    name=promo_label,
-                                    discount_type=discount_type,
-                                    discount_value=discount_value,
-                                    start_date=start_dt.strftime("%Y-%m-%dT%H:%M:%S"),
-                                    end_date=end_dt.strftime("%Y-%m-%dT%H:%M:%S"),
-                                    active=True,
-                                    confirmed=True,
-                                    user_jwt=user.raw_token,
+                                disc_payload = {
+                                    "seller_id": sid,
+                                    "product_ids": target_ids,
+                                    "name": promo_label,
+                                    "discount_type": discount_type,
+                                    "discount_value": discount_value,
+                                    "start_date": start_dt.strftime("%Y-%m-%dT%H:%M:%S"),
+                                    "end_date": end_dt.strftime("%Y-%m-%dT%H:%M:%S"),
+                                    "active": True,
+                                }
+                                risk_reason = evaluate_discount_risk(
+                                    discount_type,
+                                    discount_value,
+                                    len(target_ids),
+                                    is_all=bool(re.search(r"\ball\b", lower_msg)),
                                 )
-                                if tool_data.get("status") == "SUCCESS":
-                                    refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
-                                    ui_data = {
-                                        "products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]],
-                                        "discounts": tool_data.get("discounts") or [],
+                                if risk_reason:
+                                    val_label = f"{discount_value:g}%" if discount_type == "PERCENTAGE" else f"₹{discount_value:,.0f}"
+                                    action = PendingAction(
+                                        action_type="SELLER_CREATE_DISCOUNT",
+                                        tool_name="seller_tools.create_my_discount",
+                                        summary=f"Apply {val_label} discount across {len(target_ids)} product(s) for {duration_days} day(s).",
+                                        payload=disc_payload,
+                                        required_phrase=f"apply {val_label} discount",
+                                        risk_reason=risk_reason,
+                                    )
+                                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                                    tool_data = {
+                                        "status": "CONFIRMATION_REQUIRED",
+                                        "prompt_markdown": confirmation_guard.format_prompt(action),
                                     }
+                                else:
+                                    tool_data = await seller_tools.create_my_discount(
+                                        **disc_payload,
+                                        confirmed=True,
+                                        user_jwt=user.raw_token,
+                                    )
+                                    if tool_data.get("status") == "SUCCESS":
+                                        refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                                        ui_data = {
+                                            "products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]],
+                                            "discounts": tool_data.get("discounts") or [],
+                                        }
             elif intent == "SELLER_DEACTIVATE_DISCOUNT":
                 tool_executed = "seller_tools.deactivate_my_discount"
                 disc_m = re.search(r"(?:discount\s*#?|#)(\d+)", message.lower())
@@ -278,7 +379,20 @@ class ChatOrchestrationService:
                         "discounts": disc_res.get("discounts") or [],
                     }
                 else:
-                    tool_data = await seller_tools.deactivate_my_discount(sid, int(disc_m.group(1)), confirmed=True, user_jwt=user.raw_token)
+                    disc_id = int(disc_m.group(1))
+                    action = PendingAction(
+                        action_type="SELLER_DEACTIVATE_DISCOUNT",
+                        tool_name="seller_tools.deactivate_my_discount",
+                        summary=f"Deactivate seller discount #{disc_id}.",
+                        payload={"seller_id": sid, "discount_id": disc_id},
+                        required_phrase=f"deactivate discount {disc_id}",
+                        risk_reason="Customers will immediately stop receiving this discount.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                    tool_data = {
+                        "status": "CONFIRMATION_REQUIRED",
+                        "prompt_markdown": confirmation_guard.format_prompt(action),
+                    }
             elif intent == "SELLER_PRODUCTS":
                 tool_executed = "seller_tools.get_my_products"
                 tool_data = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
@@ -332,14 +446,32 @@ class ChatOrchestrationService:
                         "message": "Please specify the product name or number (e.g., 'change product 1 stock to 18 and product 2 to 15' or 'increase <product name> stock by 5').",
                         "available_products": [{"number": i + 1, "id": p.get("id"), "name": p.get("name"), "stock": p.get("stock")} for i, p in enumerate(seller_prods)],
                     }
-                elif len(updates) == 1 and "stock" in updates[0]:
-                    tool_executed = "seller_tools.update_my_stock"
-                    tool_data = await seller_tools.update_my_stock(sid, updates[0]["productId"], updates[0]["stock"], user_jwt=user.raw_token)
                 else:
-                    tool_data = await seller_tools.batch_update_my_stock(sid, updates, confirmed=True, user_jwt=user.raw_token)
-                if tool_data.get("status") == "SUCCESS":
-                    refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
-                    ui_data = {"products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]]}
+                    current_by_id = {int(p["id"]): int(p.get("stock") or 0) for p in seller_prods}
+                    stock_risk = evaluate_stock_risk(updates, current_by_id)
+                    if stock_risk:
+                        action = PendingAction(
+                            action_type="SELLER_STOCK_UPDATE",
+                            tool_name="seller_tools.batch_update_my_stock",
+                            summary=f"Update stock for {len(updates)} product(s).",
+                            payload={"seller_id": sid, "updates": updates},
+                            required_phrase="update stock",
+                            risk_reason=stock_risk,
+                        )
+                        confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                        tool_data = {
+                            "status": "CONFIRMATION_REQUIRED",
+                            "prompt_markdown": confirmation_guard.format_prompt(action),
+                        }
+                    else:
+                        if len(updates) == 1 and "stock" in updates[0]:
+                            tool_executed = "seller_tools.update_my_stock"
+                            tool_data = await seller_tools.update_my_stock(sid, updates[0]["productId"], updates[0]["stock"], user_jwt=user.raw_token)
+                        else:
+                            tool_data = await seller_tools.batch_update_my_stock(sid, updates, confirmed=True, user_jwt=user.raw_token)
+                        if tool_data.get("status") == "SUCCESS":
+                            refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                            ui_data = {"products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]]}
             elif intent == "SELLER_ADD_PRODUCT":
                 tool_executed = "seller_tools.create_my_products"
                 name_m = re.search(r"name\s*[:=]\s*([^;\n,]+)", message, re.IGNORECASE)
@@ -385,26 +517,46 @@ class ChatOrchestrationService:
                 products_res = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
                 seller_prods = products_res.get("products") or []
                 lower_msg = message.lower()
-                target_ids = []
-                for idx_m in re.finditer(r"product\s*#?(\d+)", lower_msg):
-                    idx_num = int(idx_m.group(1))
-                    if 1 <= idx_num <= len(seller_prods):
-                        target_ids.append(int(seller_prods[idx_num - 1]["id"]))
-                for p in seller_prods:
-                    if p.get("name", "").lower() in lower_msg:
-                        target_ids.append(int(p["id"]))
-                target_ids = list(dict.fromkeys(target_ids))
+                is_delete_all = bool(re.search(r"\ball\b", lower_msg))
+                if is_delete_all:
+                    target_ids = [int(p["id"]) for p in seller_prods]
+                else:
+                    target_ids = []
+                    for idx_m in re.finditer(r"product\s*#?(\d+)", lower_msg):
+                        idx_num = int(idx_m.group(1))
+                        if 1 <= idx_num <= len(seller_prods):
+                            target_ids.append(int(seller_prods[idx_num - 1]["id"]))
+                    for p in seller_prods:
+                        if p.get("name", "").lower() in lower_msg:
+                            target_ids.append(int(p["id"]))
+                    target_ids = list(dict.fromkeys(target_ids))
                 if not target_ids:
                     tool_data = {
                         "status": "ERROR",
-                        "message": "Please specify which product(s) to delete by name or number (e.g., 'delete product 2').",
+                        "message": "Please specify which product(s) to delete by name, number, or 'all products'.",
                         "available_products": [{"number": i + 1, "id": p.get("id"), "name": p.get("name")} for i, p in enumerate(seller_prods)],
                     }
                 else:
-                    tool_data = await seller_tools.delete_my_products(sid, target_ids, confirmed=True, user_jwt=user.raw_token)
-                    if tool_data.get("status") == "SUCCESS":
-                        refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
-                        ui_data = {"products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]]}
+                    summary = (
+                        f"Delete ALL {len(target_ids)} products from your store."
+                        if is_delete_all
+                        else f"Delete {len(target_ids)} product(s) from your store."
+                    )
+                    required_phrase = "delete all products" if is_delete_all else "delete product"
+                    action = PendingAction(
+                        action_type="SELLER_DELETE_PRODUCT",
+                        tool_name="seller_tools.delete_my_products",
+                        summary=summary,
+                        payload={"seller_id": sid, "product_ids": target_ids},
+                        required_phrase=required_phrase,
+                        extra_phrases={"delete all my products", "delete all"} if is_delete_all else set(),
+                        risk_reason="Deleted listings are removed from your storefront (historical orders are safely archived).",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                    tool_data = {
+                        "status": "CONFIRMATION_REQUIRED",
+                        "prompt_markdown": confirmation_guard.format_prompt(action),
+                    }
             elif intent == "SELLER_ORDER_STATUS_UPDATE":
                 tool_executed = "seller_tools.update_my_order_status"
                 lower_msg = message.lower()
@@ -417,6 +569,21 @@ class ChatOrchestrationService:
                         "message": "Please provide the order number and target status (SHIPPED or DELIVERED), e.g., 'mark order ORD-123 as shipped'.",
                         "orders": (orders_res.get("orders") or [])[:10],
                     }
+                elif next_status == "DELIVERED":
+                    order_no = order_match.group(1)
+                    action = PendingAction(
+                        action_type="SELLER_ORDER_STATUS_UPDATE",
+                        tool_name="seller_tools.update_my_order_status",
+                        summary=f"Mark order {order_no} as DELIVERED.",
+                        payload={"seller_id": sid, "order_no": order_no, "status": "DELIVERED"},
+                        required_phrase=f"mark {order_no} delivered",
+                        risk_reason="Marking an order as delivered is irreversible and starts the customer's 7-day return window.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                    tool_data = {
+                        "status": "CONFIRMATION_REQUIRED",
+                        "prompt_markdown": confirmation_guard.format_prompt(action),
+                    }
                 else:
                     tool_data = await seller_tools.update_my_order_status(sid, order_match.group(1), next_status, confirmed=True, user_jwt=user.raw_token)
             elif intent == "SELLER_AFTER_SALES_DECISION":
@@ -424,11 +591,36 @@ class ChatOrchestrationService:
                 lower_msg = message.lower()
                 case_match = re.search(r"(?:case\s*#?|#)(\d+)", lower_msg)
                 if "received" in lower_msg and case_match:
-                    tool_executed = "seller_tools.receive_my_return"
-                    tool_data = await seller_tools.receive_my_return(sid, int(case_match.group(1)), confirmed=True, user_jwt=user.raw_token)
+                    cid = int(case_match.group(1))
+                    action = PendingAction(
+                        action_type="SELLER_AFTER_SALES_RECEIVED",
+                        tool_name="seller_tools.receive_my_return",
+                        summary=f"Mark return case #{cid} as RECEIVED.",
+                        payload={"seller_id": sid, "case_id": cid},
+                        required_phrase=f"return received {cid}",
+                        risk_reason="Confirming receipt may initiate a customer refund and restock inventory.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                    tool_data = {
+                        "status": "CONFIRMATION_REQUIRED",
+                        "prompt_markdown": confirmation_guard.format_prompt(action),
+                    }
                 elif case_match and any(w in lower_msg for w in ["approve", "accept", "reject", "decline", "deny"]):
+                    cid = int(case_match.group(1))
                     decision = "APPROVE" if any(w in lower_msg for w in ["approve", "accept"]) else "REJECT"
-                    tool_data = await seller_tools.decide_my_after_sales(sid, int(case_match.group(1)), decision, confirmed=True, user_jwt=user.raw_token)
+                    action = PendingAction(
+                        action_type="SELLER_AFTER_SALES_DECISION",
+                        tool_name="seller_tools.decide_my_after_sales",
+                        summary=f"{decision} customer after-sales case #{cid}.",
+                        payload={"seller_id": sid, "case_id": cid, "decision": decision},
+                        required_phrase=f"{decision.lower()} case {cid}",
+                        risk_reason="This decision updates the customer's cancellation/return status and may trigger a refund.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, action)
+                    tool_data = {
+                        "status": "CONFIRMATION_REQUIRED",
+                        "prompt_markdown": confirmation_guard.format_prompt(action),
+                    }
                 else:
                     cases_res = await seller_tools.get_my_after_sales(sid, user_jwt=user.raw_token)
                     tool_data = {
@@ -1693,6 +1885,66 @@ class ChatOrchestrationService:
                 return None
             return best_item
         return items[0] if (allow_single_fallback and len(items) == 1) else None
+
+    async def _execute_confirmed_action(
+        self,
+        *,
+        user: AuthenticatedUser,
+        action: PendingAction,
+    ) -> Tuple[str, Dict[str, Any], Optional[Dict[str, Any]], str, List[str]]:
+        p = action.payload
+        ui_data: Optional[Dict[str, Any]] = None
+        response_style = "SELLER_OPERATIONS" if action.action_type.startswith("SELLER_") else "GENERAL_CHAT"
+        suggested = self._default_suggestions(user.role)
+
+        if action.action_type == "SELLER_CREATE_DISCOUNT":
+            tool_data = await seller_tools.create_my_discount(**p, confirmed=True, user_jwt=user.raw_token)
+            if tool_data.get("status") == "SUCCESS":
+                refreshed = await seller_tools.get_my_products(p["seller_id"], user_jwt=user.raw_token)
+                ui_data = {
+                    "products": [normalize_product_card(it) for it in (refreshed.get("products") or [])[:10]],
+                    "discounts": tool_data.get("discounts") or [],
+                }
+        elif action.action_type == "SELLER_DEACTIVATE_DISCOUNT":
+            tool_data = await seller_tools.deactivate_my_discount(
+                p["seller_id"], p["discount_id"], confirmed=True, user_jwt=user.raw_token
+            )
+        elif action.action_type == "SELLER_DELETE_PRODUCT":
+            tool_data = await seller_tools.delete_my_products(
+                p["seller_id"], p["product_ids"], confirmed=True, user_jwt=user.raw_token
+            )
+            if tool_data.get("status") == "SUCCESS":
+                refreshed = await seller_tools.get_my_products(p["seller_id"], user_jwt=user.raw_token)
+                ui_data = {"products": [normalize_product_card(it) for it in (refreshed.get("products") or [])[:10]]}
+        elif action.action_type == "SELLER_STOCK_UPDATE":
+            updates = p["updates"]
+            if len(updates) == 1 and "stock" in updates[0]:
+                tool_data = await seller_tools.update_my_stock(
+                    p["seller_id"], updates[0]["productId"], updates[0]["stock"], confirmed=True, user_jwt=user.raw_token
+                )
+            else:
+                tool_data = await seller_tools.batch_update_my_stock(
+                    p["seller_id"], updates, confirmed=True, user_jwt=user.raw_token
+                )
+            if tool_data.get("status") == "SUCCESS":
+                refreshed = await seller_tools.get_my_products(p["seller_id"], user_jwt=user.raw_token)
+                ui_data = {"products": [normalize_product_card(it) for it in (refreshed.get("products") or [])[:10]]}
+        elif action.action_type == "SELLER_ORDER_STATUS_UPDATE":
+            tool_data = await seller_tools.update_my_order_status(
+                p["seller_id"], p["order_no"], p["status"], confirmed=True, user_jwt=user.raw_token
+            )
+        elif action.action_type == "SELLER_AFTER_SALES_DECISION":
+            tool_data = await seller_tools.decide_my_after_sales(
+                p["seller_id"], p["case_id"], p["decision"], confirmed=True, user_jwt=user.raw_token
+            )
+        elif action.action_type == "SELLER_AFTER_SALES_RECEIVED":
+            tool_data = await seller_tools.receive_my_return(
+                p["seller_id"], p["case_id"], confirmed=True, user_jwt=user.raw_token
+            )
+        else:
+            tool_data = {"status": "ERROR", "message": "Unsupported confirmed action."}
+
+        return action.tool_name, tool_data, ui_data, response_style, suggested
 
     @staticmethod
     def _default_suggestions(role: str) -> List[str]:
