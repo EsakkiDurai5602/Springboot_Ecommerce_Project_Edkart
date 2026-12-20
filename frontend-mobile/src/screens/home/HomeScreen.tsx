@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Heart, Search, Sparkles } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -24,6 +26,7 @@ import { Product } from '../../types';
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
   const { wishlist, setCart, setWishlist, notifications } = useStore();
@@ -93,13 +96,28 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
-      <OfflineBanner />
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <View>
-          <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
-          <Text style={[styles.greet, { color: colors.textSubtle }]}>
-            {user?.fullName ? `Hello, ${user.fullName.split(' ')[0]}` : 'Web • Android • iOS'}
-          </Text>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border,
+            paddingTop: Math.max(insets.top, 12) + 6,
+          },
+        ]}
+      >
+        <View style={styles.brandRow}>
+          <Image
+            source={require('../../../assets/icon.png')}
+            style={styles.logo}
+            contentFit="cover"
+          />
+          <View>
+            <Text style={[styles.brand, { color: colors.primary }]}>EdKart</Text>
+            <Text style={[styles.greet, { color: colors.textSubtle }]}>
+              {user?.fullName ? `Hello, ${user.fullName.split(' ')[0]}` : 'Smart Marketplace'}
+            </Text>
+          </View>
         </View>
         <View style={styles.headerActions}>
           <ThemeToggle />
@@ -128,6 +146,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         </View>
       </View>
 
+      <OfflineBanner />
       <ScrollView
         refreshControl={
           <RefreshControl refreshing={catalogQuery.isRefetching} onRefresh={onRefresh} tintColor={colors.primary} />
@@ -167,7 +186,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         {categories.length > 0 ? (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Categories</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <OfflineBanner />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {categories.slice(0, 14).map((cat) => (
                 <TouchableOpacity
                   key={cat}
@@ -185,7 +205,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         {discounted.length > 0 ? (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Special Offers & Discounts</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            <OfflineBanner />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
               {discounted.slice(0, 10).map((item) => (
                 <ProductCard
                   key={`disc-${item.id}`}
@@ -242,6 +263,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 34, height: 34, borderRadius: 10 },
   brand: { fontSize: 20, fontWeight: '900' },
   greet: { fontSize: 11, fontWeight: '600' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -72,7 +72,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Shopping & MCP Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`,
+      content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`,
       suggestions: [
         'Find laptops under ₹60,000',
         'Show my wishlist',
@@ -165,7 +165,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
   const createWelcomeMessage = (): ChatMsg => ({
     id: `welcome_${Date.now()}`,
     role: 'assistant',
-    content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Shopping & MCP Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`,
+    content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`,
     suggestions: [
       'Find laptops under ₹60,000',
       'Show my wishlist',
@@ -254,7 +254,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.topBarLeft}>
           <Sparkles size={15} color={colors.primary} />
-          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>EdKart AI • MCP</Text>
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>EdKart AI Assistant</Text>
         </View>
         <View style={styles.topBarActions}>
           <TouchableOpacity
@@ -299,7 +299,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
                 {!isUser ? (
                   <View style={styles.aiTag}>
                     <Sparkles size={12} color={colors.primary} />
-                    <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>EdKart AI • MCP</Text>
+                    <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>EdKart AI</Text>
                   </View>
                 ) : null}
                 {isUser ? (
@@ -348,22 +348,25 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       </ScrollView>
 
       {lastSuggestions.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ maxHeight: 44, backgroundColor: colors.surface }}
-          contentContainerStyle={{ paddingHorizontal: 12, alignItems: 'center', gap: 8 }}
-        >
-          {lastSuggestions.map((s, idx) => (
-            <TouchableOpacity
-              key={idx}
-              onPress={() => sendMessage(s)}
-              style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-            >
-              <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }}>{s}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <View style={[styles.chipBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipScrollContent}
+          >
+            {lastSuggestions.map((s, idx) => (
+              <TouchableOpacity
+                key={idx}
+                onPress={() => sendMessage(s)}
+                style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
+              >
+                <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+                  {s}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
       ) : null}
 
       <View
@@ -520,7 +523,9 @@ const styles = StyleSheet.create({
   prodCard: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 10, borderWidth: 1 },
   prodImg: { width: 40, height: 40, borderRadius: 6 },
   addBtn: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  chipBar: { height: 50, flexShrink: 0, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  chipScrollContent: { paddingHorizontal: 12, alignItems: 'center', gap: 8, paddingVertical: 6 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, flexShrink: 0 },
   inputBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderTopWidth: 1 },
   input: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 },
   sendBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

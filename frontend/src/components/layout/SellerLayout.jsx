@@ -39,14 +39,16 @@ export const SellerLayout = () => {
       <aside className="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between hidden md:flex">
         <div className="p-6 space-y-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-black shadow-md shadow-indigo-500/20">
-              <Store className="w-5 h-5" />
-            </div>
-            <div>
+            <img
+              src="/assets/edkart-logo.png"
+              alt="EdKart"
+              className="w-10 h-10 rounded-2xl object-cover shadow-md shadow-indigo-500/20 flex-shrink-0"
+            />
+            <div className="min-w-0">
               <h2 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white truncate">
                 {user?.businessName || 'Seller Portal'}
               </h2>
-              <p className="text-[11px] text-slate-500 capitalize">{user?.fullName || 'Verified Merchant'}</p>
+              <p className="text-[11px] text-slate-500 capitalize truncate">{user?.fullName || 'Verified Merchant'}</p>
             </div>
           </div>
 

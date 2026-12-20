@@ -189,6 +189,80 @@ export const updateSellerStockSchema = {
   confirmed: z.boolean().default(false).describe('Must be true after explicit seller confirmation'),
 };
 
+export const batchUpdateSellerStockSchema = {
+  sellerId: z.number().int().positive().optional(),
+  updates: z
+    .array(
+      z.object({
+        productId: z.number().int().positive(),
+        stock: z.number().int().min(0).max(100000).optional(),
+        delta: z.number().int().min(-10000).max(10000).optional(),
+      })
+    )
+    .min(1)
+    .describe('List of stock updates (use stock for exact value or delta to increase/decrease)'),
+  confirmed: z.boolean().default(false).describe('Must be true after explicit seller confirmation'),
+};
+
+export const createSellerProductSchema = {
+  sellerId: z.number().int().positive().optional(),
+  products: z
+    .array(
+      z.object({
+        name: z.string().min(2).max(255),
+        category: z.string().min(2).max(100),
+        subcategory: z.string().max(100).optional(),
+        brand: z.string().max(100).optional(),
+        description: z.string().min(5).max(5000),
+        specifications: z.string().max(4000).optional(),
+        price: z.number().min(0),
+        costPrice: z.number().min(0).optional(),
+        stock: z.number().int().min(0).max(100000),
+        images: z
+          .array(z.object({ url: z.string().min(5).max(1000) }))
+          .min(2)
+          .max(5),
+      })
+    )
+    .min(1)
+    .describe('One or more products to create'),
+  confirmed: z.boolean().default(false),
+};
+
+export const deleteSellerProductSchema = {
+  sellerId: z.number().int().positive().optional(),
+  productIds: z.array(z.number().int().positive()).min(1).describe('One or more owned product IDs to delete/archive'),
+  confirmed: z.boolean().default(false),
+};
+
+export const updateSellerOrderStatusSchema = {
+  sellerId: z.number().int().positive().optional(),
+  orderNo: z.string().min(4).max(64).describe('Order number containing seller products'),
+  status: z.enum(['SHIPPED', 'DELIVERED']).describe('Next delivery status'),
+  confirmed: z.boolean().default(false),
+};
+
+export const decideSellerAfterSalesSchema = {
+  sellerId: z.number().int().positive().optional(),
+  caseId: z.number().int().positive().describe('After-sales case ID owned by seller'),
+  decision: z.enum(['APPROVE', 'REJECT']).describe('Approve or reject the cancellation/return request'),
+  note: z.string().max(400).optional(),
+  confirmed: z.boolean().default(false),
+};
+
+export const receiveSellerReturnSchema = {
+  sellerId: z.number().int().positive().optional(),
+  caseId: z.number().int().positive().describe('Return case ID'),
+  note: z.string().max(400).optional(),
+  confirmed: z.boolean().default(false),
+};
+
+export const deactivateProductDiscountSchema = {
+  sellerId: z.number().int().positive().optional(),
+  discountId: z.number().int().positive().describe('Discount ID to deactivate'),
+  confirmed: z.boolean().default(false),
+};
+
 export const createProductDiscountSchema = {
   sellerId: z.number().int().positive().optional(),
   productId: z.number().int().positive().optional().describe('Single target product ID'),

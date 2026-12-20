@@ -385,7 +385,7 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
               </span>
               <Move className="w-3.5 h-3.5 text-slate-400 hidden sm:inline" />
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Powered by Gemini &amp; MCP · Drag to move</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Smart Shopping Assistant · Drag to move</p>
           </div>
         </div>
 

@@ -123,6 +123,14 @@ public class SellerController {
         return ResponseEntity.ok(updated);
     }
 
+    @DeleteMapping("/products/{id}")
+    public ResponseEntity<Map<String, Object>> deleteProduct(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long id) {
+        Long sellerId = resolveSellerId(principal);
+        return ResponseEntity.ok(sellerService.deleteProduct(sellerId, id));
+    }
+
     @GetMapping("/inventory")
     public ResponseEntity<List<ProductDto>> getInventory(
             @AuthenticationPrincipal CustomUserPrincipal principal,

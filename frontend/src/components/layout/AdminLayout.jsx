@@ -41,9 +41,11 @@ export const AdminLayout = () => {
         {/* Brand */}
         <div className="p-6 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center text-white font-black shadow-lg">
-              ADM
-            </div>
+            <img
+              src="/assets/edkart-logo.png"
+              alt="EdKart"
+              className="h-10 w-10 rounded-xl object-cover shadow-lg flex-shrink-0"
+            />
             <div>
               <span className="font-extrabold text-sm text-white tracking-tight block">EdKart Store Admin</span>
               <span className="text-[10px] uppercase font-semibold text-amber-400 tracking-wider">Store management</span>

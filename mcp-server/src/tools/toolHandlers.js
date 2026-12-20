@@ -506,6 +506,143 @@ export function createToolHandlers(backendClient) {
       return { status: 'SUCCESS', product };
     },
 
+    async batch_update_seller_stock(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const updates = Array.isArray(args.updates) ? args.updates : [];
+      if (updates.length === 0) {
+        throw new ValidationError('Provide at least one stock update.');
+      }
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'batch_update_seller_stock',
+          { sellerId, count: updates.length, updates },
+          `Confirm updating stock for ${updates.length} product(s).`
+        );
+      }
+      const sellerProducts = await backendClient.getSellerProducts(sellerId);
+      const byId = new Map((Array.isArray(sellerProducts) ? sellerProducts : []).map((p) => [Number(p.id), p]));
+      const updatedProducts = [];
+      for (const upd of updates) {
+        const productId = assertPositiveInt(upd.productId, 'productId');
+        const current = byId.get(productId);
+        if (!current) {
+          throw new ValidationError(`Product #${productId} does not belong to your store.`);
+        }
+        const nextStock =
+          upd.stock !== undefined
+            ? assertNonNegativeInt(upd.stock, 'stock')
+            : Math.max(0, Number(current.stock || 0) + Number(upd.delta || 0));
+        const res = await backendClient.updateSellerStock(sellerId, productId, nextStock);
+        updatedProducts.push(res);
+      }
+      return { status: 'SUCCESS', updatedCount: updatedProducts.length, products: updatedProducts };
+    },
+
+    async create_seller_product(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const list = Array.isArray(args.products) ? args.products : [];
+      if (list.length === 0) {
+        throw new ValidationError('Provide at least one product to create.');
+      }
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'create_seller_product',
+          { sellerId, count: list.length },
+          `Confirm adding ${list.length} product(s) to your store.`
+        );
+      }
+      const created = [];
+      for (const prod of list) {
+        const res = await backendClient.createSellerProduct(sellerId, prod);
+        created.push(res);
+      }
+      return { status: 'SUCCESS', createdCount: created.length, products: created };
+    },
+
+    async delete_seller_product(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const productIds = [...new Set((args.productIds || []).map((id) => assertPositiveInt(id, 'productId')))];
+      if (productIds.length === 0) {
+        throw new ValidationError('Provide at least one productId to delete.');
+      }
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'delete_seller_product',
+          { sellerId, productIds },
+          `Confirm deleting ${productIds.length} product(s) from your store.`
+        );
+      }
+      const results = [];
+      for (const pid of productIds) {
+        const res = await backendClient.deleteSellerProduct(sellerId, pid);
+        results.push(res);
+      }
+      return { status: 'SUCCESS', deletedCount: results.length, results };
+    },
+
+    async update_seller_order_status(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const orderNo = sanitizeText(args.orderNo, 'orderNo', 64);
+      const status = String(args.status || '').toUpperCase();
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'update_seller_order_status',
+          { sellerId, orderNo, status },
+          `Confirm marking order ${orderNo} as ${status}.`
+        );
+      }
+      const order = await backendClient.updateSellerOrderStatus(sellerId, orderNo, status);
+      return { status: 'SUCCESS', order };
+    },
+
+    async decide_seller_after_sales(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const caseId = assertPositiveInt(args.caseId, 'caseId');
+      const decision = String(args.decision || '').toUpperCase();
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'decide_seller_after_sales',
+          { sellerId, caseId, decision },
+          `Confirm ${decision.toLowerCase()}ing after-sales case #${caseId}.`
+        );
+      }
+      const result = await backendClient.decideSellerAfterSales(sellerId, caseId, {
+        decision,
+        sellerNote: args.note || '',
+      });
+      return { status: 'SUCCESS', case: result };
+    },
+
+    async receive_seller_return(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const caseId = assertPositiveInt(args.caseId, 'caseId');
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'receive_seller_return',
+          { sellerId, caseId },
+          `Confirm marking return case #${caseId} as received.`
+        );
+      }
+      const result = await backendClient.receiveSellerReturn(sellerId, caseId, {
+        sellerNote: args.note || '',
+      });
+      return { status: 'SUCCESS', case: result };
+    },
+
+    async deactivate_product_discount(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const discountId = assertPositiveInt(args.discountId, 'discountId');
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'deactivate_product_discount',
+          { sellerId, discountId },
+          `Confirm deactivating discount #${discountId}.`
+        );
+      }
+      const discount = await backendClient.deactivateProductDiscount(sellerId, discountId);
+      return { status: 'SUCCESS', discount };
+    },
+
     async create_product_discount(args, authContext) {
       const sellerId = requireSellerContext(authContext, args.sellerId);
       const name = sanitizeText(args.name, 'name', 180);

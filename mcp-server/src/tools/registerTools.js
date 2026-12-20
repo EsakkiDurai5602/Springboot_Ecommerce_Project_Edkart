@@ -85,8 +85,15 @@ export function registerAllTools(server, handlers, getAuthContext = () => null) 
     ['get_seller_after_sales', 'Retrieve return and cancellation cases for the authenticated seller.', schemas.getSellerAfterSalesSchema],
     ['get_seller_discounts', 'List active, scheduled, expired, and disabled product discounts owned by the authenticated seller.', schemas.getSellerDiscountsSchema],
     ['update_seller_stock', 'Update inventory stock level for a seller-owned product (requires confirmed=true).', schemas.updateSellerStockSchema],
+    ['batch_update_seller_stock', 'Update inventory stock levels (exact value or increase/decrease delta) for multiple seller-owned products in one call (requires confirmed=true).', schemas.batchUpdateSellerStockSchema],
+    ['create_seller_product', 'Create one or more products owned by the authenticated seller (requires confirmed=true).', schemas.createSellerProductSchema],
+    ['delete_seller_product', 'Delete or safely archive one or more seller-owned products (requires confirmed=true).', schemas.deleteSellerProductSchema],
+    ['update_seller_order_status', 'Update delivery status (SHIPPED or DELIVERED) for seller-owned items in an order (requires confirmed=true).', schemas.updateSellerOrderStatusSchema],
+    ['decide_seller_after_sales', 'Approve or reject a customer cancellation or return request for seller-owned products (requires confirmed=true).', schemas.decideSellerAfterSalesSchema],
+    ['receive_seller_return', 'Mark an approved return case as received by the seller (requires confirmed=true).', schemas.receiveSellerReturnSchema],
     ['create_product_discount', 'Create percentage or fixed-amount seller discount on one or more owned products (requires confirmed=true).', schemas.createProductDiscountSchema],
     ['update_product_discount', 'Update an existing seller-owned product discount (requires confirmed=true).', schemas.updateProductDiscountSchema],
+    ['deactivate_product_discount', 'Deactivate an existing seller-owned product discount (requires confirmed=true).', schemas.deactivateProductDiscountSchema],
 
     // Admin Tools
     ['get_admin_analytics', 'Retrieve platform-wide analytics (Admin role only).', schemas.getAdminAnalyticsSchema],

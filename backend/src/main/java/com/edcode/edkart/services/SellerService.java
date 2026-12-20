@@ -187,6 +187,30 @@ public class SellerService {
         return convertSellerProduct(updated);
     }
 
+    @Transactional
+    public Map<String, Object> deleteProduct(Long sellerId, Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new RuntimeException("Product not found with ID: " + productId));
+
+        if (product.getSellerProfile() == null || !product.getSellerProfile().getId().equals(sellerId)) {
+            throw new AccessDeniedException("Forbidden: Product does not belong to this seller");
+        }
+
+        String productName = product.getName();
+        try {
+            productRepository.delete(product);
+            productRepository.flush();
+            return Map.of("productId", productId, "name", productName, "mode", "DELETED");
+        } catch (Exception ex) {
+            // Product is referenced by historical orders/cart/wishlist; archive safely instead of breaking records
+            product.setStatus("INACTIVE");
+            product.setStock(0);
+            product.setUpdatedAt(LocalDateTime.now());
+            productRepository.save(product);
+            return Map.of("productId", productId, "name", productName, "mode", "ARCHIVED");
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<ProductDto> getLowStockProducts(Long sellerId, int threshold) {
         List<Product> products = productRepository.findBySellerProfileIdAndStockLessThanEqual(sellerId, threshold);

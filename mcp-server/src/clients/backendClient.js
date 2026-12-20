@@ -225,6 +225,48 @@ export class BackendClient {
     });
   }
 
+  createSellerProduct(sellerId, payload) {
+    return this.request('POST', `/api/internal/sellers/${sellerId}/products`, {
+      body: payload,
+    });
+  }
+
+  updateSellerProduct(sellerId, productId, payload) {
+    return this.request('PUT', `/api/internal/sellers/${sellerId}/products/${productId}`, {
+      body: payload,
+    });
+  }
+
+  deleteSellerProduct(sellerId, productId) {
+    return this.request('DELETE', `/api/internal/sellers/${sellerId}/products/${productId}`);
+  }
+
+  updateSellerOrderStatus(sellerId, orderNo, status) {
+    return this.request('PUT', `/api/internal/sellers/${sellerId}/orders/${encodeURIComponent(orderNo)}/status`, {
+      body: { status },
+    });
+  }
+
+  confirmSellerCodCollection(sellerId, orderNo) {
+    return this.request('POST', `/api/internal/sellers/${sellerId}/orders/${encodeURIComponent(orderNo)}/collect-cod`);
+  }
+
+  decideSellerAfterSales(sellerId, caseId, payload) {
+    return this.request('PUT', `/api/internal/sellers/${sellerId}/after-sales/${caseId}/decision`, {
+      body: payload,
+    });
+  }
+
+  receiveSellerReturn(sellerId, caseId, payload) {
+    return this.request('PUT', `/api/internal/sellers/${sellerId}/after-sales/${caseId}/received`, {
+      body: payload,
+    });
+  }
+
+  deactivateProductDiscount(sellerId, discountId) {
+    return this.request('DELETE', `/api/internal/sellers/${sellerId}/discounts/${discountId}`);
+  }
+
   getSellerDiscounts(sellerId, status = null) {
     return this.request('GET', `/api/internal/sellers/${sellerId}/discounts`, {
       params: status ? { status } : null,

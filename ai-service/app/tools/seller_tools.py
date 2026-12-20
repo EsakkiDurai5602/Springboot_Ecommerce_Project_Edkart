@@ -137,7 +137,91 @@ class SellerTools:
                 return await mcp_client.call_tool("get_seller_discounts", args, user_jwt=user_jwt)
             except McpClientError as e:
                 return {"status": "ERROR", "message": e.user_message}
-        return {"status": "ERROR", "message": "MCP server is required for seller discount queries."}
+        return {"status": "ERROR", "message": "Unable to load seller discounts right now."}
+
+    async def batch_update_my_stock(
+        self, seller_id: int, updates: list, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "batch_update_seller_stock",
+                    {"sellerId": seller_id, "updates": updates, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Batch stock update service is currently unavailable."}
+
+    async def create_my_products(
+        self, seller_id: int, products: list, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "create_seller_product",
+                    {"sellerId": seller_id, "products": products, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Product creation service is currently unavailable."}
+
+    async def delete_my_products(
+        self, seller_id: int, product_ids: list, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "delete_seller_product",
+                    {"sellerId": seller_id, "productIds": product_ids, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Product deletion service is currently unavailable."}
+
+    async def update_my_order_status(
+        self, seller_id: int, order_no: str, status: str, confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "update_seller_order_status",
+                    {"sellerId": seller_id, "orderNo": order_no, "status": status, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Order status update service is currently unavailable."}
+
+    async def decide_my_after_sales(
+        self, seller_id: int, case_id: int, decision: str, note: str = "", confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "decide_seller_after_sales",
+                    {"sellerId": seller_id, "caseId": case_id, "decision": decision, "note": note, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "After-sales decision service is currently unavailable."}
+
+    async def receive_my_return(
+        self, seller_id: int, case_id: int, note: str = "", confirmed: bool = True, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "receive_seller_return",
+                    {"sellerId": seller_id, "caseId": case_id, "note": note, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Return receive service is currently unavailable."}
 
 
 seller_tools = SellerTools()

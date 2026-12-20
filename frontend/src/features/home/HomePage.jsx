@@ -74,7 +74,7 @@ export const HomePage = () => {
             </h1>
 
             <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Shop verified electronics, smartphones, laptops, cameras, home appliances, fashion, footwear, and books with optional Gemini AI shopping guidance and secure Razorpay checkout.
+              Shop verified electronics, smartphones, laptops, cameras, home appliances, fashion, footwear, and books with smart AI shopping guidance and secure Razorpay checkout.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">

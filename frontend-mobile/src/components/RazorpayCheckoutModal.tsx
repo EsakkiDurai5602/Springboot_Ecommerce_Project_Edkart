@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Modal, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { X } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
@@ -215,7 +215,32 @@ export const RazorpayCheckoutModal: React.FC<Props> = ({
             source={{ html, baseUrl: 'https://edkart-shop.duckdns.org' }}
             javaScriptEnabled
             domStorageEnabled
+            thirdPartyCookiesEnabled
+            mixedContentMode="compatibility"
+            javaScriptCanOpenWindowsAutomatically
+            setSupportMultipleWindows={false}
+            onShouldStartLoadWithRequest={(req) => {
+              const url = req?.url || '';
+              if (!url || url === 'about:blank') return true;
+              if (url.startsWith('http://') || url.startsWith('https://')) {
+                return true;
+              }
+              // Handle UPI / Bank App deep links (upi://, intent://, phonepe://, paytmmp://, tez://, gpay://)
+              Linking.openURL(url).catch(() => {
+                onFailure({
+                  code: 'UPI_APP_UNAVAILABLE',
+                  description: 'No supported UPI/banking app was found on this device. Please try Card, Netbanking, or COD.',
+                });
+              });
+              return false;
+            }}
             onMessage={handleMessage}
+            onError={(e) => {
+              const desc = e?.nativeEvent?.description || 'Unable to load bank payment page. Please retry or try another payment method.';
+              if (!desc.toLowerCase().includes('err_unknown_url_scheme')) {
+                onFailure({ code: 'WEBVIEW_ERROR', description: desc });
+              }
+            }}
             startInLoadingState
             renderLoading={() => (
               <View style={styles.loading}>

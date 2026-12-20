@@ -112,14 +112,11 @@ export const SellerAiAssistantPage = () => {
           <div>
             <h2 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               Merchant AI Operations Advisor
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                Powered by Gemini & MCP
-              </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                Tenant-Isolated
+                Store Scoped
               </span>
             </h2>
-            <p className="text-xs text-slate-500">Scoped MCP tool execution on inventory, discounts, orders & sales records</p>
+            <p className="text-xs text-slate-500">Manage products, inventory, discounts, orders, returns &amp; sales records</p>
           </div>
         </div>
 

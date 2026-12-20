@@ -51,7 +51,7 @@ export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
             <Sparkles size={18} color={colors.primary} />
           </View>
           <View style={styles.featureCopy}>
-            <Text style={[styles.featureTitle, { color: colors.text }]}>AI & MCP Shopping Assistant</Text>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>AI Shopping Assistant</Text>
             <Text style={[styles.featureDesc, { color: colors.textSubtle }]}>
               Discover deals, move wishlist items, apply coupons, and checkout faster.
             </Text>

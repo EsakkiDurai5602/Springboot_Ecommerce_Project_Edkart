@@ -336,7 +336,12 @@ public class InternalBridgeController {
             @PathVariable Long sellerId,
             @Valid @RequestBody Product product) {
         validateInternalToken(token);
-        return ResponseEntity.status(HttpStatus.CREATED).body(sellerService.createProduct(sellerId, product));
+        ProductDto created = sellerService.createProduct(sellerId, product);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_PRODUCT_CREATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_PRODUCT_CREATED");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/sellers/{sellerId}/products/{productId}")
@@ -346,7 +351,26 @@ public class InternalBridgeController {
             @PathVariable Long productId,
             @RequestBody Product product) {
         validateInternalToken(token);
-        return ResponseEntity.ok(sellerService.updateProduct(sellerId, productId, product));
+        ProductDto updated = sellerService.updateProduct(sellerId, productId, product);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_PRODUCT_UPDATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_PRODUCT_UPDATED");
+        }
+        return ResponseEntity.ok(updated);
+    }
+
+    @DeleteMapping("/sellers/{sellerId}/products/{productId}")
+    public ResponseEntity<Map<String, Object>> deleteSellerProduct(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @PathVariable Long productId) {
+        validateInternalToken(token);
+        Map<String, Object> result = sellerService.deleteProduct(sellerId, productId);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_PRODUCT_DELETED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_PRODUCT_DELETED");
+        }
+        return ResponseEntity.ok(result);
     }
 
     @PutMapping("/sellers/{sellerId}/inventory/{productId}")
@@ -357,7 +381,12 @@ public class InternalBridgeController {
             @RequestBody Map<String, Integer> body) {
         validateInternalToken(token);
         int newStock = body.getOrDefault("stock", 0);
-        return ResponseEntity.ok(sellerService.updateStock(sellerId, productId, newStock));
+        ProductDto updated = sellerService.updateStock(sellerId, productId, newStock);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("PRODUCTS", "SELLER_STOCK_UPDATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_STOCK_UPDATED");
+        }
+        return ResponseEntity.ok(updated);
     }
 
     @GetMapping("/sellers/{sellerId}/inventory")
@@ -377,6 +406,35 @@ public class InternalBridgeController {
         return ResponseEntity.ok(sellerService.getSellerOrders(sellerId));
     }
 
+    @PutMapping("/sellers/{sellerId}/orders/{orderNo}/status")
+    public ResponseEntity<Order> updateSellerOrderStatus(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @PathVariable String orderNo,
+            @RequestBody Map<String, String> body) {
+        validateInternalToken(token);
+        Order updated = sellerService.updateSellerOrderStatus(sellerId, orderNo, body.get("status"));
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("ORDERS", "SELLER_ORDER_STATUS_UPDATED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_ORDER_STATUS_UPDATED");
+        }
+        return ResponseEntity.ok(updated);
+    }
+
+    @PostMapping("/sellers/{sellerId}/orders/{orderNo}/collect-cod")
+    public ResponseEntity<Order> confirmSellerCodCollection(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @PathVariable String orderNo) {
+        validateInternalToken(token);
+        Order updated = sellerService.confirmCodCollection(sellerId, orderNo);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("ORDERS", "SELLER_COD_COLLECTED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_COD_COLLECTED");
+        }
+        return ResponseEntity.ok(updated);
+    }
+
     @GetMapping("/sellers/{sellerId}/analytics")
     public ResponseEntity<SellerAnalyticsDto> getSellerAnalytics(
             @RequestHeader(value = "X-Internal-Token", required = false) String token,
@@ -392,6 +450,38 @@ public class InternalBridgeController {
             @PathVariable Long sellerId) {
         validateInternalToken(token);
         return ResponseEntity.ok(afterSalesService.getSellerCases(sellerId));
+    }
+
+    @PutMapping("/sellers/{sellerId}/after-sales/{caseId}/decision")
+    public ResponseEntity<AfterSalesCaseDto> decideSellerAfterSales(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @PathVariable Long caseId,
+            @RequestBody AfterSalesActionDto action) {
+        validateInternalToken(token);
+        SellerProfile profile = sellerService.getProfileById(sellerId);
+        AfterSalesCaseDto result = afterSalesService.decideCase(sellerId, caseId, profile.getUser(), action);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("ORDERS", "AFTER_SALES_DECIDED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "AFTER_SALES_DECIDED");
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    @PutMapping("/sellers/{sellerId}/after-sales/{caseId}/received")
+    public ResponseEntity<AfterSalesCaseDto> receiveSellerReturn(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @PathVariable Long caseId,
+            @RequestBody AfterSalesActionDto action) {
+        validateInternalToken(token);
+        SellerProfile profile = sellerService.getProfileById(sellerId);
+        AfterSalesCaseDto result = afterSalesService.receiveReturn(sellerId, caseId, profile.getUser(), action);
+        if (realtimeSyncService != null) {
+            realtimeSyncService.publishBroadcast("ORDERS", "RETURN_RECEIVED");
+            realtimeSyncService.publishBroadcast("DASHBOARD", "RETURN_RECEIVED");
+        }
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/sellers/{sellerId}/discounts")

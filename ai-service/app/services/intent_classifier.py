@@ -82,9 +82,17 @@ class IntentClassifier:
                 return "SELLER_PROFILE"
             if any(k in text for k in ["my discounts", "active discounts", "promotions", "seller discounts", "discount history"]):
                 return "SELLER_DISCOUNTS"
-            if re.search(AFTER_SALES_TERMS, text) and any(k in text for k in ["customer", "store", "request", "approve", "pending", "case", "my "]):
+            if re.search(r"\b(?:approve|reject|decline|accept|deny)\b.*\b(?:return|cancel|cancellation|refund|case)\b|\b(?:mark|set)\b.*\breturn\b.*\breceived\b", text):
+                return "SELLER_AFTER_SALES_DECISION"
+            if re.search(AFTER_SALES_TERMS, text) and any(k in text for k in ["customer", "store", "request", "approve", "pending", "case", "my ", "show", "list"]):
                 return "SELLER_AFTER_SALES"
-            if any(k in text for k in ["update stock", "set stock", "restock", "change stock"]):
+            if re.search(r"\b(?:mark|set|update|change)\b.*\b(?:order|delivery|shipment)\b.*\b(?:shipped|delivered)\b|\b(?:ship|deliver)\s+(?:order\s+)?#?[a-z0-9-]{4,}\b", text):
+                return "SELLER_ORDER_STATUS_UPDATE"
+            if re.search(r"\b(?:delete|remove)\b.*\b(?:product|products|listing|listings|item|items)\b", text):
+                return "SELLER_DELETE_PRODUCT"
+            if re.search(r"\b(?:add|create|list|publish|new)\b.*\b(?:product|products|listing|listings|item|items)\b", text) and not re.search(r"\b(?:cart|wishlist|whislist|order)\b", text):
+                return "SELLER_ADD_PRODUCT"
+            if re.search(r"\b(?:update|set|restock|change|increase|decrease|reduce|add|subtract)\b.*\bstock\b|\bproduct\s+\d+\b.*\bto\s+\d+\b", text):
                 return "SELLER_STOCK_UPDATE"
             if any(k in text for k in ["low stock", "out of stock", "inventory", "stock level", "shortage", "unit cost", "inventory value"]):
                 return "SELLER_INVENTORY"
@@ -92,7 +100,7 @@ class IntentClassifier:
                 return "SELLER_ANALYTICS"
             if any(k in text for k in ["seller orders", "my orders", "pending shipment", "shipped", "cod collection", "orders"]):
                 return "SELLER_ORDERS"
-            if any(k in text for k in ["my products", "my catalog", "my listings", "store products"]):
+            if any(k in text for k in ["my products", "my catalog", "my listings", "store products", "all products", "list products", "show products", "how many products", "what products", "listed products"]):
                 return "SELLER_PRODUCTS"
 
         # Follow-up checkout/payment confirmations when continuing a shopping/checkout conversation

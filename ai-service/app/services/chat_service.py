@@ -214,21 +214,151 @@ class ChatOrchestrationService:
                 if tool_data.get("status") == "SUCCESS":
                     ui_data = {"low_stock_items": tool_data.get("low_stock_items", [])[:10]}
             elif intent == "SELLER_STOCK_UPDATE":
-                tool_executed = "seller_tools.update_my_stock"
-                stock_match = re.search(r"\bto\s+(\d+)\b", message.lower())
+                tool_executed = "seller_tools.batch_update_my_stock"
                 products_res = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
                 seller_prods = products_res.get("products") or []
-                target = next(
-                    (p for p in seller_prods if p.get("name", "").lower() in message.lower() or (ctx.cleaned_product_query and ctx.cleaned_product_query.lower() in p.get("name", "").lower())),
-                    None,
-                )
-                if not stock_match or not target:
+                lower_msg = message.lower()
+
+                updates = []
+                # 1) Match batch index patterns like "product 1 stock to 18 and product 2 to 15"
+                for idx_m in re.finditer(r"product\s*#?(\d+)\s*(?:stock\s*)?(?:to|=)\s*(\d+)", lower_msg):
+                    idx_num = int(idx_m.group(1))
+                    new_qty = int(idx_m.group(2))
+                    if 1 <= idx_num <= len(seller_prods):
+                        updates.append({"productId": int(seller_prods[idx_num - 1]["id"]), "stock": new_qty})
+
+                # 2) Match relative increase/decrease by index: "increase product 1 stock by 5"
+                for rel_m in re.finditer(r"(increase|decrease|reduce)\s+product\s*#?(\d+)\s*(?:stock\s*)?by\s+(\d+)", lower_msg):
+                    sign = 1 if rel_m.group(1) == "increase" else -1
+                    idx_num = int(rel_m.group(2))
+                    delta = sign * int(rel_m.group(3))
+                    if 1 <= idx_num <= len(seller_prods):
+                        updates.append({"productId": int(seller_prods[idx_num - 1]["id"]), "delta": delta})
+
+                # 3) Fallback: single product matched by name
+                if not updates:
+                    target = next(
+                        (p for p in seller_prods if p.get("name", "").lower() in lower_msg or (ctx.cleaned_product_query and ctx.cleaned_product_query.lower() in p.get("name", "").lower())),
+                        None,
+                    )
+                    stock_match = re.search(r"\bto\s+(\d+)\b", lower_msg)
+                    rel_match = re.search(r"\b(increase|decrease|reduce)\b.*?\bby\s+(\d+)\b", lower_msg)
+                    if target and stock_match:
+                        updates.append({"productId": int(target["id"]), "stock": int(stock_match.group(1))})
+                    elif target and rel_match:
+                        sign = 1 if rel_match.group(1) == "increase" else -1
+                        updates.append({"productId": int(target["id"]), "delta": sign * int(rel_match.group(2))})
+
+                if not updates:
                     tool_data = {
                         "status": "ERROR",
-                        "message": "Specify the exact product name and target stock count (e.g., 'Update stock for iPhone 16 Pro Max to 25').",
+                        "message": "Please specify the product name or number (e.g., 'change product 1 stock to 18 and product 2 to 15' or 'increase <product name> stock by 5').",
+                        "available_products": [{"number": i + 1, "id": p.get("id"), "name": p.get("name"), "stock": p.get("stock")} for i, p in enumerate(seller_prods)],
+                    }
+                elif len(updates) == 1 and "stock" in updates[0]:
+                    tool_executed = "seller_tools.update_my_stock"
+                    tool_data = await seller_tools.update_my_stock(sid, updates[0]["productId"], updates[0]["stock"], user_jwt=user.raw_token)
+                else:
+                    tool_data = await seller_tools.batch_update_my_stock(sid, updates, confirmed=True, user_jwt=user.raw_token)
+                if tool_data.get("status") == "SUCCESS":
+                    refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                    ui_data = {"products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]]}
+            elif intent == "SELLER_ADD_PRODUCT":
+                tool_executed = "seller_tools.create_my_products"
+                name_m = re.search(r"name\s*[:=]\s*([^;\n,]+)", message, re.IGNORECASE)
+                cat_m = re.search(r"category\s*[:=]\s*([^;\n,]+)", message, re.IGNORECASE)
+                desc_m = re.search(r"description\s*[:=]\s*([^;\n]+)", message, re.IGNORECASE)
+                price_m = re.search(r"price\s*[:=]\s*₹?\s*(\d+(?:\.\d+)?)", message, re.IGNORECASE)
+                stock_m = re.search(r"stock\s*[:=]\s*(\d+)", message, re.IGNORECASE)
+                brand_m = re.search(r"brand\s*[:=]\s*([^;\n,]+)", message, re.IGNORECASE)
+                img_urls = re.findall(r"https?://[^\s,;]+", message)
+
+                missing = []
+                if not name_m: missing.append("name")
+                if not cat_m: missing.append("category")
+                if not desc_m: missing.append("description")
+                if not price_m: missing.append("price (INR)")
+                if not stock_m: missing.append("stock quantity")
+                if len(img_urls) < 2: missing.append("images (2 to 5 https:// image URLs)")
+
+                if missing:
+                    tool_data = {
+                        "status": "MISSING_FIELDS",
+                        "message": "Please provide all required product details before I add the listing to your store.",
+                        "missing_fields": missing,
+                        "example": "Add product name: Wireless Mouse, category: Computer Accessories, brand: Logitech, description: Ergonomic 2.4GHz mouse, price: 1499, stock: 25, images: https://example.com/1.jpg https://example.com/2.jpg",
                     }
                 else:
-                    tool_data = await seller_tools.update_my_stock(sid, int(target["id"]), int(stock_match.group(1)), user_jwt=user.raw_token)
+                    prod_payload = {
+                        "name": name_m.group(1).strip(),
+                        "category": cat_m.group(1).strip(),
+                        "description": desc_m.group(1).strip(),
+                        "price": float(price_m.group(1)),
+                        "stock": int(stock_m.group(1)),
+                        "images": [{"url": u} for u in img_urls[:5]],
+                    }
+                    if brand_m:
+                        prod_payload["brand"] = brand_m.group(1).strip()
+                    tool_data = await seller_tools.create_my_products(sid, [prod_payload], confirmed=True, user_jwt=user.raw_token)
+                    if tool_data.get("status") == "SUCCESS":
+                        refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                        ui_data = {"products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]]}
+            elif intent == "SELLER_DELETE_PRODUCT":
+                tool_executed = "seller_tools.delete_my_products"
+                products_res = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                seller_prods = products_res.get("products") or []
+                lower_msg = message.lower()
+                target_ids = []
+                for idx_m in re.finditer(r"product\s*#?(\d+)", lower_msg):
+                    idx_num = int(idx_m.group(1))
+                    if 1 <= idx_num <= len(seller_prods):
+                        target_ids.append(int(seller_prods[idx_num - 1]["id"]))
+                for p in seller_prods:
+                    if p.get("name", "").lower() in lower_msg:
+                        target_ids.append(int(p["id"]))
+                target_ids = list(dict.fromkeys(target_ids))
+                if not target_ids:
+                    tool_data = {
+                        "status": "ERROR",
+                        "message": "Please specify which product(s) to delete by name or number (e.g., 'delete product 2').",
+                        "available_products": [{"number": i + 1, "id": p.get("id"), "name": p.get("name")} for i, p in enumerate(seller_prods)],
+                    }
+                else:
+                    tool_data = await seller_tools.delete_my_products(sid, target_ids, confirmed=True, user_jwt=user.raw_token)
+                    if tool_data.get("status") == "SUCCESS":
+                        refreshed = await seller_tools.get_my_products(sid, user_jwt=user.raw_token)
+                        ui_data = {"products": [normalize_product_card(p) for p in (refreshed.get("products") or [])[:10]]}
+            elif intent == "SELLER_ORDER_STATUS_UPDATE":
+                tool_executed = "seller_tools.update_my_order_status"
+                lower_msg = message.lower()
+                order_match = re.search(r"\b([a-z]{2,5}-[\w-]+)\b", message, re.IGNORECASE)
+                next_status = "DELIVERED" if "deliver" in lower_msg else "SHIPPED" if "ship" in lower_msg else ""
+                if not order_match or not next_status:
+                    orders_res = await seller_tools.get_my_orders(sid, user_jwt=user.raw_token)
+                    tool_data = {
+                        "status": "MISSING_FIELDS",
+                        "message": "Please provide the order number and target status (SHIPPED or DELIVERED), e.g., 'mark order ORD-123 as shipped'.",
+                        "orders": (orders_res.get("orders") or [])[:10],
+                    }
+                else:
+                    tool_data = await seller_tools.update_my_order_status(sid, order_match.group(1), next_status, confirmed=True, user_jwt=user.raw_token)
+            elif intent == "SELLER_AFTER_SALES_DECISION":
+                tool_executed = "seller_tools.decide_my_after_sales"
+                lower_msg = message.lower()
+                case_match = re.search(r"(?:case\s*#?|#)(\d+)", lower_msg)
+                if "received" in lower_msg and case_match:
+                    tool_executed = "seller_tools.receive_my_return"
+                    tool_data = await seller_tools.receive_my_return(sid, int(case_match.group(1)), confirmed=True, user_jwt=user.raw_token)
+                elif case_match and any(w in lower_msg for w in ["approve", "accept", "reject", "decline", "deny"]):
+                    decision = "APPROVE" if any(w in lower_msg for w in ["approve", "accept"]) else "REJECT"
+                    tool_data = await seller_tools.decide_my_after_sales(sid, int(case_match.group(1)), decision, confirmed=True, user_jwt=user.raw_token)
+                else:
+                    cases_res = await seller_tools.get_my_after_sales(sid, user_jwt=user.raw_token)
+                    tool_data = {
+                        "status": "MISSING_FIELDS",
+                        "message": "Please specify the case ID and decision (approve/reject/received), e.g., 'approve return case #5'.",
+                        "cases": (cases_res.get("cases") or [])[:10],
+                    }
             elif intent == "SELLER_ORDERS":
                 tool_executed = "seller_tools.get_my_orders"
                 tool_data = await seller_tools.get_my_orders(sid, user_jwt=user.raw_token)

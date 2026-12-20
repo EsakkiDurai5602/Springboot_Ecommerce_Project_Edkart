@@ -86,7 +86,7 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
         <MenuRow icon={<Heart size={18} color={colors.danger} />} label="Saved Wishlist" onPress={() => navigation.navigate('Wishlist')} />
         <MenuRow icon={<Package size={18} color={colors.primary} />} label="My Orders" onPress={() => navigation.navigate('Orders')} />
         <MenuRow icon={<MapPin size={18} color={colors.success} />} label="Delivery Addresses" onPress={() => navigation.navigate('Addresses')} />
-        <MenuRow icon={<Sparkles size={18} color={colors.accent} />} label="AI Shopping & MCP Assistant" onPress={() => navigation.navigate('AiAssistant')} />
+        <MenuRow icon={<Sparkles size={18} color={colors.accent} />} label="AI Shopping Assistant" onPress={() => navigation.navigate('AiAssistant')} />
         {user?.role === 'SELLER' || user?.role === 'ADMIN' ? (
           <MenuRow icon={<Store size={18} color={colors.warning} />} label="Seller Dashboard" onPress={() => navigation.navigate('SellerDashboard')} />
         ) : null}
