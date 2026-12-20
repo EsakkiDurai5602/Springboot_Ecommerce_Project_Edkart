@@ -2,15 +2,21 @@ package com.edcode.edkart.config;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -104,6 +110,86 @@ public class GlobalExceptionHandler {
                         request.getDescription(false).replace("uri=", "")
                 ),
                 HttpStatus.FORBIDDEN
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleMalformedJson(
+            HttpMessageNotReadableException ex, WebRequest request) {
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid request payload. Please verify your input and try again.",
+                        request.getDescription(false).replace("uri=", "")
+                ),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex, WebRequest request) {
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid value provided for parameter '" + ex.getName() + "'.",
+                        request.getDescription(false).replace("uri=", "")
+                ),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParam(
+            MissingServletRequestParameterException ex, WebRequest request) {
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        HttpStatus.BAD_REQUEST,
+                        "Missing required parameter '" + ex.getParameterName() + "'.",
+                        request.getDescription(false).replace("uri=", "")
+                ),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex, WebRequest request) {
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        HttpStatus.METHOD_NOT_ALLOWED,
+                        "HTTP method " + ex.getMethod() + " is not supported for this endpoint.",
+                        request.getDescription(false).replace("uri=", "")
+                ),
+                HttpStatus.METHOD_NOT_ALLOWED
+        );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrity(
+            DataIntegrityViolationException ex, WebRequest request) {
+        logger.warn("Data integrity conflict on {}: {}", request.getDescription(false), ex.getMostSpecificCause().getMessage());
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        HttpStatus.CONFLICT,
+                        "This record already exists or is referenced by existing data. Please refresh and try again.",
+                        request.getDescription(false).replace("uri=", "")
+                ),
+                HttpStatus.CONFLICT
+        );
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(
+            ObjectOptimisticLockingFailureException ex, WebRequest request) {
+        logger.warn("Concurrent update conflict on {}", request.getDescription(false));
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        HttpStatus.CONFLICT,
+                        "This item was updated by another request at the same time. Please refresh and retry.",
+                        request.getDescription(false).replace("uri=", "")
+                ),
+                HttpStatus.CONFLICT
         );
     }
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -16,6 +16,7 @@ interface ButtonProps {
   disabled?: boolean;
   style?: ViewStyle;
   size?: 'sm' | 'md' | 'lg';
+  cooldownMs?: number;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -26,9 +27,19 @@ export const Button: React.FC<ButtonProps> = ({
   disabled = false,
   style,
   size = 'md',
+  cooldownMs = 350,
 }) => {
   const { colors } = useTheme();
   const isDisabled = disabled || loading;
+  const lastPressRef = useRef<number>(0);
+
+  const handleSafePress = () => {
+    if (isDisabled) return;
+    const now = Date.now();
+    if (now - lastPressRef.current < cooldownMs) return;
+    lastPressRef.current = now;
+    onPress();
+  };
 
   const bgColor =
     variant === 'primary'
@@ -58,7 +69,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <TouchableOpacity
       activeOpacity={0.8}
-      onPress={onPress}
+      onPress={handleSafePress}
       disabled={isDisabled}
       style={[
         styles.base,

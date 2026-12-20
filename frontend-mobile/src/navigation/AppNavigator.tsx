@@ -35,12 +35,17 @@ const MainTabs = () => {
 
   return (
     <Tab.Navigator
+      detachInactiveScreens
       screenOptions={{
+        lazy: true,
+        freezeOnBlur: true,
+        animation: 'none',
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
         tabBarStyle: { backgroundColor: colors.tabBar, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSubtle,
+        tabBarHideOnKeyboard: true,
       }}
     >
       <Tab.Screen

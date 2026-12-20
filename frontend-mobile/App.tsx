@@ -12,8 +12,10 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 2,
-      staleTime: 30_000,
+      retry: 1,
+      staleTime: 60_000,
+      gcTime: 300_000,
+      refetchOnWindowFocus: false,
     },
   },
 });
@@ -56,8 +58,12 @@ const Bootstrapper: React.FC = () => {
       }
     });
 
+    let lastActiveRefresh = 0;
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
+        const now = Date.now();
+        if (now - lastActiveRefresh < 5_000) return;
+        lastActiveRefresh = now;
         refreshCart();
         refreshWishlist();
         queryClient.invalidateQueries({ queryKey: ['orders'] });
