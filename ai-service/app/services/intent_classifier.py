@@ -69,6 +69,20 @@ class IntentClassifier:
 
         # Admin-specific intents
         if role == "ADMIN":
+            if re.search(r"\b(?:remove|delete|suspend|block)\s+all\s+(?:sellers?|users?|customers?)\b", text):
+                return "ADMIN_BULK_MODERATE"
+            if re.search(r"\b(?:resolve|mark|reject|dismiss|escalate|approve)\b.*\breport\b", text):
+                return "ADMIN_RESOLVE_REPORT"
+            if re.search(r"\breports?|complaints?|disputes?\b", text):
+                return "ADMIN_REPORTS"
+            if re.search(r"\b(?:suspend|block|remove|ban|reactivate|unblock)\b.*\bseller\b", text):
+                return "ADMIN_MODERATE_SELLER"
+            if re.search(r"\b(?:suspend|block|remove|ban|reactivate|unblock)\b.*\b(?:user|customer)\b", text):
+                return "ADMIN_MODERATE_USER"
+            if re.search(r"\bsellers?|merchants?|vendors?\b", text):
+                return "ADMIN_SELLERS"
+            if re.search(r"\busers?|customers?\b", text) and not re.search(r"\borders?\b", text):
+                return "ADMIN_USERS"
             if any(k in text for k in ["platform", "analytics", "gross", "profit", "revenue", "summary", "gmv", "dashboard"]):
                 return "ADMIN_ANALYTICS"
             if re.search(AFTER_SALES_TERMS, text):

@@ -49,5 +49,84 @@ class AdminTools:
         except BackendClientError as e:
             return {"status": "ERROR", "message": e.user_message}
 
+    async def list_users(self, q: Optional[str] = None, status: Optional[str] = None, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args = {k: v for k, v in {"q": q, "status": status}.items() if v}
+                return await mcp_client.call_tool("list_admin_users", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Admin users service is currently unavailable."}
+
+    async def get_user_details(self, user_id: int, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool("get_admin_user_details", {"userId": user_id}, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Admin user details service is currently unavailable."}
+
+    async def update_user_status(self, user_id: int, status: str, reason: str = "", confirmed: bool = True, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "update_admin_user_status",
+                    {"userId": user_id, "status": status, "reason": reason, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "User moderation service is currently unavailable."}
+
+    async def list_sellers(self, q: Optional[str] = None, status: Optional[str] = None, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args = {k: v for k, v in {"q": q, "status": status}.items() if v}
+                return await mcp_client.call_tool("list_admin_sellers", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Admin sellers service is currently unavailable."}
+
+    async def get_seller_details(self, seller_id: int, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool("get_admin_seller_details", {"sellerId": seller_id}, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Admin seller details service is currently unavailable."}
+
+    async def update_seller_status(self, seller_id: int, status: str, reason: str = "", confirmed: bool = True, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "update_admin_seller_status",
+                    {"sellerId": seller_id, "status": status, "reason": reason, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Seller moderation service is currently unavailable."}
+
+    async def list_reports(self, status: Optional[str] = None, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args = {"status": status} if status else {}
+                return await mcp_client.call_tool("list_admin_reports", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Admin reports service is currently unavailable."}
+
+    async def resolve_report(self, report_id: int, status: str, account_action: str = "NONE", admin_note: str = "", confirmed: bool = True, user_jwt: Optional[str] = None) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "resolve_admin_report",
+                    {"reportId": report_id, "status": status, "accountAction": account_action, "adminNote": admin_note, "confirmed": confirmed},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Report resolution service is currently unavailable."}
+
 
 admin_tools = AdminTools()

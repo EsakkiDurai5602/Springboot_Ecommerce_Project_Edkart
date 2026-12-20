@@ -30,6 +30,12 @@ public class SellerProfile {
     @Column(nullable = false)
     private String verificationStatus = "VERIFIED"; // VERIFIED, PENDING, SUSPENDED
 
+    @Column(name = "moderation_status", nullable = false)
+    private String moderationStatus = "ACTIVE"; // ACTIVE, SUSPENDED, BLOCKED, REMOVED
+
+    @Column(name = "moderation_reason", length = 400)
+    private String moderationReason;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public SellerProfile() {
@@ -116,5 +122,21 @@ public class SellerProfile {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getModerationStatus() {
+        return moderationStatus;
+    }
+
+    public void setModerationStatus(String moderationStatus) {
+        this.moderationStatus = moderationStatus;
+    }
+
+    public String getModerationReason() {
+        return moderationReason;
+    }
+
+    public void setModerationReason(String moderationReason) {
+        this.moderationReason = moderationReason;
     }
 }

@@ -99,6 +99,14 @@ export function registerAllTools(server, handlers, getAuthContext = () => null) 
     ['get_admin_analytics', 'Retrieve platform-wide analytics (Admin role only).', schemas.getAdminAnalyticsSchema],
     ['get_admin_orders', 'Retrieve recent platform orders (Admin role only).', schemas.getAdminOrdersSchema],
     ['get_admin_after_sales', 'Retrieve all after-sales cases (Admin role only).', schemas.getAdminAfterSalesSchema],
+    ['list_admin_users', 'List all users with order, return/cancel, report counts, and account status (Admin only).', schemas.listAdminUsersSchema],
+    ['get_admin_user_details', 'Retrieve full user profile, orders, cancellations, returns, refunds, and reports (Admin only).', schemas.getAdminUserDetailsSchema],
+    ['update_admin_user_status', 'Update user status ACTIVE/SUSPENDED/BLOCKED/REMOVED with audit log (Admin only, confirmed=true).', schemas.updateAdminUserStatusSchema],
+    ['list_admin_sellers', 'List all sellers with products, revenue, profit, discounts, refunds, reports, and status (Admin only).', schemas.listAdminSellersSchema],
+    ['get_admin_seller_details', 'Retrieve full seller profile, products, analytics, orders, discounts, refunds, and reports (Admin only).', schemas.getAdminSellerDetailsSchema],
+    ['update_admin_seller_status', 'Update seller status ACTIVE/SUSPENDED/BLOCKED/REMOVED with audit log (Admin only, confirmed=true).', schemas.updateAdminSellerStatusSchema],
+    ['list_admin_reports', 'List all two-way user/seller reports with optional status filter (Admin only).', schemas.listAdminReportsSchema],
+    ['resolve_admin_report', 'Resolve a report as LEGITIMATE/NOT_LEGITIMATE/RESOLVED/REJECTED/ESCALATED and optionally moderate account (Admin only, confirmed=true).', schemas.resolveAdminReportSchema],
   ];
 
   for (const [name, description, schema] of specs) {

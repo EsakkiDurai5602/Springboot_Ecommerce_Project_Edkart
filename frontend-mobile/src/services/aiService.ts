@@ -148,4 +148,51 @@ export const adminService = {
     const res = await apiClient.get('/admin/after-sales');
     return Array.isArray(res.data) ? res.data : [];
   },
+  async getUsers(q?: string, status?: string) {
+    const res = await apiClient.get('/admin/users', { params: { q: q || undefined, status: status || undefined } });
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  async getUserDetails(userId: number) {
+    const res = await apiClient.get(`/admin/users/${userId}`);
+    return res.data;
+  },
+  async updateUserStatus(userId: number, status: string, reason = '') {
+    const res = await apiClient.put(`/admin/users/${userId}/status`, { status, reason });
+    return res.data;
+  },
+  async getSellers(q?: string, status?: string) {
+    const res = await apiClient.get('/admin/sellers', { params: { q: q || undefined, status: status || undefined } });
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  async getSellerDetails(sellerId: number) {
+    const res = await apiClient.get(`/admin/sellers/${sellerId}`);
+    return res.data;
+  },
+  async updateSellerStatus(sellerId: number, status: string, reason = '') {
+    const res = await apiClient.put(`/admin/sellers/${sellerId}/status`, { status, reason });
+    return res.data;
+  },
+  async getReports(status?: string) {
+    const res = await apiClient.get('/admin/reports', { params: { status: status || undefined } });
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  async resolveReport(reportId: number, status: string, accountAction = 'NONE', adminNote = '') {
+    const res = await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote });
+    return res.data;
+  },
+};
+
+export const reportService = {
+  async reportSeller(sellerId: number, reasonCode: string, description: string, severity = 'MEDIUM') {
+    const res = await apiClient.post('/reports/seller', { sellerId, reasonCode, severity, description });
+    return res.data;
+  },
+  async reportUser(userId: number, reasonCode: string, description: string, severity = 'MEDIUM') {
+    const res = await apiClient.post('/reports/user', { userId, reasonCode, severity, description });
+    return res.data;
+  },
+  async getMyReports() {
+    const res = await apiClient.get('/reports/my');
+    return Array.isArray(res.data) ? res.data : [];
+  },
 };

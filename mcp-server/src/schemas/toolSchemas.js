@@ -291,3 +291,47 @@ export const updateProductDiscountSchema = {
 export const getAdminAnalyticsSchema = {};
 export const getAdminOrdersSchema = {};
 export const getAdminAfterSalesSchema = {};
+
+export const listAdminUsersSchema = {
+  q: z.string().max(120).optional(),
+  status: z.enum(['ALL', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED']).optional(),
+};
+
+export const getAdminUserDetailsSchema = {
+  userId: z.number().int().positive(),
+};
+
+export const updateAdminUserStatusSchema = {
+  userId: z.number().int().positive(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED']),
+  reason: z.string().max(400).optional(),
+  confirmed: z.boolean().default(false),
+};
+
+export const listAdminSellersSchema = {
+  q: z.string().max(120).optional(),
+  status: z.enum(['ALL', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED']).optional(),
+};
+
+export const getAdminSellerDetailsSchema = {
+  sellerId: z.number().int().positive(),
+};
+
+export const updateAdminSellerStatusSchema = {
+  sellerId: z.number().int().positive(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED']),
+  reason: z.string().max(400).optional(),
+  confirmed: z.boolean().default(false),
+};
+
+export const listAdminReportsSchema = {
+  status: z.string().max(40).optional(),
+};
+
+export const resolveAdminReportSchema = {
+  reportId: z.number().int().positive(),
+  status: z.enum(['UNDER_REVIEW', 'NEED_MORE_INFORMATION', 'LEGITIMATE', 'NOT_LEGITIMATE', 'RESOLVED', 'REJECTED', 'ESCALATED']),
+  accountAction: z.enum(['NONE', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED']).default('NONE'),
+  adminNote: z.string().max(500).optional(),
+  confirmed: z.boolean().default(false),
+};

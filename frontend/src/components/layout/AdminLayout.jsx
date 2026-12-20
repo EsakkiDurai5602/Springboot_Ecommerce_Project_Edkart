@@ -3,8 +3,9 @@ import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
-  ShoppingBag,
+  Store,
   Users,
+  Flag,
   Sun,
   Moon,
   LogOut,
@@ -28,10 +29,12 @@ export const AdminLayout = () => {
 
   const navItems = [
     { name: 'Store overview', path: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Users', path: '/admin/users', icon: Users },
+    { name: 'Sellers', path: '/admin/sellers', icon: Store },
+    { name: 'Reports & Disputes', path: '/admin/reports', icon: Flag },
     { name: 'Catalog & inventory', path: '/admin/products', icon: Package },
     { name: 'Catalog activity', path: '/admin/product-logs', icon: History },
     { name: 'Coupons & Promos', path: '/admin/coupons', icon: Tag },
-    { name: 'Customer Orders', path: '/admin/orders', icon: ShoppingBag },
   ];
 
   return (

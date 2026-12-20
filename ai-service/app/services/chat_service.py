@@ -248,7 +248,99 @@ class ChatOrchestrationService:
         # ---- ADMIN OPERATIONS ----
         if user.role == "ADMIN" and intent.startswith("ADMIN_"):
             response_style = "ADMIN_OPERATIONS"
-            if intent == "ADMIN_ANALYTICS":
+            if intent == "ADMIN_USERS":
+                tool_executed = "admin_tools.list_users"
+                tool_data = await admin_tools.list_users(user_jwt=user.raw_token)
+                ui_data = {"users": tool_data.get("users") or []} if tool_data.get("status") == "SUCCESS" else None
+            elif intent == "ADMIN_SELLERS":
+                tool_executed = "admin_tools.list_sellers"
+                tool_data = await admin_tools.list_sellers(user_jwt=user.raw_token)
+                ui_data = {"sellers": tool_data.get("sellers") or []} if tool_data.get("status") == "SUCCESS" else None
+            elif intent == "ADMIN_REPORTS":
+                tool_executed = "admin_tools.list_reports"
+                tool_data = await admin_tools.list_reports(user_jwt=user.raw_token)
+                ui_data = {"reports": tool_data.get("reports") or []} if tool_data.get("status") == "SUCCESS" else None
+            elif intent == "ADMIN_BULK_MODERATE":
+                lower_msg = message.lower()
+                is_sellers = "seller" in lower_msg
+                target_label = "SELLERS" if is_sellers else "USERS"
+                action_word = "REMOVED" if any(w in lower_msg for w in ["remove", "delete"]) else "BLOCKED" if "block" in lower_msg else "SUSPENDED"
+                phrase = f"{'remove' if action_word == 'REMOVED' else 'block' if action_word == 'BLOCKED' else 'suspend'} all {'sellers' if is_sellers else 'users'}"
+                pending_action = PendingAction(
+                    action_type="ADMIN_BULK_MODERATE",
+                    tool_name="admin_tools.bulk_moderate",
+                    summary=f"CRITICAL: Set ALL {target_label} status to {action_word}.",
+                    payload={"target": target_label, "status": action_word, "reason": "Admin bulk action via AI"},
+                    required_phrase=phrase,
+                    risk_reason=f"This affects EVERY {target_label[:-1]} account on the entire EdKart platform. Double-check before confirming!",
+                )
+                confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
+                return (
+                    "admin_tools.bulk_moderate",
+                    {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)},
+                    None,
+                    response_style,
+                    [phrase, "cancel"],
+                )
+            elif intent == "ADMIN_MODERATE_SELLER":
+                lower_msg = message.lower()
+                sid_m = re.search(r"(?:seller\s*#?|#)(\d+)", lower_msg)
+                next_st = "ACTIVE" if any(w in lower_msg for w in ["reactivate", "unblock"]) else "REMOVED" if any(w in lower_msg for w in ["remove", "delete"]) else "BLOCKED" if any(w in lower_msg for w in ["block", "ban"]) else "SUSPENDED"
+                if not sid_m:
+                    tool_executed = "admin_tools.list_sellers"
+                    tool_data = await admin_tools.list_sellers(user_jwt=user.raw_token)
+                else:
+                    sid_val = int(sid_m.group(1))
+                    pending_action = PendingAction(
+                        action_type="ADMIN_MODERATE_SELLER",
+                        tool_name="admin_tools.update_seller_status",
+                        summary=f"Change Seller #{sid_val} status to {next_st}.",
+                        payload={"seller_id": sid_val, "status": next_st, "reason": f"Admin moderation ({next_st})"},
+                        required_phrase=f"{next_st.lower()} seller {sid_val}",
+                        risk_reason="Seller moderation immediately affects storefront access and product visibility.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
+                    return ("admin_tools.update_seller_status", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", "cancel"])
+            elif intent == "ADMIN_MODERATE_USER":
+                lower_msg = message.lower()
+                uid_m = re.search(r"(?:user\s*#?|customer\s*#?|#)(\d+)", lower_msg)
+                next_st = "ACTIVE" if any(w in lower_msg for w in ["reactivate", "unblock"]) else "REMOVED" if any(w in lower_msg for w in ["remove", "delete"]) else "BLOCKED" if any(w in lower_msg for w in ["block", "ban"]) else "SUSPENDED"
+                if not uid_m:
+                    tool_executed = "admin_tools.list_users"
+                    tool_data = await admin_tools.list_users(user_jwt=user.raw_token)
+                else:
+                    uid_val = int(uid_m.group(1))
+                    pending_action = PendingAction(
+                        action_type="ADMIN_MODERATE_USER",
+                        tool_name="admin_tools.update_user_status",
+                        summary=f"Change User #{uid_val} status to {next_st}.",
+                        payload={"user_id": uid_val, "status": next_st, "reason": f"Admin moderation ({next_st})"},
+                        required_phrase=f"{next_st.lower()} user {uid_val}",
+                        risk_reason="User moderation immediately affects login and shopping access.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
+                    return ("admin_tools.update_user_status", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", "cancel"])
+            elif intent == "ADMIN_RESOLVE_REPORT":
+                lower_msg = message.lower()
+                rid_m = re.search(r"(?:report\s*#?|#)(\d+)", lower_msg)
+                rep_st = "LEGITIMATE" if "legitimate" in lower_msg and "not legitimate" not in lower_msg else "NOT_LEGITIMATE" if "not legitimate" in lower_msg else "REJECTED" if any(w in lower_msg for w in ["reject", "dismiss"]) else "ESCALATED" if "escalate" in lower_msg else "RESOLVED"
+                acct_act = "REMOVED" if "remove" in lower_msg else "BLOCKED" if "block" in lower_msg else "SUSPENDED" if "suspend" in lower_msg else "NONE"
+                if not rid_m:
+                    tool_executed = "admin_tools.list_reports"
+                    tool_data = await admin_tools.list_reports(user_jwt=user.raw_token)
+                else:
+                    rid_val = int(rid_m.group(1))
+                    pending_action = PendingAction(
+                        action_type="ADMIN_RESOLVE_REPORT",
+                        tool_name="admin_tools.resolve_report",
+                        summary=f"Resolve Report #{rid_val} as {rep_st} (account action: {acct_act}).",
+                        payload={"report_id": rid_val, "status": rep_st, "account_action": acct_act, "admin_note": f"Resolved via AI as {rep_st}"},
+                        required_phrase=f"resolve report {rid_val}",
+                        risk_reason="Resolving a report records an official moderation decision and audit entry.",
+                    )
+                    confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
+                    return ("admin_tools.resolve_report", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", "cancel"])
+            elif intent == "ADMIN_ANALYTICS":
                 tool_executed = "admin_tools.get_platform_analytics"
                 tool_data = await admin_tools.get_platform_analytics(user_jwt=user.raw_token)
                 if tool_data.get("status") == "SUCCESS":
@@ -259,7 +351,7 @@ class ChatOrchestrationService:
             elif intent == "ADMIN_ORDERS":
                 tool_executed = "admin_tools.get_orders"
                 tool_data = await admin_tools.get_orders(user_jwt=user.raw_token)
-            suggested = ["Show platform analytics", "Any pending return requests?", "Show recent platform orders"]
+            suggested = ["Show all users", "Show all sellers", "Show pending reports"]
             return tool_executed, tool_data, ui_data, response_style, suggested
 
         # ---- SELLER OPERATIONS ----
@@ -1996,6 +2088,37 @@ class ChatOrchestrationService:
                 "errors": errors,
             }
             ui_data = {"after_sales_cases": submitted_cases} if submitted_cases else None
+        elif action.action_type == "ADMIN_MODERATE_SELLER":
+            response_style = "ADMIN_OPERATIONS"
+            tool_data = await admin_tools.update_seller_status(
+                p["seller_id"], p["status"], p.get("reason", ""), confirmed=True, user_jwt=user.raw_token
+            )
+        elif action.action_type == "ADMIN_MODERATE_USER":
+            response_style = "ADMIN_OPERATIONS"
+            tool_data = await admin_tools.update_user_status(
+                p["user_id"], p["status"], p.get("reason", ""), confirmed=True, user_jwt=user.raw_token
+            )
+        elif action.action_type == "ADMIN_RESOLVE_REPORT":
+            response_style = "ADMIN_OPERATIONS"
+            tool_data = await admin_tools.resolve_report(
+                p["report_id"], p["status"], p.get("account_action", "NONE"), p.get("admin_note", ""), confirmed=True, user_jwt=user.raw_token
+            )
+        elif action.action_type == "ADMIN_BULK_MODERATE":
+            response_style = "ADMIN_OPERATIONS"
+            updated = 0
+            if p["target"] == "SELLERS":
+                res = await admin_tools.list_sellers(user_jwt=user.raw_token)
+                for s in (res.get("sellers") or []):
+                    await admin_tools.update_seller_status(int(s["id"]), p["status"], p["reason"], confirmed=True, user_jwt=user.raw_token)
+                    updated += 1
+            else:
+                res = await admin_tools.list_users(user_jwt=user.raw_token)
+                for u in (res.get("users") or []):
+                    if str(u.get("role", "")).upper() == "ADMIN":
+                        continue
+                    await admin_tools.update_user_status(int(u["id"]), p["status"], p["reason"], confirmed=True, user_jwt=user.raw_token)
+                    updated += 1
+            tool_data = {"status": "SUCCESS", "target": p["target"], "new_status": p["status"], "updated_count": updated}
         else:
             tool_data = {"status": "ERROR", "message": "Unsupported confirmed action."}
 

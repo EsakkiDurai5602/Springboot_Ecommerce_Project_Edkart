@@ -35,8 +35,10 @@ import { WishlistPage } from './features/wishlist/WishlistPage';
 import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
 import { AdminProductsPage } from './features/admin/AdminProductsPage';
 import { AdminProductLogsPage } from './features/admin/AdminProductLogsPage';
-import { AdminOrdersPage } from './features/admin/AdminOrdersPage';
 import { AdminCouponsPage } from './features/admin/AdminCouponsPage';
+import { AdminUsersPage } from './features/admin/AdminUsersPage';
+import { AdminSellersPage } from './features/admin/AdminSellersPage';
+import { AdminReportsPage } from './features/admin/AdminReportsPage';
 
 // Seller Pages
 import { SellerDashboardPage } from './features/seller/SellerDashboardPage';
@@ -102,10 +104,12 @@ export const App = () => {
                   <Route element={<AdminLayout />}>
                     <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
                     <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+                    <Route path="/admin/users" element={<AdminUsersPage />} />
+                    <Route path="/admin/sellers" element={<AdminSellersPage />} />
+                    <Route path="/admin/reports" element={<AdminReportsPage />} />
                     <Route path="/admin/products" element={<AdminProductsPage />} />
                     <Route path="/admin/product-logs" element={<AdminProductLogsPage />} />
                     <Route path="/admin/coupons" element={<AdminCouponsPage />} />
-                    <Route path="/admin/orders" element={<AdminOrdersPage />} />
                   </Route>
                 </Route>
 

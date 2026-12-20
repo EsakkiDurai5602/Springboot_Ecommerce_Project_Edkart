@@ -25,6 +25,12 @@ public class User {
     @Column(nullable = false)
     private String role; // "ADMIN", "SELLER", or "USER"
 
+    @Column(name = "account_status", nullable = false)
+    private String accountStatus = "ACTIVE"; // ACTIVE, SUSPENDED, BLOCKED, REMOVED
+
+    @Column(name = "moderation_reason", length = 400)
+    private String moderationReason;
+
     private Boolean emailVerified = true;
 
     private String phone;
@@ -176,5 +182,21 @@ public class User {
 
     public void setEmailVerified(Boolean emailVerified) {
         this.emailVerified = emailVerified;
+    }
+
+    public String getAccountStatus() {
+        return accountStatus;
+    }
+
+    public void setAccountStatus(String accountStatus) {
+        this.accountStatus = accountStatus;
+    }
+
+    public String getModerationReason() {
+        return moderationReason;
+    }
+
+    public void setModerationReason(String moderationReason) {
+        this.moderationReason = moderationReason;
     }
 }

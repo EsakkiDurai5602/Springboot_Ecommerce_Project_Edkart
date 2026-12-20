@@ -18,6 +18,8 @@ import com.edcode.edkart.services.SellerService;
 import com.edcode.edkart.services.AfterSalesService;
 import com.edcode.edkart.services.AuthService;
 import com.edcode.edkart.services.AdminAnalyticsService;
+import com.edcode.edkart.services.AccountReportService;
+import com.edcode.edkart.services.AdminModerationService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -66,6 +68,12 @@ public class InternalBridgeController {
 
     @Autowired
     private AdminAnalyticsService adminAnalyticsService;
+
+    @Autowired
+    private AdminModerationService adminModerationService;
+
+    @Autowired
+    private AccountReportService accountReportService;
 
     @Autowired
     private DiscountService discountService;
@@ -572,6 +580,91 @@ public class InternalBridgeController {
         return ResponseEntity.ok(userRepository.findAll().stream()
                 .map(authService::convertToDto)
                 .collect(Collectors.toList()));
+    }
+
+    @GetMapping("/admins/users-summary")
+    public ResponseEntity<List<Map<String, Object>>> getAdminUsersSummary(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(adminModerationService.listAllUsers(q, status));
+    }
+
+    @GetMapping("/admins/users/{userId}/details")
+    public ResponseEntity<Map<String, Object>> getAdminUserDetails(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(adminModerationService.getUserDetails(userId));
+    }
+
+    @PutMapping("/admins/users/{userId}/status")
+    public ResponseEntity<Map<String, Object>> updateAdminUserStatus(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        Long adminId = body.get("adminUserId") instanceof Number n ? n.longValue() : null;
+        User admin = adminId != null ? userRepository.findById(adminId).orElseThrow() : userRepository.findAll().stream().filter(u -> "ADMIN".equalsIgnoreCase(u.getRole())).findFirst().orElseThrow();
+        return ResponseEntity.ok(adminModerationService.updateUserStatus(
+                admin, userId, String.valueOf(body.get("status")), body.get("reason") != null ? String.valueOf(body.get("reason")) : null
+        ));
+    }
+
+    @GetMapping("/admins/sellers-summary")
+    public ResponseEntity<List<Map<String, Object>>> getAdminSellersSummary(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(adminModerationService.listAllSellers(q, status));
+    }
+
+    @GetMapping("/admins/sellers/{sellerId}/details")
+    public ResponseEntity<Map<String, Object>> getAdminSellerDetails(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(adminModerationService.getSellerDetails(sellerId));
+    }
+
+    @PutMapping("/admins/sellers/{sellerId}/status")
+    public ResponseEntity<Map<String, Object>> updateAdminSellerStatus(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        Long adminId = body.get("adminUserId") instanceof Number n ? n.longValue() : null;
+        User admin = adminId != null ? userRepository.findById(adminId).orElseThrow() : userRepository.findAll().stream().filter(u -> "ADMIN".equalsIgnoreCase(u.getRole())).findFirst().orElseThrow();
+        return ResponseEntity.ok(adminModerationService.updateSellerStatus(
+                admin, sellerId, String.valueOf(body.get("status")), body.get("reason") != null ? String.valueOf(body.get("reason")) : null
+        ));
+    }
+
+    @GetMapping("/admins/reports")
+    public ResponseEntity<List<Map<String, Object>>> getAdminReports(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestParam(required = false) String status) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(accountReportService.getAllReports(status));
+    }
+
+    @PutMapping("/admins/reports/{reportId}/resolve")
+    public ResponseEntity<Map<String, Object>> resolveAdminReport(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long reportId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        Long adminId = body.get("adminUserId") instanceof Number n ? n.longValue() : null;
+        User admin = adminId != null ? userRepository.findById(adminId).orElseThrow() : userRepository.findAll().stream().filter(u -> "ADMIN".equalsIgnoreCase(u.getRole())).findFirst().orElseThrow();
+        return ResponseEntity.ok(accountReportService.resolveReport(
+                admin,
+                reportId,
+                body.get("status") != null ? String.valueOf(body.get("status")) : "RESOLVED",
+                body.get("accountAction") != null ? String.valueOf(body.get("accountAction")) : "NONE",
+                body.get("adminNote") != null ? String.valueOf(body.get("adminNote")) : null
+        ));
     }
 
     // =========================================================================

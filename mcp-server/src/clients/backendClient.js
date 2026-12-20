@@ -297,4 +297,50 @@ export class BackendClient {
   getAdminAfterSales() {
     return this.request('GET', '/api/internal/admins/after-sales');
   }
+
+  getAdminUsersSummary(q = null, status = null) {
+    const params = {};
+    if (q) params.q = q;
+    if (status) params.status = status;
+    return this.request('GET', '/api/internal/admins/users-summary', { params });
+  }
+
+  getAdminUserDetails(userId) {
+    return this.request('GET', `/api/internal/admins/users/${userId}/details`);
+  }
+
+  updateAdminUserStatus(adminUserId, userId, status, reason = '') {
+    return this.request('PUT', `/api/internal/admins/users/${userId}/status`, {
+      body: { adminUserId, status, reason },
+    });
+  }
+
+  getAdminSellersSummary(q = null, status = null) {
+    const params = {};
+    if (q) params.q = q;
+    if (status) params.status = status;
+    return this.request('GET', '/api/internal/admins/sellers-summary', { params });
+  }
+
+  getAdminSellerDetails(sellerId) {
+    return this.request('GET', `/api/internal/admins/sellers/${sellerId}/details`);
+  }
+
+  updateAdminSellerStatus(adminUserId, sellerId, status, reason = '') {
+    return this.request('PUT', `/api/internal/admins/sellers/${sellerId}/status`, {
+      body: { adminUserId, status, reason },
+    });
+  }
+
+  getAdminReports(status = null) {
+    return this.request('GET', '/api/internal/admins/reports', {
+      params: status ? { status } : null,
+    });
+  }
+
+  resolveAdminReport(adminUserId, reportId, payload) {
+    return this.request('PUT', `/api/internal/admins/reports/${reportId}/resolve`, {
+      body: { adminUserId, ...payload },
+    });
+  }
 }

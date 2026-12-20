@@ -22,7 +22,7 @@ import { adminService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { formatCurrency } from '../../utils/formatters';
 
-type AdminTab = 'overview' | 'orders' | 'coupons' | 'cases';
+type AdminTab = 'overview' | 'users' | 'sellers' | 'reports' | 'coupons';
 
 export const AdminDashboardScreen: React.FC = () => {
   const { colors, currency } = useTheme();
@@ -37,19 +37,75 @@ export const AdminDashboardScreen: React.FC = () => {
   const [dVal, setDVal] = useState('10');
   const [minOrder, setMinOrder] = useState('0');
   const [busy, setBusy] = useState(false);
+  const [detailModal, setDetailModal] = useState<{ type: 'USER' | 'SELLER'; data: any } | null>(null);
 
   const analyticsQ = useQuery({ queryKey: ['admin', 'analytics'], queryFn: () => adminService.getAnalytics() });
-  const ordersQ = useQuery({ queryKey: ['admin', 'orders'], queryFn: () => adminService.getOrders() });
+  const usersQ = useQuery({ queryKey: ['admin', 'users'], queryFn: () => adminService.getUsers() });
+  const sellersQ = useQuery({ queryKey: ['admin', 'sellers'], queryFn: () => adminService.getSellers() });
+  const reportsQ = useQuery({ queryKey: ['admin', 'reports'], queryFn: () => adminService.getReports() });
   const couponsQ = useQuery({ queryKey: ['admin', 'coupons'], queryFn: () => adminService.getCoupons() });
-  const casesQ = useQuery({ queryKey: ['admin', 'afterSales'], queryFn: () => adminService.getAfterSales() });
 
   const stats = analyticsQ.data || {};
-  const orders: any[] = ordersQ.data || [];
+  const users: any[] = usersQ.data || [];
+  const sellers: any[] = sellersQ.data || [];
+  const reports: any[] = reportsQ.data || [];
   const coupons: any[] = couponsQ.data || [];
-  const cases: any[] = casesQ.data || [];
-  const sellers: any[] = Array.isArray(stats.sellers) ? stats.sellers : [];
 
   const refreshAll = () => qc.invalidateQueries({ queryKey: ['admin'] });
+
+  const moderateUser = (u: any, status: string) => {
+    Alert.alert(`${status} User`, `Set ${u.fullName} (#${u.id}) to ${status}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: status,
+        style: status === 'ACTIVE' ? 'default' : 'destructive',
+        onPress: async () => {
+          try {
+            await adminService.updateUserStatus(u.id, status, `Admin mobile action: ${status}`);
+            refreshAll();
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to update user status.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const moderateSeller = (s: any, status: string) => {
+    Alert.alert(`${status} Seller`, `Set ${s.businessName} (#${s.id}) to ${status}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: status,
+        style: status === 'ACTIVE' ? 'default' : 'destructive',
+        onPress: async () => {
+          try {
+            await adminService.updateSellerStatus(s.id, status, `Admin mobile action: ${status}`);
+            refreshAll();
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to update seller status.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const resolveReport = (r: any, status: string, accountAction = 'NONE') => {
+    Alert.alert('Resolve Report', `Mark Report #${r.id} as ${status}${accountAction !== 'NONE' ? ` (${accountAction})` : ''}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Confirm',
+        style: accountAction === 'NONE' ? 'default' : 'destructive',
+        onPress: async () => {
+          try {
+            await adminService.resolveReport(r.id, status, accountAction, `Resolved via mobile admin as ${status}`);
+            refreshAll();
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to resolve report.');
+          }
+        },
+      },
+    ]);
+  };
 
   const handleCreateCoupon = async () => {
     const cleanCode = code.trim().toUpperCase();
@@ -79,45 +135,19 @@ export const AdminDashboardScreen: React.FC = () => {
     }
   };
 
-  const confirmDeleteCoupon = (c: any) => {
-    Alert.alert('Delete Coupon', `Delete platform coupon ${c.code}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await adminService.deleteCoupon(c.id);
-            refreshAll();
-          } catch (err: any) {
-            Alert.alert('Delete Failed', err?.message || 'Could not delete coupon.');
-          }
-        },
-      },
-    ]);
-  };
-
   const tabs: { key: AdminTab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
-    { key: 'orders', label: `Orders (${orders.length})` },
+    { key: 'users', label: `Users (${users.length})` },
+    { key: 'sellers', label: `Sellers (${sellers.length})` },
+    { key: 'reports', label: `Reports (${reports.length})` },
     { key: 'coupons', label: `Coupons (${coupons.length})` },
-    { key: 'cases', label: `Cases (${cases.length})` },
   ];
 
-  const isRefreshing = analyticsQ.isRefetching || ordersQ.isRefetching || couponsQ.isRefetching;
+  const isRefreshing = analyticsQ.isRefetching || usersQ.isRefetching || sellersQ.isRefetching || reportsQ.isRefetching;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Admin Branded Header */}
-      <View
-        style={[
-          styles.header,
-          {
-            backgroundColor: '#0F172A',
-            paddingTop: Math.max(insets.top, 10) + 6,
-          },
-        ]}
-      >
+      <View style={[styles.header, { backgroundColor: '#0F172A', paddingTop: Math.max(insets.top, 10) + 6 }]}>
         <View style={styles.brandRow}>
           <Image source={require('../../../assets/icon.png')} style={styles.logo} contentFit="cover" />
           <View>
@@ -133,13 +163,11 @@ export const AdminDashboardScreen: React.FC = () => {
             ])
           }
           style={{ padding: 6 }}
-          accessibilityLabel="Sign out"
         >
           <LogOut size={18} color="#F87171" />
         </TouchableOpacity>
       </View>
 
-      {/* Admin Sub-Navigation */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -176,121 +204,145 @@ export const AdminDashboardScreen: React.FC = () => {
           analyticsQ.isLoading ? (
             <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
           ) : (
-            <>
-              <View style={styles.kpiGrid}>
-                <AdminKpi label="Sales Revenue" value={formatCurrency(stats.salesRevenue ?? 0, currency)} colors={colors} />
-                <AdminKpi label="Gross Profit" value={stats.grossProfit != null ? formatCurrency(stats.grossProfit, currency) : 'N/A'} colors={colors} accent={colors.success} />
-                <AdminKpi label="Refunds" value={formatCurrency(stats.completedRefunds ?? 0, currency)} colors={colors} accent={colors.danger} />
-                <AdminKpi label="Total Orders" value={String(stats.totalOrders ?? 0)} colors={colors} />
-                <AdminKpi label="Total Products" value={String(stats.totalProducts ?? 0)} colors={colors} />
-                <AdminKpi label="Total Stock" value={String(stats.totalStock ?? 0)} colors={colors} />
-              </View>
-
-              {sellers.length > 0 ? (
-                <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>Seller Stores ({sellers.length})</Text>
-                  {sellers.map((s: any, idx: number) => (
-                    <View key={idx} style={[styles.listLine, idx > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null]}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>{s.businessName || s.name || `Seller #${idx + 1}`}</Text>
-                        <Text style={{ color: colors.textSubtle, fontSize: 11 }}>{s.totalProducts ?? 0} products</Text>
-                      </View>
-                      <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 13 }}>
-                        {formatCurrency(s.revenue ?? s.salesRevenue ?? 0, currency)}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </>
+            <View style={styles.kpiGrid}>
+              <AdminKpi label="Sales Revenue" value={formatCurrency(stats.salesRevenue ?? 0, currency)} colors={colors} />
+              <AdminKpi label="Gross Profit" value={stats.grossProfit != null ? formatCurrency(stats.grossProfit, currency) : 'N/A'} colors={colors} accent={colors.success} />
+              <AdminKpi label="Refunds" value={formatCurrency(stats.completedRefunds ?? 0, currency)} colors={colors} accent={colors.danger} />
+              <AdminKpi label="Total Users" value={String(users.length)} colors={colors} />
+              <AdminKpi label="Total Sellers" value={String(sellers.length)} colors={colors} />
+              <AdminKpi label="Open Reports" value={String(reports.filter((r) => r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW').length)} colors={colors} accent={colors.danger} />
+            </View>
           )
         ) : null}
 
-        {tab === 'orders' ? (
-          orders.length === 0 ? (
-            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No platform orders found.</Text>
-          ) : (
-            orders.slice(0, 50).map((ord: any) => {
-              const items: any[] = ord.items || [];
-              const totalUnits = items.reduce((s, it) => s + Number(it.quantity || 1), 0);
-              return (
-                <View key={ord.orderNo} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.between}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontWeight: '900', fontSize: 14 }}>#{ord.orderNo}</Text>
-                      <Text style={{ color: colors.textSubtle, fontSize: 11 }}>
-                        {items.length} {items.length === 1 ? 'product' : 'products'} ({totalUnits} units) • {ord.paymentMethod || 'N/A'} ({ord.paymentStatus || 'PENDING'})
-                      </Text>
-                    </View>
-                    <Text style={[styles.badge, { color: colors.primary, backgroundColor: colors.primarySoft }]}>{ord.status}</Text>
-                  </View>
-                  {items.map((it, idx) => (
-                    <Text key={idx} style={{ color: colors.textMuted, fontSize: 12 }}>
-                      • {it.name} × {it.quantity}
-                    </Text>
-                  ))}
-                  <Text style={{ color: colors.text, fontWeight: '900', fontSize: 14 }}>
-                    {formatCurrency(ord.totalAmount, currency)}
-                  </Text>
+        {tab === 'users' ? (
+          users.map((u) => (
+            <View key={u.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.between}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13 }}>{u.fullName} (#{u.id})</Text>
+                  <Text style={{ color: colors.textSubtle, fontSize: 11 }}>{u.email} • {u.role}</Text>
                 </View>
-              );
-            })
-          )
+                <Text style={[styles.badge, { color: u.accountStatus === 'ACTIVE' ? colors.success : colors.danger, backgroundColor: colors.surfaceAlt }]}>{u.accountStatus}</Text>
+              </View>
+              <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                Orders: {u.ordersCount} • Returns/Cancels: {u.afterSalesCount} • Reports: {u.reportsAgainstCount}
+              </Text>
+              <View style={styles.actionRow}>
+                <Button title="Details" size="sm" variant="secondary" onPress={async () => setDetailModal({ type: 'USER', data: await adminService.getUserDetails(u.id) })} />
+                {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' ? <Button title="Suspend" size="sm" variant="outline" onPress={() => moderateUser(u, 'SUSPENDED')} /> : null}
+                {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' ? <Button title="Block" size="sm" variant="danger" onPress={() => moderateUser(u, 'BLOCKED')} /> : null}
+                {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' ? <Button title="Reactivate" size="sm" onPress={() => moderateUser(u, 'ACTIVE')} /> : null}
+              </View>
+            </View>
+          ))
+        ) : null}
+
+        {tab === 'sellers' ? (
+          sellers.map((s) => (
+            <View key={s.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.between}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13 }}>{s.businessName} (#{s.id})</Text>
+                  <Text style={{ color: colors.textSubtle, fontSize: 11 }}>{s.businessEmail}</Text>
+                </View>
+                <Text style={[styles.badge, { color: s.moderationStatus === 'ACTIVE' ? colors.success : colors.danger, backgroundColor: colors.surfaceAlt }]}>{s.moderationStatus}</Text>
+              </View>
+              <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                Products: {s.productsCount} • Revenue: {formatCurrency(s.totalRevenue || 0, currency)} • Discounts: {s.discountsCount} • Reports: {s.reportsAgainstCount}
+              </Text>
+              <View style={styles.actionRow}>
+                <Button title="Details" size="sm" variant="secondary" onPress={async () => setDetailModal({ type: 'SELLER', data: await adminService.getSellerDetails(s.id) })} />
+                {s.moderationStatus !== 'SUSPENDED' ? <Button title="Suspend" size="sm" variant="outline" onPress={() => moderateSeller(s, 'SUSPENDED')} /> : null}
+                {s.moderationStatus !== 'BLOCKED' ? <Button title="Block" size="sm" variant="danger" onPress={() => moderateSeller(s, 'BLOCKED')} /> : null}
+                {s.moderationStatus !== 'ACTIVE' ? <Button title="Reactivate" size="sm" onPress={() => moderateSeller(s, 'ACTIVE')} /> : null}
+              </View>
+            </View>
+          ))
+        ) : null}
+
+        {tab === 'reports' ? (
+          reports.length === 0 ? (
+            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No reports submitted.</Text>
+          ) : reports.map((r) => (
+            <View key={r.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.between}>
+                <Text style={{ color: colors.text, fontWeight: '900', fontSize: 13, flex: 1 }}>
+                  Report #{r.id} • {r.targetType === 'SELLER' ? r.reportedSellerName : r.reportedUserName}
+                </Text>
+                <Text style={[styles.badge, { color: colors.primary, backgroundColor: colors.primarySoft }]}>{r.status}</Text>
+              </View>
+              <Text style={{ color: colors.textSubtle, fontSize: 11 }}>By {r.reporterName} ({r.reporterRole}) • {r.reasonCode}</Text>
+              {r.description ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>{r.description}</Text> : null}
+              <View style={styles.actionRow}>
+                <Button title="Legitimate" size="sm" variant="secondary" onPress={() => resolveReport(r, 'LEGITIMATE', 'NONE')} />
+                <Button title="Suspend" size="sm" variant="outline" onPress={() => resolveReport(r, 'RESOLVED', 'SUSPENDED')} />
+                <Button title="Block" size="sm" variant="danger" onPress={() => resolveReport(r, 'RESOLVED', 'BLOCKED')} />
+                <Button title="Reject" size="sm" variant="outline" onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
+              </View>
+            </View>
+          ))
         ) : null}
 
         {tab === 'coupons' ? (
           <>
             <Button title="+ Create Platform Coupon" onPress={() => setShowCreateCoupon(true)} size="md" />
-            {coupons.length === 0 ? (
-              <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No platform coupons configured.</Text>
-            ) : (
-              coupons.map((c: any) => (
-                <View key={c.id || c.code} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.between}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                      <Tag size={15} color={colors.primary} />
-                      <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 14 }}>{c.code}</Text>
-                    </View>
-                    <TouchableOpacity onPress={() => confirmDeleteCoupon(c)} style={{ padding: 4 }}>
-                      <Trash2 size={17} color={colors.danger} />
-                    </TouchableOpacity>
+            {coupons.map((c: any) => (
+              <View key={c.id || c.code} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.between}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                    <Tag size={15} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 14 }}>{c.code}</Text>
                   </View>
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>
-                    {c.discountType === 'FIXED' ? `₹${c.discountValue} OFF` : `${c.discountValue}% OFF`}
-                    {c.minOrderAmount ? ` • Min ₹${c.minOrderAmount}` : ''}
-                  </Text>
-                  {c.description ? <Text style={{ color: colors.textMuted, fontSize: 11 }}>{c.description}</Text> : null}
+                  <TouchableOpacity onPress={() => adminService.deleteCoupon(c.id).then(refreshAll)} style={{ padding: 4 }}>
+                    <Trash2 size={17} color={colors.danger} />
+                  </TouchableOpacity>
                 </View>
-              ))
-            )}
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>
+                  {c.discountType === 'FIXED' ? `₹${c.discountValue} OFF` : `${c.discountValue}% OFF`}
+                </Text>
+              </View>
+            ))}
           </>
         ) : null}
-
-        {tab === 'cases' ? (
-          cases.length === 0 ? (
-            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No after-sales cases.</Text>
-          ) : (
-            cases.map((c: any) => (
-              <View key={c.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.between}>
-                  <Text style={{ color: colors.text, fontWeight: '900', fontSize: 13 }}>
-                    Case #{c.id} • {c.caseType}
-                  </Text>
-                  <Text style={[styles.badge, { color: colors.primary, backgroundColor: colors.primarySoft }]}>{c.status}</Text>
-                </View>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  Order: #{c.orderNo} • Reason: {c.reasonCode}
-                </Text>
-                {c.refundAmount ? (
-                  <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}>
-                    Refund: {formatCurrency(c.refundAmount, currency)}
-                  </Text>
-                ) : null}
-              </View>
-            ))
-          )
-        ) : null}
       </ScrollView>
+
+      {/* Detail Modal */}
+      <Modal visible={Boolean(detailModal)} animationType="slide" onRequestClose={() => setDetailModal(null)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.modalHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>
+              {detailModal?.type === 'USER' ? detailModal.data?.fullName : detailModal?.data?.profile?.businessName}
+            </Text>
+            <TouchableOpacity onPress={() => setDetailModal(null)}><X size={22} color={colors.text} /></TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={styles.modalBody}>
+            {detailModal?.type === 'USER' ? (
+              <>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Orders: {detailModal.data?.orders?.length || 0} • Returns/Cancels: {detailModal.data?.afterSalesCases?.length || 0} • Reports: {detailModal.data?.reportsAgainst?.length || 0}</Text>
+                {(detailModal.data?.orders || []).slice(0, 10).map((o: any) => (
+                  <View key={o.orderNo || o.orderNumber} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 12 }}>#{o.orderNumber || o.orderNo} • {o.orderStatus || o.status}</Text>
+                    <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 12 }}>{formatCurrency(o.totalAmount, currency)}</Text>
+                  </View>
+                ))}
+              </>
+            ) : detailModal?.type === 'SELLER' ? (
+              <>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                  Products: {detailModal.data?.products?.length || 0} • Revenue: {formatCurrency(detailModal.data?.analytics?.totalRevenue || 0, currency)} • Profit: {detailModal.data?.analytics?.grossProfit != null ? formatCurrency(detailModal.data.analytics.grossProfit, currency) : 'N/A'}
+                </Text>
+                {(detailModal.data?.products || []).slice(0, 10).map((p: any) => (
+                  <View key={p.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{p.name}</Text>
+                    <Text style={{ color: colors.textSubtle, fontSize: 11 }}>{formatCurrency(p.price, currency)} • Stock: {p.stock}</Text>
+                  </View>
+                ))}
+              </>
+            ) : null}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
 
       {/* Create Coupon Modal */}
       <Modal visible={showCreateCoupon} animationType="slide" onRequestClose={() => setShowCreateCoupon(false)}>
@@ -300,14 +352,14 @@ export const AdminDashboardScreen: React.FC = () => {
             <TouchableOpacity onPress={() => setShowCreateCoupon(false)}><X size={22} color={colors.text} /></TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.modalBody}>
-            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} autoCapitalize="characters" placeholder="Coupon Code (e.g. FESTIVE15)" placeholderTextColor={colors.textSubtle} value={code} onChangeText={setCode} />
+            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} autoCapitalize="characters" placeholder="Coupon Code" placeholderTextColor={colors.textSubtle} value={code} onChangeText={setCode} />
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} placeholder="Description" placeholderTextColor={colors.textSubtle} value={desc} onChangeText={setDesc} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={styles.actionRow}>
               <Button title="Percentage (%)" variant={dType === 'PERCENTAGE' ? 'primary' : 'outline'} size="sm" onPress={() => setDType('PERCENTAGE')} />
               <Button title="Fixed (₹)" variant={dType === 'FIXED' ? 'primary' : 'outline'} size="sm" onPress={() => setDType('FIXED')} />
             </View>
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} keyboardType="numeric" placeholder="Discount Value" placeholderTextColor={colors.textSubtle} value={dVal} onChangeText={setDVal} />
-            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} keyboardType="numeric" placeholder="Minimum Order Amount (INR)" placeholderTextColor={colors.textSubtle} value={minOrder} onChangeText={setMinOrder} />
+            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} keyboardType="numeric" placeholder="Min Order Amount" placeholderTextColor={colors.textSubtle} value={minOrder} onChangeText={setMinOrder} />
             <Button title="Create Coupon" onPress={handleCreateCoupon} loading={busy} size="lg" />
           </ScrollView>
         </SafeAreaView>
@@ -333,12 +385,11 @@ const styles = StyleSheet.create({
   scroll: { padding: 14, gap: 10, paddingBottom: 32 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   kpi: { width: '48.5%', padding: 12, borderRadius: 14, borderWidth: 1, gap: 4 },
-  sectionCard: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8 },
-  listLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, gap: 8 },
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 6 },
+  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
+  actionRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
-  modalBody: { padding: 16, gap: 12 },
+  modalBody: { padding: 16, gap: 10 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
 });

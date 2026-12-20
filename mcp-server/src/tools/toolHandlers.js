@@ -735,5 +735,85 @@ export function createToolHandlers(backendClient) {
         cases: Array.isArray(cases) ? cases : [],
       };
     },
+
+    async list_admin_users(args, authContext) {
+      requireAdminContext(authContext);
+      const users = await backendClient.getAdminUsersSummary(args.q, args.status);
+      return { status: 'SUCCESS', count: Array.isArray(users) ? users.length : 0, users: users || [] };
+    },
+
+    async get_admin_user_details(args, authContext) {
+      requireAdminContext(authContext);
+      const userId = assertPositiveInt(args.userId, 'userId');
+      const details = await backendClient.getAdminUserDetails(userId);
+      return { status: 'SUCCESS', user: details };
+    },
+
+    async update_admin_user_status(args, authContext) {
+      const admin = requireAdminContext(authContext);
+      const userId = assertPositiveInt(args.userId, 'userId');
+      const nextStatus = String(args.status || '').toUpperCase();
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'update_admin_user_status',
+          { userId, status: nextStatus },
+          `Confirm changing user #${userId} status to ${nextStatus}.`
+        );
+      }
+      const result = await backendClient.updateAdminUserStatus(admin.userId, userId, nextStatus, args.reason || '');
+      return { status: 'SUCCESS', result };
+    },
+
+    async list_admin_sellers(args, authContext) {
+      requireAdminContext(authContext);
+      const sellers = await backendClient.getAdminSellersSummary(args.q, args.status);
+      return { status: 'SUCCESS', count: Array.isArray(sellers) ? sellers.length : 0, sellers: sellers || [] };
+    },
+
+    async get_admin_seller_details(args, authContext) {
+      requireAdminContext(authContext);
+      const sellerId = assertPositiveInt(args.sellerId, 'sellerId');
+      const details = await backendClient.getAdminSellerDetails(sellerId);
+      return { status: 'SUCCESS', seller: details };
+    },
+
+    async update_admin_seller_status(args, authContext) {
+      const admin = requireAdminContext(authContext);
+      const sellerId = assertPositiveInt(args.sellerId, 'sellerId');
+      const nextStatus = String(args.status || '').toUpperCase();
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'update_admin_seller_status',
+          { sellerId, status: nextStatus },
+          `Confirm changing seller #${sellerId} status to ${nextStatus}.`
+        );
+      }
+      const result = await backendClient.updateAdminSellerStatus(admin.userId, sellerId, nextStatus, args.reason || '');
+      return { status: 'SUCCESS', result };
+    },
+
+    async list_admin_reports(args, authContext) {
+      requireAdminContext(authContext);
+      const reports = await backendClient.getAdminReports(args.status);
+      return { status: 'SUCCESS', count: Array.isArray(reports) ? reports.length : 0, reports: reports || [] };
+    },
+
+    async resolve_admin_report(args, authContext) {
+      const admin = requireAdminContext(authContext);
+      const reportId = assertPositiveInt(args.reportId, 'reportId');
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'resolve_admin_report',
+          { reportId, status: args.status, accountAction: args.accountAction || 'NONE' },
+          `Confirm resolving report #${reportId} as ${args.status} (account action: ${args.accountAction || 'NONE'}).`
+        );
+      }
+      const report = await backendClient.resolveAdminReport(admin.userId, reportId, {
+        status: args.status,
+        accountAction: args.accountAction || 'NONE',
+        adminNote: args.adminNote || '',
+      });
+      return { status: 'SUCCESS', report };
+    },
   };
 }
