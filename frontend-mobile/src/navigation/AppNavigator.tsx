@@ -92,6 +92,7 @@ const MainTabs = () => {
 export const AppNavigator: React.FC = () => {
   const { isDark, colors } = useTheme();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const role = useAuthStore((s) => (s.user?.role || 'USER').toUpperCase());
 
   const navTheme = isDark
     ? {
@@ -133,6 +134,31 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create Account' }} />
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: 'Forgot Password' }} />
           </>
+        ) : role === 'SELLER' ? (
+          <>
+            <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product Details' }} />
+            <Stack.Screen name="Wishlist" component={WishlistScreen} options={{ title: 'Saved Wishlist' }} />
+            <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
+            <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
+            <Stack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Delivery Addresses' }} />
+            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'Seller AI Advisor' }} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
+          </>
+        ) : role === 'ADMIN' ? (
+          <>
+            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product Details' }} />
+            <Stack.Screen name="Wishlist" component={WishlistScreen} options={{ title: 'Saved Wishlist' }} />
+            <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
+            <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
+            <Stack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Delivery Addresses' }} />
+            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'Admin AI Assistant' }} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
+          </>
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
@@ -143,8 +169,8 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Delivery Addresses' }} />
             <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'AI Shopping Assistant' }} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
-            <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ title: 'Seller Portal' }} />
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: 'Admin Portal' }} />
+            <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
           </>
         )}
       </Stack.Navigator>

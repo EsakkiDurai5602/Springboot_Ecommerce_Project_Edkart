@@ -12,10 +12,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Tag, Trash2, X } from 'lucide-react-native';
+import { LogOut, Tag, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
+import { useAuthStore } from '../../store/useAuthStore';
 import { adminService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { formatCurrency } from '../../utils/formatters';
@@ -24,6 +26,8 @@ type AdminTab = 'overview' | 'orders' | 'coupons' | 'cases';
 
 export const AdminDashboardScreen: React.FC = () => {
   const { colors, currency } = useTheme();
+  const insets = useSafeAreaInsets();
+  const logout = useAuthStore((s) => s.logout);
   const qc = useQueryClient();
   const [tab, setTab] = useState<AdminTab>('overview');
   const [showCreateCoupon, setShowCreateCoupon] = useState(false);
@@ -105,7 +109,15 @@ export const AdminDashboardScreen: React.FC = () => {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Admin Branded Header */}
-      <View style={[styles.header, { backgroundColor: '#0F172A' }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: '#0F172A',
+            paddingTop: Math.max(insets.top, 10) + 6,
+          },
+        ]}
+      >
         <View style={styles.brandRow}>
           <Image source={require('../../../assets/icon.png')} style={styles.logo} contentFit="cover" />
           <View>
@@ -113,6 +125,18 @@ export const AdminDashboardScreen: React.FC = () => {
             <Text style={{ color: '#FBBF24', fontSize: 10, fontWeight: '800' }}>PLATFORM OPERATIONS</Text>
           </View>
         </View>
+        <TouchableOpacity
+          onPress={() =>
+            Alert.alert('Sign Out', 'Sign out of your admin account?', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
+            ])
+          }
+          style={{ padding: 6 }}
+          accessibilityLabel="Sign out"
+        >
+          <LogOut size={18} color="#F87171" />
+        </TouchableOpacity>
       </View>
 
       {/* Admin Sub-Navigation */}

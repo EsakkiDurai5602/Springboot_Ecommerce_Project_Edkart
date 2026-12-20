@@ -12,10 +12,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Sparkles, Tag, Trash2, X } from 'lucide-react-native';
+import { LogOut, Plus, Sparkles, Tag, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
+import { useAuthStore } from '../../store/useAuthStore';
 import { sellerService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
@@ -24,6 +26,8 @@ type SellerTab = 'overview' | 'products' | 'orders' | 'discounts' | 'returns';
 
 export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const insets = useSafeAreaInsets();
+  const logout = useAuthStore((s) => s.logout);
   const qc = useQueryClient();
   const [tab, setTab] = useState<SellerTab>('overview');
   const [period, setPeriod] = useState<'ALL_TIME' | 'LAST_30_DAYS' | 'LAST_7_DAYS'>('ALL_TIME');
@@ -205,7 +209,16 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Seller Branded Header */}
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border,
+            paddingTop: Math.max(insets.top, 10) + 6,
+          },
+        ]}
+      >
         <View style={styles.brandRow}>
           <Image source={require('../../../assets/icon.png')} style={styles.logo} contentFit="cover" />
           <View>
@@ -215,13 +228,27 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>MERCHANT CONSOLE</Text>
           </View>
         </View>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('AiAssistant')}
-          style={[styles.aiBtn, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}
-        >
-          <Sparkles size={14} color={colors.primary} />
-          <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>AI Advisor</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('AiAssistant')}
+            style={[styles.aiBtn, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}
+          >
+            <Sparkles size={14} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>AI</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() =>
+              Alert.alert('Sign Out', 'Sign out of your seller account?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
+              ])
+            }
+            style={{ padding: 6 }}
+            accessibilityLabel="Sign out"
+          >
+            <LogOut size={18} color={colors.danger} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Portal Sub-Navigation */}
