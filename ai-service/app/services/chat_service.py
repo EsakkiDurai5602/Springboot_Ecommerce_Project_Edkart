@@ -838,6 +838,52 @@ class ChatOrchestrationService:
             suggested = ["Show my wishlist", "Move all from wishlist to cart", "View my cart"]
             return tool_executed, tool_data, ui_data, response_style, suggested
 
+        if intent == "CLEAR_WISHLIST_AND_CART":
+            response_style = "CART_ASSISTANCE"
+            wl_res = await customer_tools.clear_my_wishlist(user.user_id, confirmed=True, user_jwt=user.raw_token)
+            cart_res = await customer_tools.clear_my_cart(user.user_id, confirmed=True, user_jwt=user.raw_token)
+            wl_ok = wl_res.get("status") == "SUCCESS"
+            cart_ok = cart_res.get("status") == "SUCCESS"
+            wl_obj = wl_res.get("wishlist") if wl_ok else None
+            cart_obj = cart_res.get("cart") if cart_ok else None
+            if wl_obj is None and wl_ok:
+                wl_obj = {"items": [], "totalItems": 0}
+            if cart_obj is None and cart_ok:
+                cart_obj = {"items": [], "totalItems": 0, "subtotal": 0, "totalPrice": 0}
+
+            status_parts = []
+            if wl_ok:
+                wl_count = len((wl_obj or {}).get("items") or [])
+                status_parts.append(f"Wishlist cleared ({wl_count} items remaining).")
+            else:
+                status_parts.append(f"Could not clear wishlist: {wl_res.get('message') or 'tool error'}.")
+            if cart_ok:
+                cart_count = len((cart_obj or {}).get("items") or [])
+                status_parts.append(f"Cart cleared ({cart_count} items remaining).")
+            else:
+                status_parts.append(f"Could not clear cart: {cart_res.get('message') or 'tool error'}.")
+
+            tool_data = {
+                "status": "SUCCESS" if (wl_ok and cart_ok) else ("PARTIAL" if (wl_ok or cart_ok) else "ERROR"),
+                "message": " ".join(status_parts),
+                "wishlistCleared": wl_ok,
+                "cartCleared": cart_ok,
+                "wishlist": wl_obj,
+                "cart": cart_obj,
+            }
+            ui_data = {}
+            if wl_obj is not None:
+                ui_data["wishlist"] = wl_obj
+            if cart_obj is not None:
+                ui_data["cart"] = cart_obj
+            return (
+                "customer_tools.clear_my_wishlist+clear_my_cart",
+                tool_data,
+                ui_data or None,
+                response_style,
+                ["Suggest laptops for programming", "Show Smartphones"],
+            )
+
         if intent == "WISHLIST_REMOVE":
             response_style = "CART_ASSISTANCE"
             wl_res = await customer_tools.get_my_wishlist(user.user_id, user_jwt=user.raw_token)
