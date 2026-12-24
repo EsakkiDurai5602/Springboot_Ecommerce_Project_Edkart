@@ -102,12 +102,12 @@ export const sellerService = {
     const res = await apiClient.get('/seller/after-sales');
     return Array.isArray(res.data) ? res.data : [];
   },
-  async decideAfterSales(caseId: number, decision: 'APPROVE' | 'REJECT', sellerNote = '') {
-    const res = await apiClient.put(`/seller/after-sales/${caseId}/decision`, { decision, sellerNote });
+  async decideAfterSales(caseId: number, approved: boolean, note = '') {
+    const res = await apiClient.put(`/seller/after-sales/${caseId}/decision`, { approved, note });
     return res.data;
   },
-  async receiveReturn(caseId: number, sellerNote = '') {
-    const res = await apiClient.put(`/seller/after-sales/${caseId}/received`, { sellerNote });
+  async receiveReturn(caseId: number, restock: boolean, note = '') {
+    const res = await apiClient.put(`/seller/after-sales/${caseId}/received`, { restock, note });
     return res.data;
   },
   async getDiscounts(status?: string) {
@@ -194,5 +194,9 @@ export const reportService = {
   async getMyReports() {
     const res = await apiClient.get('/reports/my');
     return Array.isArray(res.data) ? res.data : [];
+  },
+  async getPublicSellerStore(sellerId: number) {
+    const res = await apiClient.get(`/sellers/${sellerId}/public`);
+    return res.data;
   },
 };

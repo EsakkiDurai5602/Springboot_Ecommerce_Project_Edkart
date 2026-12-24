@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { orderService } from '../../services/orderService';
+import { reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { OrderItem } from '../../types';
@@ -272,6 +273,37 @@ export const OrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                           onPress={() =>
                             submitAfterSales(order.orderNo, [item], 'RETURN', `${item.name} (#${order.orderNo})`)
                           }
+                        />
+                      ) : null}
+
+                      {(item as any).sellerId ? (
+                        <Button
+                          title="Report Seller"
+                          variant="secondary"
+                          size="sm"
+                          style={styles.itemActionBtn}
+                          onPress={() => {
+                            const sellerId = Number((item as any).sellerId);
+                            Alert.alert('Report Seller', `Report seller for "${item.name}"? Choose reason:`, [
+                              { text: 'Cancel', style: 'cancel' },
+                              {
+                                text: 'Unusual / Fake Product',
+                                onPress: () =>
+                                  reportService
+                                    .reportSeller(sellerId, 'FAKE_PRODUCT', `Order #${order.orderNo}: Unusual or fake product (${item.name}).`, 'HIGH')
+                                    .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
+                                    .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
+                              },
+                              {
+                                text: 'Not Delivered Properly',
+                                onPress: () =>
+                                  reportService
+                                    .reportSeller(sellerId, 'NON_DELIVERY', `Order #${order.orderNo}: Delivery issue with ${item.name}.`, 'HIGH')
+                                    .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
+                                    .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
+                              },
+                            ]);
+                          }}
                         />
                       ) : null}
                     </View>

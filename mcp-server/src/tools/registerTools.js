@@ -107,6 +107,8 @@ export function registerAllTools(server, handlers, getAuthContext = () => null) 
     ['update_admin_seller_status', 'Update seller status ACTIVE/SUSPENDED/BLOCKED/REMOVED with audit log (Admin only, confirmed=true).', schemas.updateAdminSellerStatusSchema],
     ['list_admin_reports', 'List all two-way user/seller reports with optional status filter (Admin only).', schemas.listAdminReportsSchema],
     ['resolve_admin_report', 'Resolve a report as LEGITIMATE/NOT_LEGITIMATE/RESOLVED/REJECTED/ESCALATED and optionally moderate account (Admin only, confirmed=true).', schemas.resolveAdminReportSchema],
+    ['report_seller', 'Allow authenticated customer to report a seller with reason and description.', schemas.reportSellerSchema],
+    ['report_customer', 'Allow authenticated seller to report a customer with reason and description.', schemas.reportCustomerSchema],
   ];
 
   for (const [name, description, schema] of specs) {

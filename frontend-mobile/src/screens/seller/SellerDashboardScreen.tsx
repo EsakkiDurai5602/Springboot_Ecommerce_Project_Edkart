@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Plus, Sparkles, Tag, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
-import { sellerService } from '../../services/aiService';
+import { sellerService, reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
@@ -176,6 +176,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   };
 
   const handleAfterSalesDecision = (caseId: number, decision: 'APPROVE' | 'REJECT') => {
+    const approved = decision === 'APPROVE';
     Alert.alert(`${decision} Request`, `Confirm ${decision.toLowerCase()}ing case #${caseId}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -184,8 +185,9 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
         onPress: async () => {
           setBusyId(`case-${caseId}`);
           try {
-            await sellerService.decideAfterSales(caseId, decision);
+            await sellerService.decideAfterSales(caseId, approved, `Seller ${decision.toLowerCase()}d via mobile app`);
             refreshAll();
+            Alert.alert('Updated', `Case #${caseId} ${approved ? 'approved' : 'rejected'}. Stock updated automatically for approved cancellations.`);
           } catch (err: any) {
             Alert.alert('Error', err?.message || 'Unable to update case.');
           } finally {
@@ -194,6 +196,86 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
         },
       },
     ]);
+  };
+
+  const handleReceiveReturn = (caseId: number) => {
+    Alert.alert(
+      'Mark Return Received',
+      'Is the returned product in good condition to restock into inventory?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Damaged (No Restock)',
+          style: 'destructive',
+          onPress: async () => {
+            setBusyId(`recv-${caseId}`);
+            try {
+              await sellerService.receiveReturn(caseId, false, 'Marked damaged — not restocked');
+              refreshAll();
+              Alert.alert('Recorded', 'Return marked received as damaged (stock unchanged).');
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Unable to mark return received.');
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+        {
+          text: 'Good (Restock)',
+          onPress: async () => {
+            setBusyId(`recv-${caseId}`);
+            try {
+              await sellerService.receiveReturn(caseId, true, 'Returned in good condition — restocked');
+              refreshAll();
+              Alert.alert('Restocked', 'Return received and stock increased automatically.');
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Unable to mark return received.');
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleReportCustomer = (ord: any) => {
+    const customerId = ord.userId ?? ord.user?.id ?? ord.customerId;
+    if (!customerId) {
+      Alert.alert('Unavailable', 'Customer ID is not available for this order.');
+      return;
+    }
+    Alert.alert(
+      'Report Customer',
+      `Report customer for order #${ord.orderNo}? Select reason:`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Damaged Return',
+          onPress: () =>
+            reportService
+              .reportUser(Number(customerId), 'DAMAGED_RETURN', `Order #${ord.orderNo}: Customer returned damaged product.`, 'HIGH')
+              .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
+              .catch((e: any) => Alert.alert('Error', e?.message || 'Failed to submit report.')),
+        },
+        {
+          text: 'Threatening / Abuse',
+          onPress: () =>
+            reportService
+              .reportUser(Number(customerId), 'THREATENING_BEHAVIOR', `Order #${ord.orderNo}: Abusive or threatening behavior.`, 'CRITICAL')
+              .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
+              .catch((e: any) => Alert.alert('Error', e?.message || 'Failed to submit report.')),
+        },
+        {
+          text: 'Incorrect Payment',
+          onPress: () =>
+            reportService
+              .reportUser(Number(customerId), 'INCORRECT_PAYMENT', `Order #${ord.orderNo}: Payment discrepancy or fraud suspicion.`, 'HIGH')
+              .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
+              .catch((e: any) => Alert.alert('Error', e?.message || 'Failed to submit report.')),
+        },
+      ]
+    );
   };
 
   const tabs: { key: SellerTab; label: string }[] = [
@@ -404,6 +486,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
                     {hasShipped ? (
                       <Button title="Mark Delivered" size="sm" variant="secondary" loading={busyId === `ord-${ord.orderNo}-DELIVERED`} onPress={() => handleOrderStatus(ord.orderNo, 'DELIVERED')} />
                     ) : null}
+                    <Button title="Report Customer" size="sm" variant="outline" onPress={() => handleReportCustomer(ord)} />
                   </View>
                 </View>
               );
@@ -475,10 +558,8 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
                       title="Mark Return Received"
                       size="sm"
                       variant="secondary"
-                      onPress={async () => {
-                        await sellerService.receiveReturn(c.id);
-                        refreshAll();
-                      }}
+                      loading={busyId === `recv-${c.id}`}
+                      onPress={() => handleReceiveReturn(c.id)}
                     />
                   ) : null}
                 </View>

@@ -253,8 +253,25 @@ export const decideSellerAfterSalesSchema = {
 export const receiveSellerReturnSchema = {
   sellerId: z.number().int().positive().optional(),
   caseId: z.number().int().positive().describe('Return case ID'),
+  restock: z.boolean().default(true).describe('True to restock returned quantity into inventory, false if damaged'),
   note: z.string().max(400).optional(),
   confirmed: z.boolean().default(false),
+};
+
+export const reportSellerSchema = {
+  userId: z.number().int().positive().optional(),
+  sellerId: z.number().int().positive().describe('Seller profile ID to report'),
+  reasonCode: z.string().min(2).max(60).default('OTHER'),
+  severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
+  description: z.string().max(1000).optional(),
+};
+
+export const reportCustomerSchema = {
+  sellerId: z.number().int().positive().optional(),
+  targetUserId: z.number().int().positive().describe('Customer user ID to report'),
+  reasonCode: z.string().min(2).max(60).default('OTHER'),
+  severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
+  description: z.string().max(1000).optional(),
 };
 
 export const deactivateProductDiscountSchema = {

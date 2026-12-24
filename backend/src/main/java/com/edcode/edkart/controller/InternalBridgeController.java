@@ -667,6 +667,48 @@ public class InternalBridgeController {
         ));
     }
 
+    @PostMapping("/users/{userId}/reports/seller")
+    public ResponseEntity<Map<String, Object>> userReportSeller(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        User reporter = userRepository.findById(userId).orElseThrow();
+        Long sellerId = body.get("sellerId") instanceof Number n ? n.longValue() : null;
+        if (sellerId == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "sellerId is required."));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(accountReportService.reportSeller(
+                reporter,
+                sellerId,
+                body.get("reasonCode") != null ? String.valueOf(body.get("reasonCode")) : "OTHER",
+                body.get("severity") != null ? String.valueOf(body.get("severity")) : "MEDIUM",
+                body.get("description") != null ? String.valueOf(body.get("description")) : null,
+                body.get("evidenceUrl") != null ? String.valueOf(body.get("evidenceUrl")) : null
+        ));
+    }
+
+    @PostMapping("/sellers/{sellerId}/reports/user")
+    public ResponseEntity<Map<String, Object>> sellerReportUser(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long sellerId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        SellerProfile seller = sellerService.getProfileById(sellerId);
+        Long targetUserId = body.get("userId") instanceof Number n ? n.longValue() : null;
+        if (targetUserId == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "userId is required."));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(accountReportService.reportUser(
+                seller.getUser(),
+                targetUserId,
+                body.get("reasonCode") != null ? String.valueOf(body.get("reasonCode")) : "OTHER",
+                body.get("severity") != null ? String.valueOf(body.get("severity")) : "MEDIUM",
+                body.get("description") != null ? String.valueOf(body.get("description")) : null,
+                body.get("evidenceUrl") != null ? String.valueOf(body.get("evidenceUrl")) : null
+        ));
+    }
+
     // =========================================================================
     // CATALOG EXPORT FOR RAG VECTOR INGESTION
     // =========================================================================

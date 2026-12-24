@@ -599,6 +599,7 @@ export function createToolHandlers(backendClient) {
       const sellerId = requireSellerContext(authContext, args.sellerId);
       const caseId = assertPositiveInt(args.caseId, 'caseId');
       const decision = String(args.decision || '').toUpperCase();
+      const approved = decision === 'APPROVE' || decision === 'APPROVED';
       if (!args.confirmed) {
         return confirmationRequired(
           'decide_seller_after_sales',
@@ -607,8 +608,8 @@ export function createToolHandlers(backendClient) {
         );
       }
       const result = await backendClient.decideSellerAfterSales(sellerId, caseId, {
-        decision,
-        sellerNote: args.note || '',
+        approved,
+        note: args.note || '',
       });
       return { status: 'SUCCESS', case: result };
     },
@@ -616,15 +617,17 @@ export function createToolHandlers(backendClient) {
     async receive_seller_return(args, authContext) {
       const sellerId = requireSellerContext(authContext, args.sellerId);
       const caseId = assertPositiveInt(args.caseId, 'caseId');
+      const restock = args.restock !== undefined ? Boolean(args.restock) : true;
       if (!args.confirmed) {
         return confirmationRequired(
           'receive_seller_return',
-          { sellerId, caseId },
-          `Confirm marking return case #${caseId} as received.`
+          { sellerId, caseId, restock },
+          `Confirm marking return case #${caseId} as received (restock=${restock}).`
         );
       }
       const result = await backendClient.receiveSellerReturn(sellerId, caseId, {
-        sellerNote: args.note || '',
+        restock,
+        note: args.note || '',
       });
       return { status: 'SUCCESS', case: result };
     },
@@ -812,6 +815,30 @@ export function createToolHandlers(backendClient) {
         status: args.status,
         accountAction: args.accountAction || 'NONE',
         adminNote: args.adminNote || '',
+      });
+      return { status: 'SUCCESS', report };
+    },
+
+    async report_seller(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const sellerId = assertPositiveInt(args.sellerId, 'sellerId');
+      const report = await backendClient.userReportSeller(userId, {
+        sellerId,
+        reasonCode: args.reasonCode || 'OTHER',
+        severity: args.severity || 'MEDIUM',
+        description: args.description || '',
+      });
+      return { status: 'SUCCESS', report };
+    },
+
+    async report_customer(args, authContext) {
+      const sellerId = requireSellerContext(authContext, args.sellerId);
+      const targetUserId = assertPositiveInt(args.targetUserId, 'targetUserId');
+      const report = await backendClient.sellerReportUser(sellerId, {
+        userId: targetUserId,
+        reasonCode: args.reasonCode || 'OTHER',
+        severity: args.severity || 'MEDIUM',
+        description: args.description || '',
       });
       return { status: 'SUCCESS', report };
     },

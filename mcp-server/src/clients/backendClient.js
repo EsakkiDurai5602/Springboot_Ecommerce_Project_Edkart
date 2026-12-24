@@ -343,4 +343,16 @@ export class BackendClient {
       body: { adminUserId, ...payload },
     });
   }
+
+  userReportSeller(userId, payload) {
+    return this.request('POST', `/api/internal/users/${userId}/reports/seller`, {
+      body: payload,
+    });
+  }
+
+  sellerReportUser(sellerId, payload) {
+    return this.request('POST', `/api/internal/sellers/${sellerId}/reports/user`, {
+      body: payload,
+    });
+  }
 }
