@@ -31,6 +31,12 @@ public class User {
     @Column(name = "moderation_reason", length = 400)
     private String moderationReason;
 
+    @Column(name = "suspended_until")
+    private LocalDateTime suspendedUntil;
+
+    @Column(name = "warning_count", nullable = false)
+    private Integer warningCount = 0;
+
     private Boolean emailVerified = true;
 
     private String phone;
@@ -198,5 +204,21 @@ public class User {
 
     public void setModerationReason(String moderationReason) {
         this.moderationReason = moderationReason;
+    }
+
+    public LocalDateTime getSuspendedUntil() {
+        return suspendedUntil;
+    }
+
+    public void setSuspendedUntil(LocalDateTime suspendedUntil) {
+        this.suspendedUntil = suspendedUntil;
+    }
+
+    public Integer getWarningCount() {
+        return warningCount == null ? 0 : warningCount;
+    }
+
+    public void setWarningCount(Integer warningCount) {
+        this.warningCount = warningCount == null ? 0 : warningCount;
     }
 }

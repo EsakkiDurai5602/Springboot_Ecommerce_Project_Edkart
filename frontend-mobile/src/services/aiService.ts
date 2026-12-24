@@ -176,8 +176,8 @@ export const adminService = {
     const res = await apiClient.get('/admin/reports', { params: { status: status || undefined } });
     return Array.isArray(res.data) ? res.data : [];
   },
-  async resolveReport(reportId: number, status: string, accountAction = 'NONE', adminNote = '') {
-    const res = await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote });
+  async resolveReport(reportId: number, status: string, accountAction = 'NONE', adminNote = '', durationDays?: number) {
+    const res = await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote, durationDays });
     return res.data;
   },
 };

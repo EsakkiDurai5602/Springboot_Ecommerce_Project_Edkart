@@ -77,13 +77,15 @@ public class AdminModerationController {
     public ResponseEntity<Map<String, Object>> resolveReport(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Long reportId,
-            @RequestBody Map<String, String> body) {
+            @RequestBody Map<String, Object> body) {
+        Integer durationDays = body.get("durationDays") instanceof Number n ? n.intValue() : null;
         return ResponseEntity.ok(accountReportService.resolveReport(
                 principal.getUser(),
                 reportId,
-                body.get("status"),
-                body.get("accountAction"),
-                body.get("adminNote")
+                body.get("status") != null ? String.valueOf(body.get("status")) : "RESOLVED",
+                body.get("accountAction") != null ? String.valueOf(body.get("accountAction")) : "NONE",
+                body.get("adminNote") != null ? String.valueOf(body.get("adminNote")) : null,
+                durationDays
         ));
     }
 

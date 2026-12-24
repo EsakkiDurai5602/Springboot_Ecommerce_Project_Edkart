@@ -47,6 +47,7 @@ import { SellerProductsPage } from './features/seller/SellerProductsPage';
 import { SellerDiscountsPage } from './features/seller/SellerDiscountsPage';
 import { SellerInventoryPage } from './features/seller/SellerInventoryPage';
 import { SellerOrdersPage } from './features/seller/SellerOrdersPage';
+import { SellerStorePage } from './features/seller/SellerStorePage';
 
 // System
 import { NotFoundPage } from './features/system/NotFoundPage';
@@ -90,6 +91,7 @@ export const App = () => {
                   <Route path="/" element={<HomePage />} />
                   <Route path="/shop" element={<ShopPage />} />
                   <Route path="/product/:id" element={<ProductDetailPage />} />
+                  <Route path="/seller-store/:sellerId" element={<SellerStorePage />} />
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/orders/success/:orderNo" element={<OrderSuccessPage />} />

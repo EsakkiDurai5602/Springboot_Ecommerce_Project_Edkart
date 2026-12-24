@@ -25,7 +25,7 @@ public class AccountReportService {
     );
 
     public static final Set<String> VALID_ACCOUNT_ACTIONS = Set.of(
-            "NONE", "ACTIVE", "SUSPENDED", "BLOCKED", "REMOVED"
+            "NONE", "WARN", "ACTIVE", "SUSPENDED", "BLOCKED", "REMOVED"
     );
 
     @Autowired
@@ -106,6 +106,11 @@ public class AccountReportService {
 
     @Transactional
     public Map<String, Object> resolveReport(User admin, Long reportId, String newStatus, String accountAction, String adminNote) {
+        return resolveReport(admin, reportId, newStatus, accountAction, adminNote, null);
+    }
+
+    @Transactional
+    public Map<String, Object> resolveReport(User admin, Long reportId, String newStatus, String accountAction, String adminNote, Integer durationDays) {
         AccountReport report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new RuntimeException("Report not found with ID: " + reportId));
 
@@ -134,36 +139,81 @@ public class AccountReportService {
         ));
 
         if (!"NONE".equals(action)) {
+            LocalDateTime until = ("SUSPENDED".equals(action) && durationDays != null && durationDays > 0)
+                    ? LocalDateTime.now().plusDays(Math.min(365, durationDays))
+                    : null;
+
             if ("SELLER".equalsIgnoreCase(report.getTargetType()) && report.getReportedSeller() != null) {
                 SellerProfile sp = report.getReportedSeller();
                 String prev = sp.getModerationStatus();
-                sp.setModerationStatus(action);
-                sp.setModerationReason(trimMax(adminNote, 400));
-                if ("SUSPENDED".equals(action) || "BLOCKED".equals(action) || "REMOVED".equals(action)) {
-                    sp.setVerificationStatus("SUSPENDED");
-                } else if ("ACTIVE".equals(action)) {
-                    sp.setVerificationStatus("VERIFIED");
+                if ("WARN".equals(action)) {
+                    sp.setWarningCount(sp.getWarningCount() + 1);
+                    sp.setModerationReason(trimMax(adminNote, 400));
+                    auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sp.getId(), "REPORT_ACTION_WARN", prev, prev, trimMax(adminNote, 500)));
+                } else {
+                    sp.setModerationStatus(action);
+                    sp.setModerationReason(trimMax(adminNote, 400));
+                    sp.setSuspendedUntil("SUSPENDED".equals(action) ? until : null);
+                    if ("SUSPENDED".equals(action) || "BLOCKED".equals(action) || "REMOVED".equals(action)) {
+                        sp.setVerificationStatus("SUSPENDED");
+                    } else if ("ACTIVE".equals(action)) {
+                        sp.setVerificationStatus("VERIFIED");
+                    }
+                    auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sp.getId(), "REPORT_ACTION_" + action, prev, action, trimMax(adminNote, 500)));
                 }
                 sellerProfileRepository.save(sp);
-                auditLogRepository.save(new AdminAuditLog(
-                        admin, "SELLER", sp.getId(), "REPORT_ACTION_" + action,
-                        prev, action, trimMax(adminNote, 500)
-                ));
             } else if (report.getReportedUser() != null) {
                 User u = report.getReportedUser();
                 String prev = u.getAccountStatus();
-                u.setAccountStatus(action);
-                u.setModerationReason(trimMax(adminNote, 400));
+                if ("WARN".equals(action)) {
+                    u.setWarningCount(u.getWarningCount() + 1);
+                    u.setModerationReason(trimMax(adminNote, 400));
+                    auditLogRepository.save(new AdminAuditLog(admin, "USER", u.getId(), "REPORT_ACTION_WARN", prev, prev, trimMax(adminNote, 500)));
+                } else {
+                    u.setAccountStatus(action);
+                    u.setModerationReason(trimMax(adminNote, 400));
+                    u.setSuspendedUntil("SUSPENDED".equals(action) ? until : null);
+                    auditLogRepository.save(new AdminAuditLog(admin, "USER", u.getId(), "REPORT_ACTION_" + action, prev, action, trimMax(adminNote, 500)));
+                }
                 userRepository.save(u);
-                auditLogRepository.save(new AdminAuditLog(
-                        admin, "USER", u.getId(), "REPORT_ACTION_" + action,
-                        prev, action, trimMax(adminNote, 500)
-                ));
             }
         }
 
         publishReportSync("REPORT_RESOLVED");
         return toDto(report);
+    }
+
+    /**
+     * Confidential moderation status for the authenticated account.
+     * NEVER exposes reporter identity, reporter emails, or total reporter counts.
+     */
+    @Transactional
+    public Map<String, Object> getConfidentialModerationStatus(User user) {
+        if ("SUSPENDED".equalsIgnoreCase(user.getAccountStatus())
+                && user.getSuspendedUntil() != null
+                && LocalDateTime.now().isAfter(user.getSuspendedUntil())) {
+            user.setAccountStatus("ACTIVE");
+            user.setSuspendedUntil(null);
+            user.setModerationReason(null);
+            userRepository.save(user);
+        }
+
+        boolean hasOpenReport = reportRepository.findByReportedUserIdOrderByCreatedAtDesc(user.getId())
+                .stream()
+                .anyMatch(r -> Set.of("SUBMITTED", "UNDER_REVIEW", "NEED_MORE_INFORMATION", "ESCALATED").contains(r.getStatus()));
+
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("accountStatus", user.getAccountStatus() == null ? "ACTIVE" : user.getAccountStatus());
+        status.put("warningCount", user.getWarningCount());
+        status.put("suspendedUntil", user.getSuspendedUntil());
+        status.put("moderationReason", user.getModerationReason());
+        status.put("hasReportUnderReview", hasOpenReport);
+        status.put("notice", hasOpenReport
+                ? "Your account has received a report and is under review."
+                : user.getWarningCount() > 0 && "ACTIVE".equalsIgnoreCase(user.getAccountStatus())
+                        ? "Your account has received an official policy warning."
+                        : null);
+        return status;
     }
 
     public Map<String, Object> toDto(AccountReport r) {

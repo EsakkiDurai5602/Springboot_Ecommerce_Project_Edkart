@@ -17,6 +17,7 @@ import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { ProductDetailScreen } from '../screens/products/ProductDetailScreen';
+import { SellerProfileScreen } from '../screens/products/SellerProfileScreen';
 import { WishlistScreen } from '../screens/wishlist/WishlistScreen';
 import { CheckoutScreen } from '../screens/checkout/CheckoutScreen';
 import { OrdersScreen } from '../screens/orders/OrdersScreen';
@@ -139,6 +140,7 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ headerShown: false }} />
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
             <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product Details' }} />
+            <Stack.Screen name="SellerProfile" component={SellerProfileScreen} options={{ title: 'Seller Store' }} />
             <Stack.Screen name="Wishlist" component={WishlistScreen} options={{ title: 'Saved Wishlist' }} />
             <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
             <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
@@ -152,6 +154,7 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ headerShown: false }} />
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
             <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product Details' }} />
+            <Stack.Screen name="SellerProfile" component={SellerProfileScreen} options={{ title: 'Seller Store' }} />
             <Stack.Screen name="Wishlist" component={WishlistScreen} options={{ title: 'Saved Wishlist' }} />
             <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
             <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
@@ -163,6 +166,7 @@ export const AppNavigator: React.FC = () => {
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
             <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product Details' }} />
+            <Stack.Screen name="SellerProfile" component={SellerProfileScreen} options={{ title: 'Seller Store' }} />
             <Stack.Screen name="Wishlist" component={WishlistScreen} options={{ title: 'Saved Wishlist' }} />
             <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
             <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />

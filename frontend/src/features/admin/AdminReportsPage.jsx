@@ -25,12 +25,12 @@ export const AdminReportsPage = () => {
   useEffect(() => { load(); }, [statusFilter]);
   useEffect(() => subscribeLiveSync([SYNC_TOPICS.REPORTS], load), [statusFilter]);
 
-  const resolve = async (reportId, status, accountAction = 'NONE') => {
+  const resolve = async (reportId, status, accountAction = 'NONE', durationDays = null) => {
     const adminNote = window.prompt(`Admin note for Report #${reportId} (${status} / ${accountAction}):`, `Marked ${status}`);
     if (adminNote === null) return;
     try {
-      await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote });
-      setMessage(`Report #${reportId} resolved as ${status}${accountAction !== 'NONE' ? ` (${accountAction})` : ''}.`);
+      await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote, durationDays });
+      setMessage(`Report #${reportId} resolved as ${status}${accountAction !== 'NONE' ? ` (${accountAction}${durationDays ? ` ${durationDays}d` : ''})` : ''}.`);
       load();
     } catch (err) {
       setMessage(err.message || 'Unable to resolve report.');
@@ -74,12 +74,13 @@ export const AdminReportsPage = () => {
               {r.description && <p className="text-xs text-slate-700 dark:text-slate-300">{r.description}</p>}
               {r.adminNote && <p className="text-[11px] text-slate-500 italic">Admin note: {r.adminNote}</p>}
               <div className="flex flex-wrap gap-2 pt-1">
+                <button onClick={() => resolve(r.id, 'LEGITIMATE', 'WARN')} className="px-3 py-1.5 rounded-lg bg-yellow-100 text-yellow-800 text-xs font-bold">Issue Warning</button>
                 <button onClick={() => resolve(r.id, 'LEGITIMATE', 'NONE')} className="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold">Mark Legitimate</button>
                 <button onClick={() => resolve(r.id, 'NOT_LEGITIMATE', 'NONE')} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Not Legitimate</button>
-                <button onClick={() => resolve(r.id, 'RESOLVED', 'SUSPENDED')} className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">Suspend Account</button>
-                <button onClick={() => resolve(r.id, 'RESOLVED', 'BLOCKED')} className="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">Block Account</button>
+                <button onClick={() => resolve(r.id, 'RESOLVED', 'SUSPENDED', 7)} className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">Suspend 7 Days</button>
+                <button onClick={() => resolve(r.id, 'RESOLVED', 'BLOCKED')} className="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">Permanent Block</button>
                 <button onClick={() => resolve(r.id, 'RESOLVED', 'REMOVED')} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Remove Account</button>
-                <button onClick={() => resolve(r.id, 'REJECTED', 'NONE')} className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">Reject Report</button>
+                <button onClick={() => resolve(r.id, 'REJECTED', 'NONE')} className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">Dismiss Report</button>
               </div>
             </div>
           ))}

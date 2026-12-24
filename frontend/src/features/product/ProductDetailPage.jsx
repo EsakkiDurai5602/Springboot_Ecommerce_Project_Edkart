@@ -442,6 +442,14 @@ export const ProductDetailPage = () => {
               </a>
               <span className="text-slate-400">•</span>
               <span className="text-slate-500">Seller: <strong className="text-slate-800 dark:text-slate-200">{product.seller}</strong></span>
+              {product.sellerId && (
+                <Link
+                  to={`/seller-store/${product.sellerId}`}
+                  className="text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  View Seller Details
+                </Link>
+              )}
               {isAuthenticated && product.sellerId && (
                 <button
                   type="button"

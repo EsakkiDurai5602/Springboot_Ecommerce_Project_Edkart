@@ -181,7 +181,11 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
               <Text style={{ color: colors.textSubtle, fontSize: 12 }}>Sold by {product.seller}</Text>
               {(product as any).sellerId ? (
-                <TouchableOpacity
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <TouchableOpacity onPress={() => navigation.navigate('SellerProfile', { sellerId: Number((product as any).sellerId) })}>
+                    <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>View Seller</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                   onPress={() => {
                     const sellerId = Number((product as any).sellerId);
                     Alert.alert('Report Seller', `Report "${product.seller}"? Choose reason:`, [
@@ -205,8 +209,9 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
                     ]);
                   }}
                 >
-                  <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>Report Seller</Text>
-                </TouchableOpacity>
+                    <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>Report Seller</Text>
+                  </TouchableOpacity>
+                </View>
               ) : null}
             </View>
           ) : null}

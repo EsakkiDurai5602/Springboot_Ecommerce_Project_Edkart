@@ -65,6 +65,12 @@ public class ReportController {
         return ResponseEntity.ok(accountReportService.getReportsByReporter(principal.getId()));
     }
 
+    @GetMapping("/my-status")
+    public ResponseEntity<Map<String, Object>> getMyModerationStatus(
+            @AuthenticationPrincipal CustomUserPrincipal principal) {
+        return ResponseEntity.ok(accountReportService.getConfidentialModerationStatus(principal.getUser()));
+    }
+
     private String str(Object v) {
         return v == null ? null : String.valueOf(v);
     }

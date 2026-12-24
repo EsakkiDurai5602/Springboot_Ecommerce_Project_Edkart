@@ -89,15 +89,15 @@ export const AdminDashboardScreen: React.FC = () => {
     ]);
   };
 
-  const resolveReport = (r: any, status: string, accountAction = 'NONE') => {
-    Alert.alert('Resolve Report', `Mark Report #${r.id} as ${status}${accountAction !== 'NONE' ? ` (${accountAction})` : ''}?`, [
+  const resolveReport = (r: any, status: string, accountAction = 'NONE', durationDays?: number) => {
+    Alert.alert('Resolve Report', `Mark Report #${r.id} as ${status}${accountAction !== 'NONE' ? ` (${accountAction}${durationDays ? ` ${durationDays}d` : ''})` : ''}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Confirm',
         style: accountAction === 'NONE' ? 'default' : 'destructive',
         onPress: async () => {
           try {
-            await adminService.resolveReport(r.id, status, accountAction, `Resolved via mobile admin as ${status}`);
+            await adminService.resolveReport(r.id, status, accountAction, `Resolved via mobile admin as ${status}`, durationDays);
             refreshAll();
           } catch (err: any) {
             Alert.alert('Error', err?.message || 'Unable to resolve report.');
@@ -275,10 +275,10 @@ export const AdminDashboardScreen: React.FC = () => {
               <Text style={{ color: colors.textSubtle, fontSize: 11 }}>By {r.reporterName} ({r.reporterRole}) • {r.reasonCode}</Text>
               {r.description ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>{r.description}</Text> : null}
               <View style={styles.actionRow}>
-                <Button title="Legitimate" size="sm" variant="secondary" onPress={() => resolveReport(r, 'LEGITIMATE', 'NONE')} />
-                <Button title="Suspend" size="sm" variant="outline" onPress={() => resolveReport(r, 'RESOLVED', 'SUSPENDED')} />
+                <Button title="Warn" size="sm" variant="secondary" onPress={() => resolveReport(r, 'LEGITIMATE', 'WARN')} />
+                <Button title="Suspend 7d" size="sm" variant="outline" onPress={() => resolveReport(r, 'RESOLVED', 'SUSPENDED', 7)} />
                 <Button title="Block" size="sm" variant="danger" onPress={() => resolveReport(r, 'RESOLVED', 'BLOCKED')} />
-                <Button title="Reject" size="sm" variant="outline" onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
+                <Button title="Dismiss" size="sm" variant="outline" onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
               </View>
             </View>
           ))
