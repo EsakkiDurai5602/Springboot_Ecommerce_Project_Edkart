@@ -540,6 +540,7 @@ export const normalizeProduct = (p) => {
     subcategory: p.subcategory || '',
     specifications: p.specifications || '',
     seller: p.seller || 'EdKart Verified Store',
+    sellerId: p.sellerId ?? p.sellerProfile?.id ?? null,
     description: p.description || '',
     category,
     stock: p.stock !== undefined ? Number(p.stock) : 10,
@@ -564,6 +565,7 @@ export const normalizeOrder = (o) => {
     return {
       id: item.id || idx + 1,
       productId: item.productId || item.product?.id || item.id,
+      sellerId: item.sellerId ?? item.product?.sellerProfile?.id ?? item.product?.sellerId ?? null,
       name: item.name || 'EdKart Verified Item',
       price: Number(item.price || 0),
       quantity: Number(item.quantity || 1),

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { AccountStatusBanner } from '../ui/AccountStatusBanner';
 
 export const SellerLayout = () => {
   const { user, logout } = useAuth();
@@ -131,6 +132,7 @@ export const SellerLayout = () => {
         </header>
 
         <div className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto">
+          <AccountStatusBanner className="mb-4" />
           <Outlet />
         </div>
       </main>

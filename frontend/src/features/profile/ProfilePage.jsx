@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { KeyRound, UserRound } from 'lucide-react';
+import { KeyRound, UserRound, Heart, Package, Shield, Store, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/ecommerceServices';
 import { Button } from '../../components/ui/Button';
+import { AccountStatusBanner } from '../../components/ui/AccountStatusBanner';
 
 export const ProfilePage = () => {
   const { user } = useAuth();
@@ -58,6 +60,55 @@ export const ProfilePage = () => {
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">Account profile</h1>
         <p className="text-sm text-slate-500 mt-1">Review your account details and secure your password.</p>
       </header>
+
+      <AccountStatusBanner />
+
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Link
+          to="/orders"
+          className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+        >
+          <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
+            <Package className="w-4 h-4 text-indigo-600" />
+            My Orders
+          </span>
+          <ChevronRight className="w-4 h-4 text-slate-400" />
+        </Link>
+        <Link
+          to="/wishlist"
+          className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+        >
+          <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
+            <Heart className="w-4 h-4 text-rose-500" />
+            Saved Wishlist
+          </span>
+          <ChevronRight className="w-4 h-4 text-slate-400" />
+        </Link>
+        {(user?.role === 'SELLER' || user?.role === 'ADMIN') && (
+          <Link
+            to="/seller/dashboard"
+            className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+          >
+            <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
+              <Store className="w-4 h-4 text-amber-500" />
+              Seller Dashboard
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400" />
+          </Link>
+        )}
+        {user?.role === 'ADMIN' && (
+          <Link
+            to="/admin/dashboard"
+            className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+          >
+            <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
+              <Shield className="w-4 h-4 text-indigo-600" />
+              Admin Dashboard
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400" />
+          </Link>
+        )}
+      </section>
 
       <section className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3 mb-5">

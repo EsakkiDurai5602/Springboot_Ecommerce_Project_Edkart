@@ -20,6 +20,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { sellerService, reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
+import { AccountStatusBanner } from '../../components/AccountStatusBanner';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 type SellerTab = 'overview' | 'products' | 'orders' | 'discounts' | 'returns';
@@ -366,6 +367,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} tintColor={colors.primary} />}
       >
+        <AccountStatusBanner />
         {tab === 'overview' ? (
           <>
             <View style={styles.periodRow}>

@@ -315,7 +315,8 @@ export const OrdersPage = () => {
                           )}
                           {(item.sellerId || item.product?.sellerProfile?.id) && (
                             <button
-                              className="text-[10px] font-semibold text-rose-600 hover:underline dark:text-rose-400"
+                              type="button"
+                              className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold transition-colors dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
                               onClick={() =>
                                 setReportTarget({
                                   sellerId: item.sellerId || item.product?.sellerProfile?.id,

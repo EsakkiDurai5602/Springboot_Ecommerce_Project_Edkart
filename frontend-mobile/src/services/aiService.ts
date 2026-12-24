@@ -195,6 +195,10 @@ export const reportService = {
     const res = await apiClient.get('/reports/my');
     return Array.isArray(res.data) ? res.data : [];
   },
+  async getMyStatus() {
+    const res = await apiClient.get('/reports/my-status');
+    return res.data;
+  },
   async getPublicSellerStore(sellerId: number) {
     const res = await apiClient.get(`/sellers/${sellerId}/public`);
     return res.data;

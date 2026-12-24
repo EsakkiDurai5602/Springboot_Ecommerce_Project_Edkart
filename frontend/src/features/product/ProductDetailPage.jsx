@@ -445,7 +445,7 @@ export const ProductDetailPage = () => {
               {(product.sellerId || product.seller) && (
                 <Link
                   to={product.sellerId ? `/seller-store/${product.sellerId}` : `/shop?keyword=${encodeURIComponent(product.seller)}`}
-                  className="text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold transition-colors dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800"
                 >
                   View Seller Details
                 </Link>
@@ -454,7 +454,7 @@ export const ProductDetailPage = () => {
                 <button
                   type="button"
                   onClick={() => setShowReportModal(true)}
-                  className="text-[11px] font-bold text-rose-600 hover:underline dark:text-rose-400"
+                  className="inline-flex items-center px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold transition-colors dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
                 >
                   Report Seller
                 </button>
