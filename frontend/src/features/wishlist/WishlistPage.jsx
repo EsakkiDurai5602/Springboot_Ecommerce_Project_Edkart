@@ -115,9 +115,27 @@ export const WishlistPage = () => {
           </h1>
           <p className="text-xs text-slate-500 mt-1">Move your shortlisted products directly to cart or purchase anytime</p>
         </div>
-        <Link to="/shop">
-          <Button variant="secondary" size="sm">Continue Shopping</Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="destructiveSoft"
+            size="sm"
+            leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+            onClick={async () => {
+              if (!window.confirm('Clear all items from your wishlist?')) return;
+              try {
+                await wishlistService.clearWishlist();
+                emitLiveSync([SYNC_TOPICS.WISHLIST]);
+              } catch {
+                // Keep UI in sync on retry
+              }
+            }}
+          >
+            Clear Wishlist
+          </Button>
+          <Link to="/shop">
+            <Button variant="secondary" size="sm">Continue Shopping</Button>
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

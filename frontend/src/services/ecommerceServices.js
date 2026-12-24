@@ -1045,17 +1045,19 @@ export const wishlistService = {
     return persistWishlistCache(normalized);
   },
 
-  syncFromServer: async () => {
+  syncFromServer: async ({ mergeLocal = false } = {}) => {
     if (!isWishlistAuthenticated()) return wishlistService.getItems();
     try {
-      const localItems = wishlistService.getItems();
-      const localIds = localItems
-        .map((p) => Number(p?.id ?? p?.productId))
-        .filter((id) => Number.isFinite(id) && id > 0);
-      if (localIds.length > 0) {
-        const res = await apiClient.post('/wishlist/sync', { productIds: localIds });
-        if (Array.isArray(res?.data?.items)) {
-          return wishlistService.setServerItems(res.data.items);
+      if (mergeLocal) {
+        const localItems = wishlistService.getItems();
+        const localIds = localItems
+          .map((p) => Number(p?.id ?? p?.productId))
+          .filter((id) => Number.isFinite(id) && id > 0);
+        if (localIds.length > 0) {
+          const res = await apiClient.post('/wishlist/sync', { productIds: localIds });
+          if (Array.isArray(res?.data?.items)) {
+            return wishlistService.setServerItems(res.data.items);
+          }
         }
       }
       const res = await apiClient.get('/wishlist');
@@ -1106,6 +1108,17 @@ export const wishlistService = {
         .catch(() => {});
     }
     return next;
+  },
+
+  clearWishlist: async () => {
+    persistWishlistCache([]);
+    if (isWishlistAuthenticated()) {
+      const res = await apiClient.delete('/wishlist');
+      if (Array.isArray(res?.data?.items)) {
+        return wishlistService.setServerItems(res.data.items);
+      }
+    }
+    return [];
   },
 
   moveToCart: async (productId, quantity = 1) => {
