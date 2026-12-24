@@ -258,7 +258,13 @@ class ChatOrchestrationService:
                 ui_data = {"sellers": tool_data.get("sellers") or []} if tool_data.get("status") == "SUCCESS" else None
             elif intent == "ADMIN_REPORTS":
                 tool_executed = "admin_tools.list_reports"
-                tool_data = await admin_tools.list_reports(user_jwt=user.raw_token)
+                lower_msg = message.lower()
+                st_filter = None
+                for st in ["SUBMITTED", "UNDER_REVIEW", "LEGITIMATE", "NOT_LEGITIMATE", "RESOLVED", "REJECTED", "ESCALATED"]:
+                    if st.lower().replace("_", " ") in lower_msg or st.lower() in lower_msg:
+                        st_filter = st
+                        break
+                tool_data = await admin_tools.list_reports(status=st_filter, user_jwt=user.raw_token)
                 ui_data = {"reports": tool_data.get("reports") or []} if tool_data.get("status") == "SUCCESS" else None
             elif intent == "ADMIN_BULK_MODERATE":
                 lower_msg = message.lower()
@@ -362,7 +368,32 @@ class ChatOrchestrationService:
                 return "seller_profile_check", tool_data, None, response_style, suggested
 
             sid = user.seller_id
-            if intent == "SELLER_PROFILE":
+            if intent == "SELLER_REPORT_CUSTOMER":
+                tool_executed = "seller_tools.report_customer"
+                lower_msg = message.lower()
+                uid_m = re.search(r"(?:user|customer|buyer)\s*#?(\d+)", lower_msg)
+                reason = (
+                    "THREATENING_BEHAVIOR" if any(w in lower_msg for w in ["threat", "abus", "harass"]) else
+                    "DAMAGED_RETURN" if any(w in lower_msg for w in ["damag", "broken return"]) else
+                    "INCORRECT_PAYMENT" if any(w in lower_msg for w in ["payment", "scam", "fraud"]) else
+                    "FAKE_ORDER" if "fake" in lower_msg else
+                    "OTHER"
+                )
+                if not uid_m:
+                    tool_data = {
+                        "status": "MISSING_FIELDS",
+                        "message": "Please specify the customer ID and reason (e.g., 'report customer #12 for damaged return').",
+                    }
+                else:
+                    tool_data = await seller_tools.report_customer(
+                        seller_id=sid,
+                        target_user_id=int(uid_m.group(1)),
+                        reason_code=reason,
+                        severity="HIGH" if reason in ("THREATENING_BEHAVIOR", "INCORRECT_PAYMENT", "DAMAGED_RETURN") else "MEDIUM",
+                        description=message.strip(),
+                        user_jwt=user.raw_token,
+                    )
+            elif intent == "SELLER_PROFILE":
                 tool_executed = "seller_tools.get_my_seller_profile"
                 tool_data = await seller_tools.get_my_seller_profile(sid, user_jwt=user.raw_token)
                 if tool_data.get("status") == "SUCCESS":
@@ -734,6 +765,36 @@ class ChatOrchestrationService:
 
             suggested = ["Show low stock alerts", "Summarize my sales & profit", "Show my active discounts"]
             return tool_executed, tool_data, ui_data, response_style, suggested
+
+        # ---- CUSTOMER REPORT SELLER ----
+        if intent == "REPORT_SELLER":
+            lower_msg = message.lower()
+            sid_m = re.search(r"(?:seller|merchant|vendor|store)\s*#?(\d+)", lower_msg)
+            reason = (
+                "FAKE_PRODUCT" if any(w in lower_msg for w in ["fake", "unusual", "counterfeit"]) else
+                "NON_DELIVERY" if any(w in lower_msg for w in ["deliver", "not received", "missing"]) else
+                "POOR_QUALITY" if "quality" in lower_msg else
+                "REFUND_ISSUE" if "refund" in lower_msg else
+                "FRAUD" if any(w in lower_msg for w in ["scam", "fraud"]) else
+                "OTHER"
+            )
+            if not sid_m:
+                return (
+                    "customer_tools.report_seller",
+                    {"status": "MISSING_FIELDS", "message": "Please specify the seller ID and reason (e.g., 'report seller #3 for fake product'). You can also tap Report Seller directly on any product or order."},
+                    None,
+                    "ORDER_SUPPORT",
+                    ["Show my recent orders"],
+                )
+            res = await customer_tools.report_seller(
+                user_id=user.user_id,
+                seller_id=int(sid_m.group(1)),
+                reason_code=reason,
+                severity="HIGH" if reason in ("FAKE_PRODUCT", "NON_DELIVERY", "FRAUD") else "MEDIUM",
+                description=message.strip(),
+                user_jwt=user.raw_token,
+            )
+            return "customer_tools.report_seller", res, None, "ORDER_SUPPORT", ["Show my recent orders"]
 
         # ---- CUSTOMER WISHLIST OPERATIONS (MCP / BACKEND PERSISTENT) ----
         if intent == "WISHLIST_VIEW":

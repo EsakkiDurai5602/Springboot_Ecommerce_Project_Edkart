@@ -18,6 +18,7 @@ import { useStore } from '../../store/useCartStore';
 import { productService } from '../../services/productService';
 import { cartService } from '../../services/cartService';
 import { wishlistService } from '../../services/wishlistService';
+import { reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
@@ -177,7 +178,37 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
           </View>
 
           {product.seller ? (
-            <Text style={{ color: colors.textSubtle, fontSize: 12 }}>Sold by {product.seller}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+              <Text style={{ color: colors.textSubtle, fontSize: 12 }}>Sold by {product.seller}</Text>
+              {(product as any).sellerId ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    const sellerId = Number((product as any).sellerId);
+                    Alert.alert('Report Seller', `Report "${product.seller}"? Choose reason:`, [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Unusual / Fake Product',
+                        onPress: () =>
+                          reportService
+                            .reportSeller(sellerId, 'FAKE_PRODUCT', `Product: ${product.name}`, 'HIGH')
+                            .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
+                            .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
+                      },
+                      {
+                        text: 'Misleading Price / Info',
+                        onPress: () =>
+                          reportService
+                            .reportSeller(sellerId, 'MISLEADING_DISCOUNT', `Product: ${product.name}`, 'MEDIUM')
+                            .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
+                            .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
+                      },
+                    ]);
+                  }}
+                >
+                  <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>Report Seller</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           ) : null}
 
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>

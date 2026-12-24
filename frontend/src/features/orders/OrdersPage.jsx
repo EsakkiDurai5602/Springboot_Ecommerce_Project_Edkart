@@ -12,6 +12,7 @@ import {
 import { formatCurrency, formatDateTime, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { ReportModal } from '../../components/ui/ReportModal';
 import {
   Package,
   ShoppingBag,
@@ -57,6 +58,7 @@ export const OrdersPage = () => {
     return subscribeLiveSync([SYNC_TOPICS.ORDERS], refreshData);
   }, [skipPrivateQueries, refreshData]);
   const [requestDraft, setRequestDraft] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [requestCase, { isLoading: requestBusy }] = useRequestAfterSalesCaseMutation();
@@ -311,6 +313,20 @@ export const OrdersPage = () => {
                               Start return
                             </button>
                           )}
+                          {(item.sellerId || item.product?.sellerProfile?.id) && (
+                            <button
+                              className="text-[10px] font-semibold text-rose-600 hover:underline dark:text-rose-400"
+                              onClick={() =>
+                                setReportTarget({
+                                  sellerId: item.sellerId || item.product?.sellerProfile?.id,
+                                  label: `Seller for ${item.name} (#${ord.orderNumber})`,
+                                  note: `Order #${ord.orderNumber}: Issue with ${item.name}.`,
+                                })
+                              }
+                            >
+                              Report seller
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -400,6 +416,15 @@ export const OrdersPage = () => {
           </form>
         </div>
       )}
+      <ReportModal
+        open={Boolean(reportTarget)}
+        targetType="SELLER"
+        targetId={reportTarget?.sellerId}
+        targetLabel={reportTarget?.label}
+        contextNote={reportTarget?.note}
+        onClose={() => setReportTarget(null)}
+        onSuccess={(msg) => setActionMessage(msg)}
+      />
     </div>
   );
 };

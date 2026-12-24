@@ -3,6 +3,7 @@ import { Truck } from 'lucide-react';
 import { sellerService } from '../../services/sellerService';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
+import { ReportModal } from '../../components/ui/ReportModal';
 import { useAuth } from '../../context/AuthContext';
 import { emitLiveSync, subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 
@@ -12,6 +13,8 @@ export const SellerOrdersPage = () => {
   const [afterSalesCases, setAfterSalesCases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updatingOrder, setUpdatingOrder] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [reportNotice, setReportNotice] = useState('');
   const [error, setError] = useState('');
   const [refundReferences, setRefundReferences] = useState({});
 
@@ -226,6 +229,21 @@ export const SellerOrdersPage = () => {
                   Confirm cash collected
                 </Button>
               )}
+              {(order.userId || order.user?.id || order.customerId) && (
+                <Button
+                  onClick={() =>
+                    setReportTarget({
+                      userId: order.userId || order.user?.id || order.customerId,
+                      label: `Customer for order #${order.orderNo}`,
+                      note: `Order #${order.orderNo}: Customer issue.`,
+                    })
+                  }
+                  variant="outline"
+                  size="sm"
+                >
+                  Report customer
+                </Button>
+              )}
             </div>
           );})}
         </div>
@@ -275,6 +293,20 @@ export const SellerOrdersPage = () => {
           </article>
         ))}
       </section>
+      {reportNotice && (
+        <p role="status" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+          {reportNotice}
+        </p>
+      )}
+      <ReportModal
+        open={Boolean(reportTarget)}
+        targetType="USER"
+        targetId={reportTarget?.userId}
+        targetLabel={reportTarget?.label}
+        contextNote={reportTarget?.note}
+        onClose={() => setReportTarget(null)}
+        onSuccess={(msg) => setReportNotice(msg)}
+      />
     </div>
   );
 };

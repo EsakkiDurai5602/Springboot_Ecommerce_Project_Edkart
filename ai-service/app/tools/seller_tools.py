@@ -271,5 +271,31 @@ class SellerTools:
                 return {"status": "ERROR", "message": e.user_message}
         return {"status": "ERROR", "message": "Discount deactivation service is currently unavailable."}
 
+    async def report_customer(
+        self,
+        seller_id: int,
+        target_user_id: int,
+        reason_code: str = "OTHER",
+        severity: str = "MEDIUM",
+        description: str = "",
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "report_customer",
+                    {
+                        "sellerId": seller_id,
+                        "targetUserId": target_user_id,
+                        "reasonCode": reason_code,
+                        "severity": severity,
+                        "description": description,
+                    },
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Customer reporting service is currently unavailable."}
+
 
 seller_tools = SellerTools()

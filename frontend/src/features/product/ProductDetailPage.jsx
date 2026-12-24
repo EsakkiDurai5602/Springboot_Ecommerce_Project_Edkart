@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Alert } from '../../components/ui/Alert';
+import { ReportModal } from '../../components/ui/ReportModal';
 import {
   ShoppingBag,
   Truck,
@@ -36,6 +37,8 @@ import {
 
 export const ProductDetailPage = () => {
   const { id } = useParams();
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportNotice, setReportNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const { addToCart, setIsCartDrawerOpen } = useCart();
@@ -439,7 +442,28 @@ export const ProductDetailPage = () => {
               </a>
               <span className="text-slate-400">•</span>
               <span className="text-slate-500">Seller: <strong className="text-slate-800 dark:text-slate-200">{product.seller}</strong></span>
+              {isAuthenticated && product.sellerId && (
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(true)}
+                  className="text-[11px] font-bold text-rose-600 hover:underline dark:text-rose-400"
+                >
+                  Report Seller
+                </button>
+              )}
             </div>
+            {reportNotice && (
+              <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1">{reportNotice}</p>
+            )}
+            <ReportModal
+              open={showReportModal}
+              targetType="SELLER"
+              targetId={product.sellerId}
+              targetLabel={`Seller: ${product.seller} (${product.name})`}
+              contextNote={`Product: ${product.name}`}
+              onClose={() => setShowReportModal(false)}
+              onSuccess={(msg) => setReportNotice(msg)}
+            />
           </div>
 
           {/* Price Box */}

@@ -92,6 +92,8 @@ class IntentClassifier:
 
         # Seller-specific intents
         if role == "SELLER" or (role == "ADMIN" and has_seller_profile):
+            if re.search(r"\breport\b.*\b(?:user|customer|buyer)\b", text):
+                return "SELLER_REPORT_CUSTOMER"
             if any(k in text for k in ["store profile", "my profile", "business name", "verification status", "seller profile"]):
                 return "SELLER_PROFILE"
             if re.search(r"\b(?:disable|remove|deactivate|stop|end|delete)\b.*\bdiscount", text):
@@ -141,6 +143,9 @@ class IntentClassifier:
 
         if re.match(GREETING_TERMS, text):
             return "GENERAL_CHAT"
+
+        if role == "USER" and re.search(r"\breport\b.*\b(?:seller|merchant|vendor|store)\b", text):
+            return "REPORT_SELLER"
 
         # Wishlist management, move/copy to cart, and direct checkout from wishlist (supports "whislist" typo)
         if role == "USER" and re.search(rf"\b{self._WISHLIST_WORD}\b", text):

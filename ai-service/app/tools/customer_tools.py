@@ -483,5 +483,31 @@ class CustomerTools:
                 "message": f"Unable to find order #{order_no} on your account. Please verify the order number in My Orders.",
             }
 
+    async def report_seller(
+        self,
+        user_id: int,
+        seller_id: int,
+        reason_code: str = "OTHER",
+        severity: str = "MEDIUM",
+        description: str = "",
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "report_seller",
+                    {
+                        "userId": user_id,
+                        "sellerId": seller_id,
+                        "reasonCode": reason_code,
+                        "severity": severity,
+                        "description": description,
+                    },
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        return {"status": "ERROR", "message": "Seller reporting service is currently unavailable."}
+
 
 customer_tools = CustomerTools()
