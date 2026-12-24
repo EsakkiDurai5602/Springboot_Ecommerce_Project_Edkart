@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Plus, Sparkles, Tag, Trash2, X } from 'lucide-react-native';
+import { CheckCircle2, Flag, LogOut, Plus, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { sellerService, reportService } from '../../services/aiService';
@@ -483,12 +483,12 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
                   </Text>
                   <View style={styles.actionRow}>
                     {hasProcessing ? (
-                      <Button title="Mark Shipped" size="sm" loading={busyId === `ord-${ord.orderNo}-SHIPPED`} onPress={() => handleOrderStatus(ord.orderNo, 'SHIPPED')} />
+                      <Button title="Mark Shipped" size="xs" variant="primary" leftIcon={<Truck size={12} color="#FFF" />} loading={busyId === `ord-${ord.orderNo}-SHIPPED`} onPress={() => handleOrderStatus(ord.orderNo, 'SHIPPED')} />
                     ) : null}
                     {hasShipped ? (
-                      <Button title="Mark Delivered" size="sm" variant="secondary" loading={busyId === `ord-${ord.orderNo}-DELIVERED`} onPress={() => handleOrderStatus(ord.orderNo, 'DELIVERED')} />
+                      <Button title="Mark Delivered" size="xs" variant="successSoft" leftIcon={<CheckCircle2 size={12} color={colors.success} />} loading={busyId === `ord-${ord.orderNo}-DELIVERED`} onPress={() => handleOrderStatus(ord.orderNo, 'DELIVERED')} />
                     ) : null}
-                    <Button title="Report Customer" size="sm" variant="outline" onPress={() => handleReportCustomer(ord)} />
+                    <Button title="Report Customer" size="xs" variant="destructiveSoft" leftIcon={<Flag size={12} color={colors.danger} />} onPress={() => handleReportCustomer(ord)} />
                   </View>
                 </View>
               );

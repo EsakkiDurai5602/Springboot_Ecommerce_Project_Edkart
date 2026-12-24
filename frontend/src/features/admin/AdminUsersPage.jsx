@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Search, ShieldAlert, Eye, X, RefreshCw } from 'lucide-react';
+import { Users, Search, ShieldAlert, Eye, X, RefreshCw, Ban, ShieldBan, CheckCircle2 } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
 import apiClient from '../../services/apiClient';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
@@ -65,9 +66,9 @@ export const AdminUsersPage = () => {
           </h1>
           <p className="text-xs text-slate-500">View all customers, orders, returns, refunds, cancellations, reports & account status.</p>
         </div>
-        <button onClick={load} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <RefreshCw className="w-3.5 h-3.5" /> Refresh
-        </button>
+        <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
+          Refresh
+        </Button>
       </div>
 
       {message && <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-2.5 text-xs font-semibold">{message}</div>}
@@ -86,7 +87,9 @@ export const AdminUsersPage = () => {
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold">
           {['ALL', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={load} className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Search</button>
+        <Button variant="primary" size="sm" leftIcon={<Search className="w-3.5 h-3.5" />} onClick={load}>
+          Search
+        </Button>
       </div>
 
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
@@ -122,17 +125,27 @@ export const AdminUsersPage = () => {
                 <td className="p-3">{u.ordersCount}</td>
                 <td className="p-3">{u.afterSalesCount}</td>
                 <td className="p-3">{u.reportsAgainstCount > 0 ? <span className="text-rose-600 font-bold flex items-center gap-1"><ShieldAlert className="w-3 h-3" />{u.reportsAgainstCount}</span> : 0}</td>
-                <td className="p-3 text-right space-x-2">
-                  <button onClick={() => openDetails(u.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold hover:bg-slate-200"><Eye className="w-3 h-3" /> Details</button>
-                  {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' && (
-                    <button disabled={actionBusy} onClick={() => updateStatus(u.id, 'SUSPENDED')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold">Suspend</button>
-                  )}
-                  {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' && (
-                    <button disabled={actionBusy} onClick={() => updateStatus(u.id, 'BLOCKED')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold">Block</button>
-                  )}
-                  {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' && (
-                    <button disabled={actionBusy} onClick={() => updateStatus(u.id, 'ACTIVE')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-bold">Reactivate</button>
-                  )}
+                <td className="p-3 text-right">
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    <Button size="xs" variant="secondary" leftIcon={<Eye className="w-3 h-3" />} onClick={() => openDetails(u.id)}>
+                      Details
+                    </Button>
+                    {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' && (
+                      <Button size="xs" variant="warning" disabled={actionBusy} leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(u.id, 'SUSPENDED')}>
+                        Suspend
+                      </Button>
+                    )}
+                    {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' && (
+                      <Button size="xs" variant="destructiveSoft" disabled={actionBusy} leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(u.id, 'BLOCKED')}>
+                        Block
+                      </Button>
+                    )}
+                    {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' && (
+                      <Button size="xs" variant="successSoft" disabled={actionBusy} leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(u.id, 'ACTIVE')}>
+                        Reactivate
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

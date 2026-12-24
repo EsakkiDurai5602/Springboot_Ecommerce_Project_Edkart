@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Flag, RefreshCw } from 'lucide-react';
+import {
+  Flag,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  Ban,
+  ShieldBan,
+  Trash2,
+} from 'lucide-react';
+import { Button } from '../../components/ui/Button';
 import apiClient from '../../services/apiClient';
 import { formatDateTime } from '../../utils/formatters';
 import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
@@ -50,7 +60,9 @@ export const AdminReportsPage = () => {
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold">
             {['ALL', 'SUBMITTED', 'UNDER_REVIEW', 'LEGITIMATE', 'NOT_LEGITIMATE', 'RESOLVED', 'REJECTED', 'ESCALATED'].map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button onClick={load} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+          <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
+            Refresh
+          </Button>
         </div>
       </div>
 
@@ -73,14 +85,28 @@ export const AdminReportsPage = () => {
               </div>
               {r.description && <p className="text-xs text-slate-700 dark:text-slate-300">{r.description}</p>}
               {r.adminNote && <p className="text-[11px] text-slate-500 italic">Admin note: {r.adminNote}</p>}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button onClick={() => resolve(r.id, 'LEGITIMATE', 'WARN')} className="px-3 py-1.5 rounded-lg bg-yellow-100 text-yellow-800 text-xs font-bold">Issue Warning</button>
-                <button onClick={() => resolve(r.id, 'LEGITIMATE', 'NONE')} className="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold">Mark Legitimate</button>
-                <button onClick={() => resolve(r.id, 'NOT_LEGITIMATE', 'NONE')} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Not Legitimate</button>
-                <button onClick={() => resolve(r.id, 'RESOLVED', 'SUSPENDED', 7)} className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">Suspend 7 Days</button>
-                <button onClick={() => resolve(r.id, 'RESOLVED', 'BLOCKED')} className="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">Permanent Block</button>
-                <button onClick={() => resolve(r.id, 'RESOLVED', 'REMOVED')} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Remove Account</button>
-                <button onClick={() => resolve(r.id, 'REJECTED', 'NONE')} className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">Dismiss Report</button>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button size="xs" variant="warning" leftIcon={<AlertTriangle className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'LEGITIMATE', 'WARN')}>
+                  Issue Warning
+                </Button>
+                <Button size="xs" variant="successSoft" leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'LEGITIMATE', 'NONE')}>
+                  Mark Legitimate
+                </Button>
+                <Button size="xs" variant="secondary" leftIcon={<XCircle className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'NOT_LEGITIMATE', 'NONE')}>
+                  Not Legitimate
+                </Button>
+                <Button size="xs" variant="warning" leftIcon={<Ban className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'RESOLVED', 'SUSPENDED', 7)}>
+                  Suspend 7 Days
+                </Button>
+                <Button size="xs" variant="destructiveSoft" leftIcon={<ShieldBan className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'RESOLVED', 'BLOCKED')}>
+                  Permanent Block
+                </Button>
+                <Button size="xs" variant="destructive" leftIcon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'RESOLVED', 'REMOVED')}>
+                  Remove Account
+                </Button>
+                <Button size="xs" variant="outline" leftIcon={<XCircle className="w-3.5 h-3.5" />} onClick={() => resolve(r.id, 'REJECTED', 'NONE')}>
+                  Dismiss Report
+                </Button>
               </div>
             </div>
           ))}

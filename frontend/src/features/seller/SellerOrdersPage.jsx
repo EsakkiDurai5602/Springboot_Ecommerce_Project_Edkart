@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Truck } from 'lucide-react';
+import { CheckCircle2, Flag, RefreshCw, Truck, XCircle } from 'lucide-react';
 import { sellerService } from '../../services/sellerService';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
@@ -238,8 +238,9 @@ export const SellerOrdersPage = () => {
                       note: `Order #${order.orderNo}: Customer issue.`,
                     })
                   }
-                  variant="outline"
+                  variant="destructiveSoft"
                   size="sm"
+                  leftIcon={<Flag className="w-3.5 h-3.5" />}
                 >
                   Report customer
                 </Button>
@@ -265,15 +266,15 @@ export const SellerOrdersPage = () => {
               <p className="text-slate-600 dark:text-slate-300">Refund {formatCurrency(request.refund.amount)} · {request.refund.paymentMethod} · {request.refund.status.replaceAll('_', ' ')}</p>
             )}
             {request.status === 'REQUESTED' && (
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => decideCase(request.id, true)}>Approve</Button>
-                <Button size="sm" variant="secondary" onClick={() => decideCase(request.id, false)}>Reject</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="success" leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={() => decideCase(request.id, true)}>Approve</Button>
+                <Button size="sm" variant="destructiveSoft" leftIcon={<XCircle className="w-3.5 h-3.5" />} onClick={() => decideCase(request.id, false)}>Reject</Button>
               </div>
             )}
             {request.caseType === 'RETURN' && request.status === 'APPROVED' && (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => receiveReturn(request.id, true)}>Received · restock</Button>
-                <Button size="sm" variant="secondary" onClick={() => receiveReturn(request.id, false)}>Received · do not restock</Button>
+                <Button size="sm" variant="success" leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={() => receiveReturn(request.id, true)}>Received · restock</Button>
+                <Button size="sm" variant="secondary" leftIcon={<XCircle className="w-3.5 h-3.5" />} onClick={() => receiveReturn(request.id, false)}>Received · do not restock</Button>
               </div>
             )}
             {request.refund?.paymentMethod === 'COD' && request.refund.status === 'PENDING' && (
@@ -288,7 +289,7 @@ export const SellerOrdersPage = () => {
               </div>
             )}
             {request.refund?.paymentMethod === 'RAZORPAY' && request.refund.status === 'FAILED' && (
-              <Button size="sm" variant="secondary" onClick={() => retryRefund(request.id)}>Retry online refund</Button>
+              <Button size="sm" variant="warning" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => retryRefund(request.id)}>Retry online refund</Button>
             )}
           </article>
         ))}

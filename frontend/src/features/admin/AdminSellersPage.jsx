@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Store, Search, Eye, X, RefreshCw, ShieldAlert } from 'lucide-react';
+import { Store, Search, Eye, X, RefreshCw, ShieldAlert, Ban, ShieldBan, CheckCircle2 } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
 import apiClient from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatters';
 import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
@@ -54,9 +55,9 @@ export const AdminSellersPage = () => {
           </h1>
           <p className="text-xs text-slate-500">Monitor seller products, revenue, profit, discounts, refunds, reports & account status.</p>
         </div>
-        <button onClick={load} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <RefreshCw className="w-3.5 h-3.5" /> Refresh
-        </button>
+        <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
+          Refresh
+        </Button>
       </div>
 
       {message && <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-2.5 text-xs font-semibold">{message}</div>}
@@ -69,7 +70,9 @@ export const AdminSellersPage = () => {
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold">
           {['ALL', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={load} className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Search</button>
+        <Button variant="primary" size="sm" leftIcon={<Search className="w-3.5 h-3.5" />} onClick={load}>
+          Search
+        </Button>
       </div>
 
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
@@ -103,11 +106,27 @@ export const AdminSellersPage = () => {
                 <td className="p-3 font-semibold text-emerald-600">{s.grossProfit != null ? formatCurrency(s.grossProfit) : 'N/A'}</td>
                 <td className="p-3">{s.discountsCount}</td>
                 <td className="p-3">{s.reportsAgainstCount > 0 ? <span className="text-rose-600 font-bold flex items-center gap-1"><ShieldAlert className="w-3 h-3" />{s.reportsAgainstCount}</span> : 0}</td>
-                <td className="p-3 text-right space-x-2">
-                  <button onClick={() => openDetails(s.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold"><Eye className="w-3 h-3" /> Details</button>
-                  {s.moderationStatus !== 'SUSPENDED' && <button onClick={() => updateStatus(s.id, 'SUSPENDED')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold">Suspend</button>}
-                  {s.moderationStatus !== 'BLOCKED' && <button onClick={() => updateStatus(s.id, 'BLOCKED')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold">Block</button>}
-                  {s.moderationStatus !== 'ACTIVE' && <button onClick={() => updateStatus(s.id, 'ACTIVE')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-bold">Reactivate</button>}
+                <td className="p-3 text-right">
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    <Button size="xs" variant="secondary" leftIcon={<Eye className="w-3 h-3" />} onClick={() => openDetails(s.id)}>
+                      Details
+                    </Button>
+                    {s.moderationStatus !== 'SUSPENDED' && (
+                      <Button size="xs" variant="warning" leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(s.id, 'SUSPENDED')}>
+                        Suspend
+                      </Button>
+                    )}
+                    {s.moderationStatus !== 'BLOCKED' && (
+                      <Button size="xs" variant="destructiveSoft" leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(s.id, 'BLOCKED')}>
+                        Block
+                      </Button>
+                    )}
+                    {s.moderationStatus !== 'ACTIVE' && (
+                      <Button size="xs" variant="successSoft" leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(s.id, 'ACTIVE')}>
+                        Reactivate
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

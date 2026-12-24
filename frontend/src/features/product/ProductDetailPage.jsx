@@ -33,6 +33,8 @@ import {
   MapPin,
   Tag,
   Sparkles,
+  Store,
+  Flag,
 } from 'lucide-react';
 
 export const ProductDetailPage = () => {
@@ -442,22 +444,24 @@ export const ProductDetailPage = () => {
               </a>
               <span className="text-slate-400">•</span>
               <span className="text-slate-500">Seller: <strong className="text-slate-800 dark:text-slate-200">{product.seller}</strong></span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               {(product.sellerId || product.seller) && (
-                <Link
-                  to={product.sellerId ? `/seller-store/${product.sellerId}` : `/shop?keyword=${encodeURIComponent(product.seller)}`}
-                  className="inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold transition-colors dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800"
-                >
-                  View Seller Details
+                <Link to={product.sellerId ? `/seller-store/${product.sellerId}` : `/shop?keyword=${encodeURIComponent(product.seller)}`}>
+                  <Button size="xs" variant="outline" leftIcon={<Store className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}>
+                    View Seller Details
+                  </Button>
                 </Link>
               )}
               {isAuthenticated && product.sellerId && (
-                <button
-                  type="button"
+                <Button
+                  size="xs"
+                  variant="destructiveSoft"
+                  leftIcon={<Flag className="w-3.5 h-3.5" />}
                   onClick={() => setShowReportModal(true)}
-                  className="inline-flex items-center px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold transition-colors dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
                 >
                   Report Seller
-                </button>
+                </Button>
               )}
             </div>
             {reportNotice && (

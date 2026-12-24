@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
-import { Heart, Star } from 'lucide-react-native';
+import { Flag, Heart, Star, Store } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
@@ -178,10 +178,14 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
           </View>
 
           {product.seller ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+            <View style={{ marginTop: 6, gap: 8 }}>
               <Text style={{ color: colors.textSubtle, fontSize: 12 }}>Sold by {product.seller}</Text>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <TouchableOpacity
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Button
+                  title="View Seller"
+                  size="xs"
+                  variant="outline"
+                  leftIcon={<Store size={13} color={colors.primary} />}
                   onPress={() => {
                     if ((product as any).sellerId) {
                       navigation.navigate('SellerProfile', { sellerId: Number((product as any).sellerId) });
@@ -189,36 +193,36 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
                       navigation.navigate('Search', { initialQuery: product.seller });
                     }
                   }}
-                >
-                  <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>View Seller</Text>
-                </TouchableOpacity>
+                />
                 {(product as any).sellerId ? (
-                  <TouchableOpacity
-                  onPress={() => {
-                    const sellerId = Number((product as any).sellerId);
-                    Alert.alert('Report Seller', `Report "${product.seller}"? Choose reason:`, [
-                      { text: 'Cancel', style: 'cancel' },
-                      {
-                        text: 'Unusual / Fake Product',
-                        onPress: () =>
-                          reportService
-                            .reportSeller(sellerId, 'FAKE_PRODUCT', `Product: ${product.name}`, 'HIGH')
-                            .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
-                            .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
-                      },
-                      {
-                        text: 'Misleading Price / Info',
-                        onPress: () =>
-                          reportService
-                            .reportSeller(sellerId, 'MISLEADING_DISCOUNT', `Product: ${product.name}`, 'MEDIUM')
-                            .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
-                            .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
-                      },
-                    ]);
-                  }}
-                >
-                    <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>Report Seller</Text>
-                  </TouchableOpacity>
+                  <Button
+                    title="Report Seller"
+                    size="xs"
+                    variant="destructiveSoft"
+                    leftIcon={<Flag size={13} color={colors.danger} />}
+                    onPress={() => {
+                      const sellerId = Number((product as any).sellerId);
+                      Alert.alert('Report Seller', `Report "${product.seller}"? Choose reason:`, [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Unusual / Fake Product',
+                          onPress: () =>
+                            reportService
+                              .reportSeller(sellerId, 'FAKE_PRODUCT', `Product: ${product.name}`, 'HIGH')
+                              .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
+                              .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
+                        },
+                        {
+                          text: 'Misleading Price / Info',
+                          onPress: () =>
+                            reportService
+                              .reportSeller(sellerId, 'MISLEADING_DISCOUNT', `Product: ${product.name}`, 'MEDIUM')
+                              .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
+                              .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
+                        },
+                      ]);
+                    }}
+                  />
                 ) : null}
               </View>
             </View>

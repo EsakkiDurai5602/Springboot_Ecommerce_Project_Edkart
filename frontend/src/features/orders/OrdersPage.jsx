@@ -22,6 +22,7 @@ import {
   ArrowRight,
   ExternalLink,
   RefreshCw,
+  Flag,
 } from 'lucide-react';
 
 export const OrdersPage = () => {
@@ -314,9 +315,10 @@ export const OrdersPage = () => {
                             </button>
                           )}
                           {(item.sellerId || item.product?.sellerProfile?.id) && (
-                            <button
-                              type="button"
-                              className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold transition-colors dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+                            <Button
+                              size="xs"
+                              variant="destructiveSoft"
+                              leftIcon={<Flag className="w-3 h-3" />}
                               onClick={() =>
                                 setReportTarget({
                                   sellerId: item.sellerId || item.product?.sellerProfile?.id,
@@ -326,7 +328,7 @@ export const OrdersPage = () => {
                               }
                             >
                               Report seller
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>

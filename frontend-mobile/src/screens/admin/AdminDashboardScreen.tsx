@@ -15,7 +15,19 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Tag, Trash2, X } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Eye,
+  LogOut,
+  Plus,
+  ShieldBan,
+  Tag,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { adminService } from '../../services/aiService';
@@ -229,10 +241,10 @@ export const AdminDashboardScreen: React.FC = () => {
                 Orders: {u.ordersCount} • Returns/Cancels: {u.afterSalesCount} • Reports: {u.reportsAgainstCount}
               </Text>
               <View style={styles.actionRow}>
-                <Button title="Details" size="sm" variant="secondary" onPress={async () => setDetailModal({ type: 'USER', data: await adminService.getUserDetails(u.id) })} />
-                {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' ? <Button title="Suspend" size="sm" variant="outline" onPress={() => moderateUser(u, 'SUSPENDED')} /> : null}
-                {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' ? <Button title="Block" size="sm" variant="danger" onPress={() => moderateUser(u, 'BLOCKED')} /> : null}
-                {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' ? <Button title="Reactivate" size="sm" onPress={() => moderateUser(u, 'ACTIVE')} /> : null}
+                <Button title="Details" size="xs" variant="secondary" leftIcon={<Eye size={12} color={colors.text} />} onPress={async () => setDetailModal({ type: 'USER', data: await adminService.getUserDetails(u.id) })} />
+                {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' ? <Button title="Suspend" size="xs" variant="warning" leftIcon={<Ban size={12} color={colors.warning} />} onPress={() => moderateUser(u, 'SUSPENDED')} /> : null}
+                {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' ? <Button title="Block" size="xs" variant="destructiveSoft" leftIcon={<ShieldBan size={12} color={colors.danger} />} onPress={() => moderateUser(u, 'BLOCKED')} /> : null}
+                {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' ? <Button title="Reactivate" size="xs" variant="successSoft" leftIcon={<CheckCircle2 size={12} color={colors.success} />} onPress={() => moderateUser(u, 'ACTIVE')} /> : null}
               </View>
             </View>
           ))
@@ -252,10 +264,10 @@ export const AdminDashboardScreen: React.FC = () => {
                 Products: {s.productsCount} • Revenue: {formatCurrency(s.totalRevenue || 0, currency)} • Discounts: {s.discountsCount} • Reports: {s.reportsAgainstCount}
               </Text>
               <View style={styles.actionRow}>
-                <Button title="Details" size="sm" variant="secondary" onPress={async () => setDetailModal({ type: 'SELLER', data: await adminService.getSellerDetails(s.id) })} />
-                {s.moderationStatus !== 'SUSPENDED' ? <Button title="Suspend" size="sm" variant="outline" onPress={() => moderateSeller(s, 'SUSPENDED')} /> : null}
-                {s.moderationStatus !== 'BLOCKED' ? <Button title="Block" size="sm" variant="danger" onPress={() => moderateSeller(s, 'BLOCKED')} /> : null}
-                {s.moderationStatus !== 'ACTIVE' ? <Button title="Reactivate" size="sm" onPress={() => moderateSeller(s, 'ACTIVE')} /> : null}
+                <Button title="Details" size="xs" variant="secondary" leftIcon={<Eye size={12} color={colors.text} />} onPress={async () => setDetailModal({ type: 'SELLER', data: await adminService.getSellerDetails(s.id) })} />
+                {s.moderationStatus !== 'SUSPENDED' ? <Button title="Suspend" size="xs" variant="warning" leftIcon={<Ban size={12} color={colors.warning} />} onPress={() => moderateSeller(s, 'SUSPENDED')} /> : null}
+                {s.moderationStatus !== 'BLOCKED' ? <Button title="Block" size="xs" variant="destructiveSoft" leftIcon={<ShieldBan size={12} color={colors.danger} />} onPress={() => moderateSeller(s, 'BLOCKED')} /> : null}
+                {s.moderationStatus !== 'ACTIVE' ? <Button title="Reactivate" size="xs" variant="successSoft" leftIcon={<CheckCircle2 size={12} color={colors.success} />} onPress={() => moderateSeller(s, 'ACTIVE')} /> : null}
               </View>
             </View>
           ))
@@ -275,10 +287,10 @@ export const AdminDashboardScreen: React.FC = () => {
               <Text style={{ color: colors.textSubtle, fontSize: 11 }}>By {r.reporterName} ({r.reporterRole}) • {r.reasonCode}</Text>
               {r.description ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>{r.description}</Text> : null}
               <View style={styles.actionRow}>
-                <Button title="Warn" size="sm" variant="secondary" onPress={() => resolveReport(r, 'LEGITIMATE', 'WARN')} />
-                <Button title="Suspend 7d" size="sm" variant="outline" onPress={() => resolveReport(r, 'RESOLVED', 'SUSPENDED', 7)} />
-                <Button title="Block" size="sm" variant="danger" onPress={() => resolveReport(r, 'RESOLVED', 'BLOCKED')} />
-                <Button title="Dismiss" size="sm" variant="outline" onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
+                <Button title="Warn" size="xs" variant="warning" leftIcon={<AlertTriangle size={12} color={colors.warning} />} onPress={() => resolveReport(r, 'LEGITIMATE', 'WARN')} />
+                <Button title="Suspend 7d" size="xs" variant="warning" leftIcon={<Ban size={12} color={colors.warning} />} onPress={() => resolveReport(r, 'RESOLVED', 'SUSPENDED', 7)} />
+                <Button title="Block" size="xs" variant="destructiveSoft" leftIcon={<ShieldBan size={12} color={colors.danger} />} onPress={() => resolveReport(r, 'RESOLVED', 'BLOCKED')} />
+                <Button title="Dismiss" size="xs" variant="outline" leftIcon={<XCircle size={12} color={colors.textMuted} />} onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
               </View>
             </View>
           ))
@@ -286,7 +298,7 @@ export const AdminDashboardScreen: React.FC = () => {
 
         {tab === 'coupons' ? (
           <>
-            <Button title="+ Create Platform Coupon" onPress={() => setShowCreateCoupon(true)} size="md" />
+            <Button title="Create Platform Coupon" fullWidth leftIcon={<Plus size={16} color="#FFF" />} onPress={() => setShowCreateCoupon(true)} size="md" />
             {coupons.map((c: any) => (
               <View key={c.id || c.code} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={styles.between}>
