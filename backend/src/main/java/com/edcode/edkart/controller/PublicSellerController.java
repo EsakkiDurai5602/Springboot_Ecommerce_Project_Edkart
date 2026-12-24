@@ -2,6 +2,7 @@ package com.edcode.edkart.controller;
 
 import com.edcode.edkart.dto.ProductDto;
 import com.edcode.edkart.entity.SellerProfile;
+import com.edcode.edkart.repository.SellerProfileRepository;
 import com.edcode.edkart.services.SellerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,19 @@ public class PublicSellerController {
 
     @Autowired
     private SellerService sellerService;
+
+    @Autowired
+    private SellerProfileRepository sellerProfileRepository;
+
+    @GetMapping("/by-name")
+    public ResponseEntity<Map<String, Object>> getPublicSellerByName(@RequestParam String name) {
+        String target = name == null ? "" : name.trim().toLowerCase();
+        SellerProfile sp = sellerProfileRepository.findAll().stream()
+                .filter(s -> s.getBusinessName() != null && s.getBusinessName().trim().toLowerCase().equals(target))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Seller not found: " + name));
+        return getPublicSellerStore(sp.getId());
+    }
 
     @GetMapping("/{sellerId}/public")
     public ResponseEntity<Map<String, Object>> getPublicSellerStore(@PathVariable Long sellerId) {

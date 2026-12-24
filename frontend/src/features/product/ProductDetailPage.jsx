@@ -442,9 +442,9 @@ export const ProductDetailPage = () => {
               </a>
               <span className="text-slate-400">•</span>
               <span className="text-slate-500">Seller: <strong className="text-slate-800 dark:text-slate-200">{product.seller}</strong></span>
-              {product.sellerId && (
+              {(product.sellerId || product.seller) && (
                 <Link
-                  to={`/seller-store/${product.sellerId}`}
+                  to={product.sellerId ? `/seller-store/${product.sellerId}` : `/shop?keyword=${encodeURIComponent(product.seller)}`}
                   className="text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400"
                 >
                   View Seller Details
