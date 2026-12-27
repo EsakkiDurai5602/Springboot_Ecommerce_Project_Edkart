@@ -68,17 +68,40 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       hideSub.remove();
     };
   }, []);
+  const roleUpper = String(user?.role || 'USER').toUpperCase();
+  const initialGreeting =
+    roleUpper === 'ADMIN'
+      ? `Welcome ${user?.fullName ? user.fullName.split(' ')[0] : 'Admin'}! I am EdKart's Admin AI Assistant. Ask me to list submitted reports, inspect users or sellers, check platform sales, or moderate accounts.`
+      : roleUpper === 'SELLER'
+      ? `Welcome ${user?.fullName ? user.fullName.split(' ')[0] : 'Seller'}! I am EdKart's Merchant AI Assistant. Ask me about your products, inventory, orders, returns, discounts, or sales summary.`
+      : `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`;
+  const initialSuggestions =
+    roleUpper === 'ADMIN'
+      ? [
+          'Show submitted reports',
+          'List all sellers',
+          'List all users',
+          'Show platform sales summary',
+        ]
+      : roleUpper === 'SELLER'
+      ? [
+          'Show my revenue and sales summary',
+          'Which of my products have low stock?',
+          'Show orders received for my products',
+          'Show my active discounts',
+        ]
+      : [
+          'Find laptops under ₹60,000',
+          'Show my wishlist',
+          'Show items in my cart',
+          'Best discounted headphones',
+        ];
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`,
-      suggestions: [
-        'Find laptops under ₹60,000',
-        'Show my wishlist',
-        'Show items in my cart',
-        'Best discounted headphones',
-      ],
+      content: initialGreeting,
+      suggestions: initialSuggestions,
     },
   ]);
 
@@ -398,8 +421,17 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       </View>
 
       <Modal visible={showHistory} animationType="slide" onRequestClose={() => setShowHistory(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <View style={[styles.historyHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={[
+              styles.historyHeader,
+              {
+                backgroundColor: colors.surface,
+                borderBottomColor: colors.border,
+                paddingTop: Math.max(insets.top, 12) + 8,
+              },
+            ]}
+          >
             <View style={styles.topBarLeft}>
               <History size={18} color={colors.primary} />
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Chat History</Text>
@@ -471,7 +503,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
               })}
             </ScrollView>
           )}
-        </SafeAreaView>
+        </View>
       </Modal>
     </KeyboardAvoidingView>
   );

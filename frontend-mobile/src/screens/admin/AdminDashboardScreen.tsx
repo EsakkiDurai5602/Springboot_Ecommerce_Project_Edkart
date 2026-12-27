@@ -23,6 +23,7 @@ import {
   LogOut,
   Plus,
   ShieldBan,
+  Sparkles,
   Tag,
   Trash2,
   X,
@@ -36,7 +37,7 @@ import { formatCurrency } from '../../utils/formatters';
 
 type AdminTab = 'overview' | 'users' | 'sellers' | 'reports' | 'coupons';
 
-export const AdminDashboardScreen: React.FC = () => {
+export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
   const insets = useSafeAreaInsets();
   const logout = useAuthStore((s) => s.logout);
@@ -167,17 +168,36 @@ export const AdminDashboardScreen: React.FC = () => {
             <Text style={{ color: '#FBBF24', fontSize: 10, fontWeight: '800' }}>PLATFORM OPERATIONS</Text>
           </View>
         </View>
-        <TouchableOpacity
-          onPress={() =>
-            Alert.alert('Sign Out', 'Sign out of your admin account?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
-            ])
-          }
-          style={{ padding: 6 }}
-        >
-          <LogOut size={18} color="#F87171" />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <TouchableOpacity
+            onPress={() => navigation?.navigate?.('AiAssistant')}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              backgroundColor: 'rgba(251,191,36,0.18)',
+              borderWidth: 1,
+              borderColor: 'rgba(251,191,36,0.45)',
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 10,
+            }}
+          >
+            <Sparkles size={14} color="#FBBF24" />
+            <Text style={{ color: '#FBBF24', fontSize: 11, fontWeight: '800' }}>AI</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() =>
+              Alert.alert('Sign Out', 'Sign out of your admin account?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
+              ])
+            }
+            style={{ padding: 6 }}
+          >
+            <LogOut size={18} color="#F87171" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView
@@ -321,12 +341,23 @@ export const AdminDashboardScreen: React.FC = () => {
 
       {/* Detail Modal */}
       <Modal visible={Boolean(detailModal)} animationType="slide" onRequestClose={() => setDetailModal(null)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={[
+              styles.modalHeader,
+              {
+                backgroundColor: colors.surface,
+                borderBottomColor: colors.border,
+                paddingTop: Math.max(insets.top, 12) + 8,
+              },
+            ]}
+          >
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900', flex: 1, paddingRight: 12 }} numberOfLines={1}>
               {detailModal?.type === 'USER' ? detailModal.data?.fullName : detailModal?.data?.profile?.businessName}
             </Text>
-            <TouchableOpacity onPress={() => setDetailModal(null)}><X size={22} color={colors.text} /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setDetailModal(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <X size={22} color={colors.text} />
+            </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.modalBody}>
             {detailModal?.type === 'USER' ? (
@@ -353,15 +384,26 @@ export const AdminDashboardScreen: React.FC = () => {
               </>
             ) : null}
           </ScrollView>
-        </SafeAreaView>
+        </View>
       </Modal>
 
       {/* Create Coupon Modal */}
       <Modal visible={showCreateCoupon} animationType="slide" onRequestClose={() => setShowCreateCoupon(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={[
+              styles.modalHeader,
+              {
+                backgroundColor: colors.surface,
+                borderBottomColor: colors.border,
+                paddingTop: Math.max(insets.top, 12) + 8,
+              },
+            ]}
+          >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>New Platform Coupon</Text>
-            <TouchableOpacity onPress={() => setShowCreateCoupon(false)}><X size={22} color={colors.text} /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowCreateCoupon(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <X size={22} color={colors.text} />
+            </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.modalBody}>
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} autoCapitalize="characters" placeholder="Coupon Code" placeholderTextColor={colors.textSubtle} value={code} onChangeText={setCode} />
@@ -374,7 +416,7 @@ export const AdminDashboardScreen: React.FC = () => {
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} keyboardType="numeric" placeholder="Min Order Amount" placeholderTextColor={colors.textSubtle} value={minOrder} onChangeText={setMinOrder} />
             <Button title="Create Coupon" onPress={handleCreateCoupon} loading={busy} size="lg" />
           </ScrollView>
-        </SafeAreaView>
+        </View>
       </Modal>
     </View>
   );

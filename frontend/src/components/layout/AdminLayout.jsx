@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   History,
   Tag,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -29,6 +30,7 @@ export const AdminLayout = () => {
 
   const navItems = [
     { name: 'Store overview', path: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'AI Admin Assistant', path: '/admin/ai-assistant', icon: Sparkles },
     { name: 'Users', path: '/admin/users', icon: Users },
     { name: 'Sellers', path: '/admin/sellers', icon: Store },
     { name: 'Reports & Disputes', path: '/admin/reports', icon: Flag },

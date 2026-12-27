@@ -43,6 +43,7 @@ import { AdminReportsPage } from './features/admin/AdminReportsPage';
 // Seller Pages
 import { SellerDashboardPage } from './features/seller/SellerDashboardPage';
 import { SellerAiAssistantPage } from './features/seller/SellerAiAssistantPage';
+import { AdminAiAssistantPage } from './features/admin/AdminAiAssistantPage';
 import { SellerProductsPage } from './features/seller/SellerProductsPage';
 import { SellerDiscountsPage } from './features/seller/SellerDiscountsPage';
 import { SellerInventoryPage } from './features/seller/SellerInventoryPage';
@@ -106,6 +107,7 @@ export const App = () => {
                   <Route element={<AdminLayout />}>
                     <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
                     <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+                    <Route path="/admin/ai-assistant" element={<AdminAiAssistantPage />} />
                     <Route path="/admin/users" element={<AdminUsersPage />} />
                     <Route path="/admin/sellers" element={<AdminSellersPage />} />
                     <Route path="/admin/reports" element={<AdminReportsPage />} />

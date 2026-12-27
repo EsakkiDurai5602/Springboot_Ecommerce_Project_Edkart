@@ -573,10 +573,21 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
 
       {/* Add Product Modal */}
       <Modal visible={showAddProduct} animationType="slide" onRequestClose={() => setShowAddProduct(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={[
+              styles.modalHeader,
+              {
+                backgroundColor: colors.surface,
+                borderBottomColor: colors.border,
+                paddingTop: Math.max(insets.top, 12) + 8,
+              },
+            ]}
+          >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>Add Store Product</Text>
-            <TouchableOpacity onPress={() => setShowAddProduct(false)}><X size={22} color={colors.text} /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowAddProduct(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <X size={22} color={colors.text} />
+            </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.modalBody}>
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} placeholder="Product Name *" placeholderTextColor={colors.textSubtle} value={pName} onChangeText={setPName} />
@@ -589,15 +600,26 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} autoCapitalize="none" placeholder="Image URL 2 (https://...) *" placeholderTextColor={colors.textSubtle} value={pImg2} onChangeText={setPImg2} />
             <Button title="Publish Product" onPress={handleCreateProduct} loading={busyId === 'create-prod'} size="lg" />
           </ScrollView>
-        </SafeAreaView>
+        </View>
       </Modal>
 
       {/* Add Discount Modal */}
       <Modal visible={showAddDiscount} animationType="slide" onRequestClose={() => setShowAddDiscount(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={[
+              styles.modalHeader,
+              {
+                backgroundColor: colors.surface,
+                borderBottomColor: colors.border,
+                paddingTop: Math.max(insets.top, 12) + 8,
+              },
+            ]}
+          >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>Create Store-Wide Discount</Text>
-            <TouchableOpacity onPress={() => setShowAddDiscount(false)}><X size={22} color={colors.text} /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowAddDiscount(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <X size={22} color={colors.text} />
+            </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.modalBody}>
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} placeholder="Promotion Name (e.g. Festive Sale)" placeholderTextColor={colors.textSubtle} value={dName} onChangeText={setDName} />
@@ -609,7 +631,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]} keyboardType="number-pad" placeholder="Duration (days)" placeholderTextColor={colors.textSubtle} value={dDays} onChangeText={setDDays} />
             <Button title={`Apply to All ${products.length} Products`} onPress={handleCreateDiscount} loading={busyId === 'create-disc'} size="lg" />
           </ScrollView>
-        </SafeAreaView>
+        </View>
       </Modal>
     </View>
   );
