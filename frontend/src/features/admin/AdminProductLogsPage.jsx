@@ -359,26 +359,26 @@ export const AdminProductLogsPage = () => {
                 </span>
               </TableCell>
 
-              <TableCell className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+              <TableCell nowrap className="font-mono text-xs font-bold text-slate-900 dark:text-white">
                 {log.price ? formatCurrency(log.price) : '—'}
               </TableCell>
 
               <TableCell>
-                <div>
+                <div className="min-w-[140px]">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">{log.adminName || 'Store Admin'}</span>
-                  <span className="text-[10px] text-slate-400 font-mono">{log.adminEmail || 'admin@edkart.com'}</span>
+                  <span className="text-[10px] text-slate-400 font-mono break-all">{log.adminEmail || 'admin@edkart.com'}</span>
                 </div>
               </TableCell>
 
-              <TableCell className="text-xs text-slate-600 dark:text-slate-400 max-w-xs">
+              <TableCell className="text-xs text-slate-600 dark:text-slate-400 min-w-[220px] max-w-[300px] whitespace-normal break-words leading-relaxed">
                 {log.details || 'Administrative catalog synchronization'}
               </TableCell>
 
-              <TableCell className="text-[11px] text-slate-400 font-mono whitespace-nowrap">
+              <TableCell nowrap className="text-[11px] text-slate-400 font-mono">
                 {formatDateTime(log.timestamp)}
               </TableCell>
 
-              <TableCell>
+              <TableCell nowrap>
                 <Button onClick={() => handleInspect(log)} variant="secondary" size="sm" leftIcon={<Eye className="w-3.5 h-3.5 text-amber-500" />}>
                   Inspect
                 </Button>
