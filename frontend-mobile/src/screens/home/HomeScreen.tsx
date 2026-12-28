@@ -167,19 +167,33 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         </TouchableOpacity>
 
         {/* Hero Banner */}
-        <View style={[styles.hero, { backgroundColor: colors.primary }]}>
+        <View style={[styles.hero, { backgroundColor: '#0A1330', borderWidth: 1, borderColor: 'rgba(56,189,248,0.28)' }]}>
+          <View style={styles.heroGlowCyan} />
+          <View style={styles.heroGlowViolet} />
           <View style={styles.flex}>
-            <Text style={styles.heroTitle}>Smart Shopping, Synced Live</Text>
+            <View style={styles.heroPill}>
+              <Text style={styles.heroPillText}>VERIFIED STORES • LIVE SYNC</Text>
+            </View>
+            <Text style={styles.heroTitle}>Next-Gen Shopping</Text>
             <Text style={styles.heroSub}>
-              Same cart, wishlist, orders & AI Assistant across Web, Android, and iOS.
+              Smartphones, laptops, audio, fashion & more — synced live across Web, Android, and iOS.
             </Text>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('AiAssistant')}
-              style={styles.heroBtn}
-            >
-              <Sparkles size={14} color="#2563EB" />
-              <Text style={styles.heroBtnText}>Ask EDZIA</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Search')}
+                style={[styles.heroBtn, { backgroundColor: '#2563EB' }]}
+              >
+                <Search size={14} color="#FFFFFF" />
+                <Text style={[styles.heroBtnText, { color: '#FFFFFF' }]}>Browse Deals</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('AiAssistant')}
+                style={styles.heroBtn}
+              >
+                <Sparkles size={14} color="#7C3AED" />
+                <Text style={[styles.heroBtnText, { color: '#4C1D95' }]}>Ask EDZIA</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
@@ -316,6 +330,40 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   heroBtnText: { color: '#2563EB', fontSize: 12, fontWeight: '800' },
+  heroGlowCyan: {
+    position: 'absolute',
+    top: -30,
+    right: -20,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(34,211,238,0.22)',
+  },
+  heroGlowViolet: {
+    position: 'absolute',
+    bottom: -40,
+    left: -20,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(139,92,246,0.26)',
+  },
+  heroPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 99,
+    backgroundColor: 'rgba(56,189,248,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(56,189,248,0.35)',
+    marginBottom: 8,
+  },
+  heroPillText: {
+    color: '#7DD3FC',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
   section: { marginBottom: 18 },
   sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 10 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },

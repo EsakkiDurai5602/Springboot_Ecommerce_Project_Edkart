@@ -150,11 +150,11 @@ export const Navbar = () => {
               <img
                 src="/assets/edkart-logo.png"
                 alt="EdKart logo"
-                className="h-10 w-10 rounded-2xl object-cover shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform"
+                className="h-10 w-10 rounded-2xl object-cover shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform"
               />
               <div>
                 <span className="font-black text-xl tracking-tight text-slate-900 dark:text-white block">
-                  Ed<span className="text-indigo-600 dark:text-emerald-400">Kart</span>
+                  Ed<span className="bg-gradient-to-r from-brand-600 to-violet-600 dark:from-cyan-400 dark:to-violet-400 bg-clip-text text-transparent">Kart</span>
                 </span>
                 <span className="text-[9px] uppercase font-bold tracking-widest text-slate-400 block -mt-1">
                   Verified Tech Store
@@ -304,7 +304,7 @@ export const Navbar = () => {
                 </>
               ) : (
                 <>
-                  <Moon className="w-4 h-4 text-indigo-600" />
+                  <Moon className="w-4 h-4 text-brand-600" />
                   <span className="hidden lg:inline">Night</span>
                 </>
               )}
@@ -330,7 +330,7 @@ export const Navbar = () => {
             >
               <Heart className="w-4 h-4" />
               {wishlistCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-indigo-600 text-white text-[10px] font-black h-5 min-w-[20px] px-1 rounded-full flex items-center justify-center shadow-md">
+                <span className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-brand-600 to-violet-600 text-white text-[10px] font-black h-5 min-w-[20px] px-1 rounded-full flex items-center justify-center shadow-md">
                   {wishlistCount}
                 </span>
               )}
@@ -384,7 +384,7 @@ export const Navbar = () => {
                       <Link
                         to="/seller/dashboard"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
+                        className="flex items-center gap-2 px-4 py-2 text-brand-600 dark:text-cyan-400 font-bold hover:bg-blue-50 dark:hover:bg-blue-950/30"
                       >
                         <Store className="w-4 h-4" />
                         <span>Seller Portal</span>
@@ -521,7 +521,7 @@ export const Navbar = () => {
               <Link
                 to="/seller/dashboard"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-brand-600 dark:text-cyan-400 hover:bg-blue-50 dark:hover:bg-blue-950/30"
               >
                 <Store className="w-4 h-4" />
                 <span>Seller Portal</span>

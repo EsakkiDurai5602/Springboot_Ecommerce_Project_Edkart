@@ -57,52 +57,56 @@ export const HomePage = () => {
   return (
     <div className="space-y-12 sm:space-y-16 pb-16">
       {/* Hero Showcase Banner */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0B1120] via-[#1E1B4B] to-[#0F172A] text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/40">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <section className="relative overflow-hidden bg-[#060B1D] text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-sky-500/20">
+        {/* Vibrant ambient color mesh */}
+        <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-600/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-0 w-[28rem] h-[28rem] rounded-full bg-violet-600/25 blur-3xl" />
+        <div className="pointer-events-none absolute top-1/3 left-1/2 w-72 h-72 rounded-full bg-cyan-500/15 blur-3xl" />
+        <div className="relative max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Hero Text */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-500/15 to-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-bold backdrop-blur-sm">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>VERIFIED MERCHANTS • RAZORPAY PROTECTED • AI ASSISTED</span>
+              <span>VERIFIED MERCHANTS • RAZORPAY PROTECTED • LIVE SYNC</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-              Smarter Tech Shopping,{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-400">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08]">
+              Next-Gen Shopping,{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-400 to-violet-400">
                 Built on Trust.
               </span>
             </h1>
 
             <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Shop verified electronics, smartphones, laptops, cameras, home appliances, fashion, footwear, and books with smart AI shopping guidance and secure Razorpay checkout.
+              Discover verified smartphones, laptops, audio, cameras, fashion, home appliances, and books — with instant deals, selective checkout, and secure Razorpay payments.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
               <Link to="/shop">
-                <Button variant="primary" size="lg" className="w-full sm:w-auto text-sm bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30" rightIcon={<ArrowRight className="w-4 h-4" />}>
+                <Button variant="primary" size="lg" className="w-full sm:w-auto text-sm bg-gradient-to-r from-blue-600 via-blue-500 to-violet-600 hover:from-blue-500 hover:to-violet-500 border-0 shadow-lg shadow-blue-600/30" rightIcon={<ArrowRight className="w-4 h-4" />}>
                   Shop Flagship Catalog
                 </Button>
               </Link>
               <Link to="/shop?category=Smartphones">
-                <Button variant="secondary" size="lg" className="w-full sm:w-auto text-sm bg-white/10 hover:bg-white/20 text-white border-white/20">
+                <Button variant="secondary" size="lg" className="w-full sm:w-auto text-sm bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm">
                   Explore Smartphones
                 </Button>
               </Link>
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-800/80 max-w-md mx-auto lg:mx-0 text-left">
-              <div>
+            <div className="grid grid-cols-3 gap-3 pt-6 max-w-md mx-auto lg:mx-0 text-left">
+              <div className="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-3">
                 <span className="font-black text-lg sm:text-2xl text-white block">100%</span>
-                <span className="text-[11px] text-slate-400">Verified Sellers</span>
+                <span className="text-[11px] text-slate-300">Verified Sellers</span>
               </div>
-              <div>
-                <span className="font-black text-lg sm:text-2xl text-indigo-300 block">2-Day</span>
-                <span className="text-[11px] text-slate-400">Express Delivery</span>
+              <div className="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-3">
+                <span className="font-black text-lg sm:text-2xl text-cyan-300 block">2-Day</span>
+                <span className="text-[11px] text-slate-300">Express Delivery</span>
               </div>
-              <div>
+              <div className="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-3">
                 <span className="font-black text-lg sm:text-2xl text-emerald-400 block">4.9★</span>
-                <span className="text-[11px] text-slate-400">Buyer Protection</span>
+                <span className="text-[11px] text-slate-300">Buyer Protection</span>
               </div>
             </div>
           </div>

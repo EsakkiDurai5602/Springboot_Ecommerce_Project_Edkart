@@ -312,7 +312,7 @@ export const ShopPage = () => {
               key={f.key}
               type="button"
               onClick={f.clear}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-brand-700 dark:text-cyan-300 text-xs font-semibold hover:bg-blue-100"
             >
               <span>{f.label}</span>
               <X className="w-3 h-3" />
@@ -452,8 +452,8 @@ export const ShopPage = () => {
                       }}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
                         active
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+                          ? 'bg-gradient-to-r from-brand-600 to-violet-600 text-white border-transparent'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-brand-400'
                       }`}
                     >
                       {preset.label}

@@ -37,7 +37,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {
           backgroundColor: colors.card,
           borderColor: colors.border,
-          width: compact ? 168 : '48%',
+          width: compact ? 172 : '48%',
+          shadowColor: '#0B1220',
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 2,
         },
       ]}
     >
