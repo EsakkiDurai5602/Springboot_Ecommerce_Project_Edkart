@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 export type EdziaState =
   | 'idle'
@@ -12,19 +12,19 @@ export type EdziaState =
   | 'error'
   | 'sleeping';
 
-const FACES = ['classic', 'visor', 'pulse', 'orbit'] as const;
-type FaceVariant = (typeof FACES)[number];
+const STYLES = ['aperture', 'wave', 'prism', 'aurora'] as const;
+type CoreStyle = (typeof STYLES)[number];
 
-const STATE_COLORS: Record<EdziaState, string> = {
-  idle: '#38BDF8',
-  listening: '#60A5FA',
-  thinking: '#818CF8',
-  searching: '#22D3EE',
-  working: '#06B6D4',
-  responding: '#38BDF8',
-  success: '#34D399',
-  error: '#FB7185',
-  sleeping: '#64748B',
+const PALETTE: Record<EdziaState, { primary: string; secondary: string }> = {
+  idle: { primary: '#38BDF8', secondary: '#2563EB' },
+  listening: { primary: '#60A5FA', secondary: '#3B82F6' },
+  thinking: { primary: '#818CF8', secondary: '#38BDF8' },
+  searching: { primary: '#22D3EE', secondary: '#2563EB' },
+  working: { primary: '#06B6D4', secondary: '#6366F1' },
+  responding: { primary: '#38BDF8', secondary: '#818CF8' },
+  success: { primary: '#34D399', secondary: '#06B6D4' },
+  error: { primary: '#FB7185', secondary: '#F43F5E' },
+  sleeping: { primary: '#64748B', secondary: '#334155' },
 };
 
 interface Props {
@@ -34,148 +34,216 @@ interface Props {
 }
 
 /**
- * Compact futuristic floating EDZIA mascot for React Native.
- * Tap to cycle face styles; gently floats and reacts to live AI/MCP activity.
+ * EDZIA Luminous Neural Core for React Native.
+ * Sleek obsidian glass orb with rotating electric-blue/cyan geometry — zero robot head or cartoon face.
+ * Tap when `interactive` is true to switch between Aperture, Wave, Prism, and Aurora styles.
  */
 export const EdziaMascot: React.FC<Props> = ({ state = 'idle', size = 38, interactive = false }) => {
-  const [faceIdx, setFaceIdx] = useState(0);
-  const floatAnim = useRef(new Animated.Value(0)).current;
+  const [styleIdx, setStyleIdx] = useState(0);
+  const spinAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  const accent = STATE_COLORS[state] || '#38BDF8';
-  const face: FaceVariant = FACES[faceIdx];
+  const { primary, secondary } = PALETTE[state] || PALETTE.idle;
+  const coreStyle: CoreStyle = STYLES[styleIdx];
   const isBusy = state === 'thinking' || state === 'searching' || state === 'working';
 
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, {
-          toValue: -2.5,
-          duration: isBusy ? 550 : 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnim, {
-          toValue: 2,
-          duration: isBusy ? 550 : 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
+    const spin = Animated.loop(
+      Animated.timing(spinAnim, {
+        toValue: 1,
+        duration: isBusy ? 1800 : 7500,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
     );
-    loop.start();
-    return () => loop.stop();
-  }, [floatAnim, isBusy]);
+    spin.start();
+    return () => spin.stop();
+  }, [spinAnim, isBusy]);
 
   useEffect(() => {
-    if (!isBusy) {
-      pulseAnim.setValue(1);
-      return;
-    }
     const pulse = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.07, duration: 420, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.98, duration: 420, useNativeDriver: true }),
+        Animated.timing(pulseAnim, {
+          toValue: isBusy ? 1.09 : 1.03,
+          duration: isBusy ? 460 : 1600,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.98,
+          duration: isBusy ? 460 : 1600,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
       ])
     );
     pulse.start();
     return () => pulse.stop();
-  }, [isBusy, pulseAnim]);
+  }, [pulseAnim, isBusy]);
 
-  const body = (
+  const rotate = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  const renderInner = () => {
+    if (coreStyle === 'wave') {
+      const heights = isBusy ? [0.28, 0.56, 0.42, 0.62, 0.24] : [0.2, 0.38, 0.54, 0.36, 0.22];
+      return (
+        <View style={styles.waveRow}>
+          {heights.map((h, i) => (
+            <View
+              key={i}
+              style={{
+                width: Math.max(2, size * 0.07),
+                height: size * h,
+                borderRadius: 99,
+                backgroundColor: i % 2 === 0 ? primary : secondary,
+              }}
+            />
+          ))}
+        </View>
+      );
+    }
+
+    if (coreStyle === 'prism') {
+      return (
+        <Animated.View
+          style={{
+            width: size * 0.44,
+            height: size * 0.44,
+            borderRadius: 4,
+            borderWidth: 1.8,
+            borderColor: primary,
+            backgroundColor: 'rgba(56,189,248,0.18)',
+            transform: [{ rotate: '45deg' }, { scale: pulseAnim }],
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.16,
+              height: size * 0.16,
+              borderRadius: 99,
+              backgroundColor: '#E0F2FE',
+            }}
+          />
+        </Animated.View>
+      );
+    }
+
+    if (coreStyle === 'aurora') {
+      return (
+        <>
+          <Animated.View
+            style={{
+              position: 'absolute',
+              width: size * 0.68,
+              height: size * 0.68,
+              borderRadius: size * 0.34,
+              borderWidth: 2.2,
+              borderColor: 'transparent',
+              borderTopColor: primary,
+              borderBottomColor: secondary,
+              transform: [{ rotate }],
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.26,
+              height: size * 0.26,
+              borderRadius: size * 0.13,
+              backgroundColor: primary,
+            }}
+          />
+        </>
+      );
+    }
+
+    // Default: Aperture (concentric luminous iris + tilted orbital ring)
+    return (
+      <>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            width: size * 0.72,
+            height: size * 0.42,
+            borderRadius: size * 0.21,
+            borderWidth: 1.4,
+            borderColor: primary,
+            opacity: 0.78,
+            transform: [{ rotate }],
+          }}
+        />
+        <View
+          style={{
+            width: size * 0.42,
+            height: size * 0.42,
+            borderRadius: size * 0.21,
+            borderWidth: 1.5,
+            borderColor: secondary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.2,
+              height: size * 0.2,
+              borderRadius: size * 0.1,
+              backgroundColor: '#E0F2FE',
+            }}
+          />
+        </View>
+      </>
+    );
+  };
+
+  const orb = (
     <Animated.View
       style={[
-        styles.shell,
+        styles.orb,
         {
           width: size,
           height: size,
-          borderRadius: Math.round(size * 0.34),
-          borderColor: accent,
-          transform: [{ translateY: floatAnim }, { scale: pulseAnim }],
+          borderRadius: size / 2,
+          borderColor: primary,
+          shadowColor: primary,
+          transform: [{ scale: pulseAnim }],
         },
       ]}
     >
-      <View style={[styles.antennaDot, { backgroundColor: accent }]} />
-      <View style={[styles.screen, { width: size * 0.74, height: size * 0.52 }]}>
-        {face === 'visor' ? (
-          <View style={[styles.visor, { backgroundColor: accent }]} />
-        ) : state === 'error' ? (
-          <Text style={{ color: accent, fontSize: size * 0.24, fontWeight: '900' }}>× ×</Text>
-        ) : state === 'success' ? (
-          <Text style={{ color: accent, fontSize: size * 0.24, fontWeight: '900' }}>^ ^</Text>
-        ) : state === 'sleeping' ? (
-          <Text style={{ color: accent, fontSize: size * 0.22, fontWeight: '900' }}>— —</Text>
-        ) : (
-          <View style={styles.eyeRow}>
-            <View
-              style={[
-                face === 'orbit' ? styles.eyeSquare : styles.eyeRound,
-                { backgroundColor: accent, width: size * 0.16, height: size * 0.18 },
-              ]}
-            />
-            <View
-              style={[
-                face === 'orbit' ? styles.eyeSquare : styles.eyeRound,
-                { backgroundColor: accent, width: size * 0.16, height: size * 0.18 },
-              ]}
-            />
-          </View>
-        )}
-      </View>
+      {renderInner()}
     </Animated.View>
   );
 
-  if (!interactive) return body;
+  if (!interactive) return orb;
 
   return (
     <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={() => setFaceIdx((i) => (i + 1) % FACES.length)}
-      accessibilityLabel={`EDZIA mascot (${face} face). Tap to change expression.`}
+      activeOpacity={0.82}
+      onPress={() => setStyleIdx((i) => (i + 1) % STYLES.length)}
+      accessibilityLabel={`EDZIA ${coreStyle} core. Tap to change style.`}
     >
-      {body}
+      {orb}
     </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
-  shell: {
-    backgroundColor: '#0B1220',
-    borderWidth: 1.5,
+  orb: {
+    backgroundColor: '#050B18',
+    borderWidth: 1.4,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#38BDF8',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
+    shadowOpacity: 0.42,
+    shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
+    elevation: 5,
   },
-  antennaDot: {
-    position: 'absolute',
-    top: -3,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-  },
-  screen: {
-    backgroundColor: '#020617',
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eyeRow: {
+  waveRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-  },
-  eyeRound: {
-    borderRadius: 99,
-  },
-  eyeSquare: {
-    borderRadius: 2,
-  },
-  visor: {
-    width: '72%',
-    height: 5,
-    borderRadius: 3,
+    gap: 2.5,
   },
 });

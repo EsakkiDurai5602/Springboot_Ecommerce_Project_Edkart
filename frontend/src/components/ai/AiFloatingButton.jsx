@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, MessageSquare } from 'lucide-react';
+import { EdziaMascot } from './EdziaMascot';
 
 export const AiFloatingButton = ({ onClick, isOpen }) => {
   if (isOpen) return null;
@@ -7,16 +7,14 @@ export const AiFloatingButton = ({ onClick, isOpen }) => {
   return (
     <button
       onClick={onClick}
-      aria-label="Open AI Shopping Assistant"
-      className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 group"
+      aria-label="Open EDZIA Assistant"
+      className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full bg-slate-950/95 hover:bg-slate-900 text-white border border-sky-400/35 shadow-xl shadow-slate-950/40 hover:border-sky-400/70 hover:scale-[1.03] active:scale-[0.98] transition-all duration-200 backdrop-blur-md group"
     >
-      <div className="relative">
-        <Sparkles className="w-5 h-5 animate-spin-slow group-hover:rotate-12 transition-transform" />
-        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900 animate-pulse"></span>
+      <EdziaMascot state="idle" size={32} />
+      <div className="hidden sm:flex flex-col items-start leading-tight pr-0.5">
+        <span className="font-extrabold text-xs tracking-wider text-white">EDZIA</span>
+        <span className="text-[10px] font-medium text-sky-400">Online</span>
       </div>
-      <span className="font-bold text-xs sm:text-sm tracking-tight pr-1 hidden sm:inline">
-        AI Assistant
-      </span>
     </button>
   );
 };

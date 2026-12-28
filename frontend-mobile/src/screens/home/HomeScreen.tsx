@@ -22,6 +22,7 @@ import { getCachedCategories, getCachedProducts } from '../../database/offlineDb
 import { ProductCard } from '../../components/ProductCard';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { OfflineBanner } from '../../components/OfflineBanner';
+import { EdziaMascot } from '../../components/EdziaMascot';
 import { Product } from '../../types';
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
@@ -177,7 +178,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               style={styles.heroBtn}
             >
               <Sparkles size={14} color="#4F46E5" />
-              <Text style={styles.heroBtnText}>Ask AI Assistant</Text>
+              <Text style={styles.heroBtnText}>Ask EDZIA</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -240,14 +241,14 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         </View>
       </ScrollView>
 
-      {/* Floating AI Assistant Trigger */}
+      {/* Floating EDZIA Trigger */}
       <TouchableOpacity
-        activeOpacity={0.9}
+        activeOpacity={0.88}
         onPress={() => navigation.navigate('AiAssistant')}
-        style={[styles.fab, { backgroundColor: colors.primary }]}
-        accessibilityLabel="Open AI Shopping Assistant"
+        style={[styles.fab, { backgroundColor: '#050B18', borderWidth: 1, borderColor: 'rgba(56,189,248,0.45)' }]}
+        accessibilityLabel="Open EDZIA"
       >
-        <Sparkles size={22} color="#FFFFFF" />
+        <EdziaMascot state="idle" size={40} />
       </TouchableOpacity>
     </View>
   );
