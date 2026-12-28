@@ -92,8 +92,38 @@ export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
     }
   };
 
+  const handleClearAll = () => {
+    Alert.alert('Clear Wishlist', 'Remove all saved items from your wishlist?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear All',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const res = await wishlistService.clearWishlist();
+            setWishlist(res);
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to clear wishlist.');
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
+          Saved Wishlist ({items.length})
+        </Text>
+        <Button
+          title="Clear All"
+          size="xs"
+          variant="destructiveSoft"
+          leftIcon={<Trash2 size={12} color={colors.danger} />}
+          onPress={handleClearAll}
+        />
+      </View>
       {items.map((product) => {
         const pid = Number(product.productId ?? product.id);
         const uri = resolveImageUrl(product);
@@ -113,9 +143,9 @@ export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
               </TouchableOpacity>
             </View>
             <View style={styles.actions}>
-              <Button title="Move to Cart" onPress={() => handleMove(pid)} size="sm" variant="primary" style={{ flex: 1 }} />
-              <Button title="Copy" onPress={() => handleCopy(pid)} size="sm" variant="secondary" />
-              <Button title="Buy Now" onPress={() => handleBuy(pid)} size="sm" variant="outline" />
+              <Button title="Move to Cart" onPress={() => handleMove(pid)} size="xs" variant="primary" leftIcon={<ShoppingBag size={12} color="#FFF" />} style={{ flex: 1 }} />
+              <Button title="Copy" onPress={() => handleCopy(pid)} size="xs" variant="secondary" leftIcon={<Copy size={12} color={colors.text} />} />
+              <Button title="Buy Now" onPress={() => handleBuy(pid)} size="xs" variant="outline" />
             </View>
           </View>
         );

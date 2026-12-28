@@ -51,6 +51,9 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
   const [minOrder, setMinOrder] = useState('0');
   const [busy, setBusy] = useState(false);
   const [detailModal, setDetailModal] = useState<{ type: 'USER' | 'SELLER'; data: any } | null>(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [sellerSearch, setSellerSearch] = useState('');
+  const [reportFilter, setReportFilter] = useState<'ALL' | 'SUBMITTED' | 'UNDER_REVIEW' | 'LEGITIMATE' | 'RESOLVED' | 'REJECTED'>('ALL');
 
   const analyticsQ = useQuery({ queryKey: ['admin', 'analytics'], queryFn: () => adminService.getAnalytics() });
   const usersQ = useQuery({ queryKey: ['admin', 'users'], queryFn: () => adminService.getUsers() });
@@ -156,6 +159,28 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
     { key: 'coupons', label: `Coupons (${coupons.length})` },
   ];
 
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(u.fullName || '').toLowerCase().includes(q) ||
+      String(u.email || '').toLowerCase().includes(q) ||
+      String(u.id || '').includes(q)
+    );
+  });
+  const filteredSellers = sellers.filter((s) => {
+    const q = sellerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(s.businessName || '').toLowerCase().includes(q) ||
+      String(s.businessEmail || '').toLowerCase().includes(q) ||
+      String(s.id || '').includes(q)
+    );
+  });
+  const filteredReports = reports.filter((r) =>
+    reportFilter === 'ALL' ? true : String(r.status || '').toUpperCase() === reportFilter
+  );
+
   const isRefreshing = analyticsQ.isRefetching || usersQ.isRefetching || sellersQ.isRefetching || reportsQ.isRefetching;
 
   return (
@@ -248,7 +273,15 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
         ) : null}
 
         {tab === 'users' ? (
-          users.map((u) => (
+          <>
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]}
+              placeholder="Search users by name, email, or ID..."
+              placeholderTextColor={colors.textSubtle}
+              value={userSearch}
+              onChangeText={setUserSearch}
+            />
+            {filteredUsers.map((u) => (
             <View key={u.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.between}>
                 <View style={{ flex: 1 }}>
@@ -267,11 +300,20 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
                 {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' ? <Button title="Reactivate" size="xs" variant="successSoft" leftIcon={<CheckCircle2 size={12} color={colors.success} />} onPress={() => moderateUser(u, 'ACTIVE')} /> : null}
               </View>
             </View>
-          ))
+          ))}
+          </>
         ) : null}
 
         {tab === 'sellers' ? (
-          sellers.map((s) => (
+          <>
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]}
+              placeholder="Search sellers by name, email, or ID..."
+              placeholderTextColor={colors.textSubtle}
+              value={sellerSearch}
+              onChangeText={setSellerSearch}
+            />
+            {filteredSellers.map((s) => (
             <View key={s.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.between}>
                 <View style={{ flex: 1 }}>
@@ -290,13 +332,37 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
                 {s.moderationStatus !== 'ACTIVE' ? <Button title="Reactivate" size="xs" variant="successSoft" leftIcon={<CheckCircle2 size={12} color={colors.success} />} onPress={() => moderateSeller(s, 'ACTIVE')} /> : null}
               </View>
             </View>
-          ))
+          ))}
+          </>
         ) : null}
 
         {tab === 'reports' ? (
-          reports.length === 0 ? (
-            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No reports submitted.</Text>
-          ) : reports.map((r) => (
+          <>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 4 }}>
+              {(['ALL', 'SUBMITTED', 'UNDER_REVIEW', 'LEGITIMATE', 'RESOLVED', 'REJECTED'] as const).map((st) => {
+                const active = reportFilter === st;
+                return (
+                  <TouchableOpacity
+                    key={st}
+                    onPress={() => setReportFilter(st)}
+                    style={[
+                      styles.tabPill,
+                      {
+                        backgroundColor: active ? colors.primary : colors.card,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: active ? '#FFF' : colors.text, fontSize: 11, fontWeight: '700' }}>
+                      {st.replace('_', ' ')}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            {filteredReports.length === 0 ? (
+              <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No reports match this filter.</Text>
+            ) : filteredReports.map((r) => (
             <View key={r.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.between}>
                 <Text style={{ color: colors.text, fontWeight: '900', fontSize: 13, flex: 1 }}>
@@ -313,7 +379,8 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
                 <Button title="Dismiss" size="xs" variant="outline" leftIcon={<XCircle size={12} color={colors.textMuted} />} onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
               </View>
             </View>
-          ))
+          ))}
+          </>
         ) : null}
 
         {tab === 'coupons' ? (
