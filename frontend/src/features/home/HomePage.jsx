@@ -68,7 +68,7 @@ export const HomePage = () => {
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
               Smarter Tech Shopping,{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-400">
                 Built on Trust.
               </span>
             </h1>

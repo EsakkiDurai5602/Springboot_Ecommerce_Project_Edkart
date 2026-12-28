@@ -1,25 +1,29 @@
 import React, { useEffect, useState } from 'react';
 
 export const EDZIA_STYLES = [
-  { id: 'aperture', label: 'Aperture' },
-  { id: 'wave', label: 'Wave' },
-  { id: 'prism', label: 'Prism' },
+  { id: 'bloom', label: 'Bloom' },
+  { id: 'starlight', label: 'Starlight' },
   { id: 'aurora', label: 'Aurora' },
+  { id: 'minimal', label: 'Minimal' },
 ];
 
 const STATE_PALETTE = {
-  idle: { primary: '#38BDF8', secondary: '#2563EB', glow: 'rgba(56,189,248,0.32)', label: 'Ready' },
-  listening: { primary: '#60A5FA', secondary: '#3B82F6', glow: 'rgba(96,165,250,0.48)', label: 'Listening' },
-  thinking: { primary: '#818CF8', secondary: '#38BDF8', glow: 'rgba(129,140,248,0.52)', label: 'Thinking' },
-  searching: { primary: '#22D3EE', secondary: '#2563EB', glow: 'rgba(34,211,238,0.52)', label: 'Searching' },
-  working: { primary: '#06B6D4', secondary: '#6366F1', glow: 'rgba(6,182,212,0.56)', label: 'Executing' },
-  responding: { primary: '#38BDF8', secondary: '#818CF8', glow: 'rgba(56,189,248,0.44)', label: 'Responding' },
-  success: { primary: '#34D399', secondary: '#06B6D4', glow: 'rgba(52,211,153,0.48)', label: 'Complete' },
-  error: { primary: '#FB7185', secondary: '#F43F5E', glow: 'rgba(251,113,133,0.48)', label: 'Issue' },
-  sleeping: { primary: '#64748B', secondary: '#334155', glow: 'rgba(100,116,139,0.2)', label: 'Standby' },
+  idle: { a: '#38BDF8', b: '#6366F1', c: '#A855F7', label: 'Ready' },
+  happy: { a: '#22D3EE', b: '#3B82F6', c: '#8B5CF6', label: 'Happy' },
+  listening: { a: '#60A5FA', b: '#6366F1', c: '#C084FC', label: 'Listening' },
+  thinking: { a: '#818CF8', b: '#8B5CF6', c: '#38BDF8', label: 'Thinking' },
+  curious: { a: '#22D3EE', b: '#3B82F6', c: '#A855F7', label: 'Curious' },
+  searching: { a: '#22D3EE', b: '#2563EB', c: '#7C3AED', label: 'Searching' },
+  working: { a: '#06B6D4', b: '#6366F1', c: '#EC4899', label: 'Working' },
+  responding: { a: '#38BDF8', b: '#4F46E5', c: '#A855F7', label: 'Replying' },
+  surprised: { a: '#F59E0B', b: '#3B82F6', c: '#A855F7', label: 'Whoa!' },
+  success: { a: '#34D399', b: '#06B6D4', c: '#3B82F6', label: 'Done' },
+  concerned: { a: '#FB7185', b: '#F59E0B', c: '#6366F1', label: 'Here to help' },
+  error: { a: '#FB7185', b: '#F43F5E', c: '#8B5CF6', label: 'Issue' },
+  sleeping: { a: '#64748B', b: '#475569', c: '#6366F1', label: 'Standby' },
 };
 
-const STORAGE_KEY = 'edzia_core_style';
+const STORAGE_KEY = 'edzia_face_style';
 
 function loadSavedStyle() {
   try {
@@ -28,7 +32,7 @@ function loadSavedStyle() {
   } catch {
     // ignore storage errors
   }
-  return 'aperture';
+  return 'bloom';
 }
 
 function useReducedMotion() {
@@ -45,9 +49,8 @@ function useReducedMotion() {
 }
 
 /**
- * EDZIA Luminous Neural Core — sleek futuristic AI identity.
- * No robot head or cartoon face: obsidian glass sphere with dynamic electric-blue/cyan geometry.
- * Click or scroll wheel when `interactive` is true to switch core style (persisted).
+ * EDZIA Cute AI Face Avatar (face only — no body).
+ * Minimal, expressive, stylish, with vibrant blue / cyan / violet gradients.
  */
 export const EdziaMascot = ({
   state = 'idle',
@@ -58,9 +61,9 @@ export const EdziaMascot = ({
 }) => {
   const [styleId, setStyleId] = useState(loadSavedStyle);
   const reducedMotion = useReducedMotion();
-  const palette = STATE_PALETTE[state] || STATE_PALETTE.idle;
+  const p = STATE_PALETTE[state] || STATE_PALETTE.idle;
   const isBusy = state === 'thinking' || state === 'searching' || state === 'working';
-  const gradId = `edzia_${styleId}_${size}`;
+  const uid = `edzia_face_${styleId}_${size}`;
 
   const cycleStyle = (dir = 1) => {
     if (!interactive) return;
@@ -76,111 +79,90 @@ export const EdziaMascot = ({
     });
   };
 
-  const renderCore = () => {
-    if (styleId === 'wave') {
-      const bars = isBusy ? [14, 24, 18, 26, 12] : state === 'success' ? [10, 16, 22, 16, 10] : state === 'sleeping' ? [4, 5, 6, 5, 4] : [8, 16, 22, 14, 9];
+  const renderEyes = () => {
+    if (state === 'success' || state === 'happy') {
       return (
-        <g>
-          {bars.map((h, i) => {
-            const x = 15 + i * 6.5;
-            const y = 28 - h / 2;
-            return (
-              <rect
-                key={i}
-                x={x - 1.7}
-                y={y}
-                width="3.4"
-                height={h}
-                rx="1.7"
-                fill={`url(#${gradId}_l)`}
-                className={!reducedMotion && isBusy ? 'animate-pulse' : ''}
-                style={{ animationDelay: `${i * 80}ms`, transition: 'all 260ms ease' }}
-              />
-            );
-          })}
-        </g>
+        <>
+          <path d="M16.5 26.5 Q20.5 21.5 24.5 26.5" stroke="#E0F2FE" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M31.5 26.5 Q35.5 21.5 39.5 26.5" stroke="#E0F2FE" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </>
       );
     }
-
-    if (styleId === 'prism') {
+    if (state === 'sleeping') {
       return (
-        <g className={!reducedMotion && isBusy ? 'origin-center animate-spin' : ''} style={{ animationDuration: '5s' }}>
-          <polygon
-            points="28,11 43,28 28,45 13,28"
-            fill="none"
-            stroke={`url(#${gradId}_l)`}
-            strokeWidth="1.8"
-            opacity="0.9"
-          />
-          <polygon
-            points="28,17 37,28 28,39 19,28"
-            fill={`url(#${gradId}_l)`}
-            fillOpacity="0.22"
-            stroke={palette.primary}
-            strokeWidth="1.2"
-          />
-          <circle cx="28" cy="28" r={state === 'error' ? 3 : 3.8} fill="#E0F2FE" />
-        </g>
+        <>
+          <path d="M17 26.5 Q20.5 28.5 24 26.5" stroke="#CBD5E1" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d="M32 26.5 Q35.5 28.5 39 26.5" stroke="#CBD5E1" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        </>
       );
     }
-
-    if (styleId === 'aurora') {
+    if (state === 'surprised') {
       return (
-        <g>
-          <path
-            d="M14 31 A15 15 0 0 1 39 17"
-            fill="none"
-            stroke={`url(#${gradId}_l)`}
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            className={!reducedMotion && isBusy ? 'origin-center animate-spin' : ''}
-            style={{ animationDuration: '3.4s' }}
-          />
-          <path
-            d="M42 25 A15 15 0 0 1 17 39"
-            fill="none"
-            stroke={palette.secondary}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            opacity="0.85"
-          />
-          <circle cx="28" cy="28" r={isBusy ? 5.2 : 4.2} fill={palette.primary} opacity="0.9" />
-          <circle cx="28" cy="28" r="2" fill="#FFFFFF" />
-        </g>
+        <>
+          <circle cx="20.5" cy="25.5" r="4.4" fill="#F8FAFC" />
+          <circle cx="20.5" cy="25.5" r="2.1" fill={p.b} />
+          <circle cx="35.5" cy="25.5" r="4.4" fill="#F8FAFC" />
+          <circle cx="35.5" cy="25.5" r="2.1" fill={p.b} />
+        </>
       );
     }
-
-    // Default signature look: Aperture (concentric luminous iris + tilted orbital ring)
+    if (state === 'concerned' || state === 'error') {
+      return (
+        <>
+          <ellipse cx="20.5" cy="26.5" rx="3.4" ry="3.8" fill="#F8FAFC" />
+          <circle cx="21.4" cy="25.2" r="1.2" fill={p.a} />
+          <ellipse cx="35.5" cy="26.5" rx="3.4" ry="3.8" fill="#F8FAFC" />
+          <circle cx="36.4" cy="25.2" r="1.2" fill={p.a} />
+          <path d="M16.5 20.5 L22.5 22" stroke="#FDE68A" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+          <path d="M39.5 20.5 L33.5 22" stroke="#FDE68A" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+        </>
+      );
+    }
+    if (state === 'thinking' || state === 'curious') {
+      return (
+        <>
+          <ellipse cx="20.5" cy="24.5" rx="3.6" ry="4.4" fill="#F8FAFC" />
+          <circle cx="21.6" cy="23.2" r="1.5" fill="#38BDF8" />
+          <ellipse cx="35.5" cy="25.5" rx="3.2" ry="3.5" fill="#F8FAFC" />
+          <circle cx="36.4" cy="24.3" r="1.3" fill="#A855F7" />
+        </>
+      );
+    }
+    if (styleId === 'minimal') {
+      return (
+        <>
+          <rect x="17" y="23" width="7" height="6.5" rx="3.2" fill="#E0F2FE" />
+          <rect x="32" y="23" width="7" height="6.5" rx="3.2" fill="#E0F2FE" />
+        </>
+      );
+    }
+    // Cute expressive signature eyes
     return (
-      <g>
-        <ellipse
-          cx="28"
-          cy="28"
-          rx="16.5"
-          ry="8.5"
-          transform="rotate(-24 28 28)"
-          fill="none"
-          stroke={`url(#${gradId}_l)`}
-          strokeWidth="1.5"
-          opacity="0.8"
-          className={!reducedMotion && isBusy ? 'origin-center animate-spin' : ''}
-          style={{ animationDuration: '4.2s' }}
-        />
-        <circle
-          cx="28"
-          cy="28"
-          r={state === 'listening' ? 11.5 : 10}
-          fill="none"
-          stroke={palette.primary}
-          strokeWidth="1.6"
-          strokeDasharray={state === 'working' ? '8 5' : 'none'}
-          opacity="0.9"
-          style={{ transition: 'all 220ms ease' }}
-        />
-        <circle cx="28" cy="28" r={state === 'success' ? 6.2 : 5.2} fill={`url(#${gradId}_r)`} />
-        <circle cx="26.2" cy="26.2" r="1.6" fill="#FFFFFF" opacity="0.9" />
-      </g>
+      <>
+        <ellipse cx="20.5" cy="26" rx="3.9" ry={isBusy ? 3.2 : 4.6} fill="#FFFFFF" className={!reducedMotion && isBusy ? 'animate-pulse' : ''} />
+        <ellipse cx="35.5" cy="26" rx="3.9" ry={isBusy ? 3.2 : 4.6} fill="#FFFFFF" className={!reducedMotion && isBusy ? 'animate-pulse' : ''} />
+        <circle cx="21.6" cy="24.5" r="1.5" fill={p.a} />
+        <circle cx="36.6" cy="24.5" r="1.5" fill={p.a} />
+        <circle cx="19.3" cy="27.3" r="0.8" fill={p.c} opacity="0.85" />
+        <circle cx="34.3" cy="27.3" r="0.8" fill={p.c} opacity="0.85" />
+      </>
     );
+  };
+
+  const renderMouth = () => {
+    if (state === 'surprised') {
+      return <ellipse cx="28" cy="34.8" rx="2.4" ry="2.8" fill="#E0F2FE" opacity="0.9" />;
+    }
+    if (state === 'concerned' || state === 'error') {
+      return <path d="M23.5 35.5 Q28 32.8 32.5 35.5" stroke="#E0F2FE" strokeWidth="2.1" fill="none" strokeLinecap="round" />;
+    }
+    if (state === 'thinking') {
+      return <path d="M24.5 34.5 Q28 34.5 31.5 33.4" stroke="#E0F2FE" strokeWidth="2.1" fill="none" strokeLinecap="round" />;
+    }
+    if (state === 'success' || state === 'happy') {
+      return <path d="M22.5 33.2 Q28 38.6 33.5 33.2" stroke="#FFFFFF" strokeWidth="2.3" fill="none" strokeLinecap="round" />;
+    }
+    return <path d="M23.8 33.6 Q28 37.2 32.2 33.6" stroke="#E0F2FE" strokeWidth="2.1" fill="none" strokeLinecap="round" />;
   };
 
   return (
@@ -193,42 +175,51 @@ export const EdziaMascot = ({
         cycleStyle(e.deltaY > 0 ? 1 : -1);
       }}
       role={interactive ? 'button' : 'img'}
-      aria-label={`EDZIA ${styleId} core — ${palette.label}`}
-      title={interactive ? `EDZIA · ${styleId} — click or scroll to change style` : `EDZIA · ${palette.label}`}
+      aria-label={`EDZIA face — ${p.label}`}
+      title={interactive ? `EDZIA (${styleId}) — click or scroll to switch style` : `EDZIA · ${p.label}`}
     >
       <div
         style={{
           width: size,
           height: size,
-          boxShadow: `0 0 ${isBusy ? 20 : 12}px ${palette.glow}, inset 0 1px 1px rgba(255,255,255,0.18)`,
-          borderRadius: '9999px',
+          borderRadius: Math.round(size * 0.36),
+          background: `linear-gradient(135deg, ${p.a} 0%, ${p.b} 52%, ${p.c} 100%)`,
+          padding: 2,
+          boxShadow: `0 6px 18px -4px ${p.b}66`,
         }}
-        className={`relative flex items-center justify-center rounded-full bg-gradient-to-br from-slate-900 via-[#050B18] to-black border border-sky-400/35 transition-transform duration-200 ${
+        className={`relative flex items-center justify-center transition-transform duration-200 ${
           !reducedMotion && isBusy ? 'scale-105' : 'hover:scale-105'
         }`}
       >
-        <svg viewBox="0 0 56 56" width={size} height={size} className="overflow-visible">
-          <defs>
-            <linearGradient id={`${gradId}_l`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={palette.primary} />
-              <stop offset="100%" stopColor={palette.secondary} />
-            </linearGradient>
-            <radialGradient id={`${gradId}_r`} cx="35%" cy="35%" r="70%">
-              <stop offset="0%" stopColor="#E0F2FE" />
-              <stop offset="45%" stopColor={palette.primary} />
-              <stop offset="100%" stopColor={palette.secondary} />
-            </radialGradient>
-          </defs>
-          {/* Subtle top specular glass sheen */}
-          <path d="M13 18 A18 18 0 0 1 43 18" fill="none" stroke="#FFFFFF" strokeWidth="1" strokeOpacity="0.16" strokeLinecap="round" />
-          {renderCore()}
-        </svg>
+        <div
+          style={{ borderRadius: Math.round(size * 0.31) }}
+          className="w-full h-full bg-[#090F22] flex items-center justify-center overflow-hidden"
+        >
+          <svg viewBox="0 0 56 56" width={size - 4} height={size - 4}>
+            <defs>
+              <radialGradient id={`${uid}_glow`} cx="50%" cy="22%" r="72%">
+                <stop offset="0%" stopColor={p.a} stopOpacity="0.28" />
+                <stop offset="65%" stopColor={p.c} stopOpacity="0.1" />
+                <stop offset="100%" stopColor="#090F22" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <rect width="56" height="56" fill={`url(#${uid}_glow)`} />
+            {/* Subtle rosy/violet cheek tints for cute approachable charm */}
+            <ellipse cx="14.5" cy="31.5" rx="3.4" ry="1.9" fill="#F472B6" opacity={state === 'happy' || state === 'success' ? 0.55 : 0.3} />
+            <ellipse cx="41.5" cy="31.5" rx="3.4" ry="1.9" fill="#F472B6" opacity={state === 'happy' || state === 'success' ? 0.55 : 0.3} />
+            {styleId === 'starlight' && (
+              <circle cx="44" cy="14" r="1.5" fill="#FDE68A" opacity="0.9" />
+            )}
+            {renderEyes()}
+            {renderMouth()}
+          </svg>
+        </div>
       </div>
       {showLabel && (
         <div className="leading-tight">
           <div className="text-[11px] font-extrabold text-slate-900 dark:text-white tracking-wider">EDZIA</div>
-          <div className="text-[10px] font-semibold" style={{ color: palette.primary }}>
-            {palette.label}
+          <div className="text-[10px] font-semibold" style={{ color: p.a }}>
+            {p.label}
           </div>
         </div>
       )}
