@@ -123,7 +123,7 @@ export const AdminDashboardPage = () => {
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-6 bg-gradient-to-br from-white via-white to-amber-50/70 p-6 dark:from-slate-900 dark:via-slate-900 dark:to-brand-950/50 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
+            <div className="mb-3 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
               Store operations
             </div>
@@ -155,9 +155,9 @@ export const AdminDashboardPage = () => {
                 Add product
               </Button>
             </Link>
-            <Link to="/admin/orders">
+            <Link to="/admin/users">
               <Button variant="secondary">
-                View orders <span className="ml-1 tabular-nums">({orders.length})</span>
+                Manage users
               </Button>
             </Link>
           </div>
@@ -216,8 +216,8 @@ export const AdminDashboardPage = () => {
               title="Recent orders"
               subtitle="The latest orders placed by your customers"
               action={
-                <Link to="/admin/orders" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-amber-400 dark:hover:text-amber-300">
-                  View all
+                <Link to="/admin/users" className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-amber-400 dark:hover:text-amber-300">
+                  View in Users
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               }

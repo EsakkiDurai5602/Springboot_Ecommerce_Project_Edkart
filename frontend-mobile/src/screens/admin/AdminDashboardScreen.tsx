@@ -487,8 +487,27 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
           <ScrollView contentContainerStyle={styles.modalBody}>
             {detailModal?.type === 'USER' ? (
               <>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Orders: {detailModal.data?.orders?.length || 0} • Returns/Cancels: {detailModal.data?.afterSalesCases?.length || 0} • Reports: {detailModal.data?.reportsAgainst?.length || 0}</Text>
-                {(detailModal.data?.orders || []).slice(0, 10).map((o: any) => (
+                <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={{ color: colors.text, fontWeight: '900', fontSize: 14 }}>
+                    {detailModal.data?.fullName || 'Customer'} #{detailModal.data?.id}
+                  </Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                    {detailModal.data?.email || 'No email'}
+                  </Text>
+                  <Text style={{ color: colors.textSubtle, fontSize: 11 }}>
+                    Role: {detailModal.data?.role || 'USER'} • Status: {detailModal.data?.accountStatus || 'ACTIVE'}
+                  </Text>
+                </View>
+                <View style={styles.kpiGrid}>
+                  <AdminKpi label="Orders" value={String(detailModal.data?.orders?.length || 0)} colors={colors} />
+                  <AdminKpi label="Returns/Cancels" value={String(detailModal.data?.afterSalesCases?.length || 0)} colors={colors} />
+                  <AdminKpi label="Reports" value={String(detailModal.data?.reportsAgainst?.length || 0)} colors={colors} />
+                </View>
+                {(detailModal.data?.orders || []).length === 0 ? (
+                  <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, alignItems: 'center', paddingVertical: 24 }]}>
+                    <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>No orders recorded for this account yet.</Text>
+                  </View>
+                ) : (detailModal.data?.orders || []).slice(0, 10).map((o: any) => (
                   <View key={o.orderNo || o.orderNumber} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                     <Text style={{ color: colors.text, fontWeight: '800', fontSize: 12 }}>#{o.orderNumber || o.orderNo} • {o.orderStatus || o.status}</Text>
                     <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 12 }}>{formatCurrency(o.totalAmount, currency)}</Text>
@@ -497,10 +516,27 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
               </>
             ) : detailModal?.type === 'SELLER' ? (
               <>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  Products: {detailModal.data?.products?.length || 0} • Revenue: {formatCurrency(detailModal.data?.analytics?.totalRevenue || 0, currency)} • Profit: {detailModal.data?.analytics?.grossProfit != null ? formatCurrency(detailModal.data.analytics.grossProfit, currency) : 'N/A'}
-                </Text>
-                {(detailModal.data?.products || []).slice(0, 10).map((p: any) => (
+                <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={{ color: colors.text, fontWeight: '900', fontSize: 14 }}>
+                    {detailModal.data?.profile?.businessName || 'Seller'} #{detailModal.data?.profile?.id}
+                  </Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                    {detailModal.data?.profile?.businessEmail || 'No email'}
+                  </Text>
+                  <Text style={{ color: colors.textSubtle, fontSize: 11 }}>
+                    Status: {detailModal.data?.profile?.accountStatus || 'ACTIVE'}
+                  </Text>
+                </View>
+                <View style={styles.kpiGrid}>
+                  <AdminKpi label="Products" value={String(detailModal.data?.products?.length || 0)} colors={colors} />
+                  <AdminKpi label="Revenue" value={formatCurrency(detailModal.data?.analytics?.totalRevenue || 0, currency)} colors={colors} />
+                  <AdminKpi label="Profit" value={detailModal.data?.analytics?.grossProfit != null ? formatCurrency(detailModal.data.analytics.grossProfit, currency) : 'N/A'} colors={colors} accent={colors.success} />
+                </View>
+                {(detailModal.data?.products || []).length === 0 ? (
+                  <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, alignItems: 'center', paddingVertical: 24 }]}>
+                    <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>No products listed by this seller yet.</Text>
+                  </View>
+                ) : (detailModal.data?.products || []).slice(0, 10).map((p: any) => (
                   <View key={p.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                     <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{p.name}</Text>
                     <Text style={{ color: colors.textSubtle, fontSize: 11 }}>{formatCurrency(p.price, currency)} • Stock: {p.stock}</Text>
@@ -563,7 +599,7 @@ const styles = StyleSheet.create({
   tabPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, flexShrink: 0 },
   scroll: { padding: 14, gap: 10, paddingBottom: 32 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kpi: { width: '48.5%', padding: 12, borderRadius: 14, borderWidth: 1, gap: 4 },
+  kpi: { flexGrow: 1, flexBasis: '46%', minWidth: 138, padding: 12, borderRadius: 14, borderWidth: 1, gap: 4 },
   card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },

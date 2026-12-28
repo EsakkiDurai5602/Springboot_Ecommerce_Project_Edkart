@@ -96,13 +96,13 @@ export const AdminUsersPage = () => {
         <table className="w-full min-w-[760px] text-xs text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px]">
             <tr>
-              <th className="p-3">User</th>
-              <th className="p-3">Role</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Orders</th>
-              <th className="p-3">Returns/Cancels</th>
-              <th className="p-3">Reports</th>
-              <th className="p-3 text-right">Actions</th>
+              <th className="p-3 whitespace-nowrap">User</th>
+              <th className="p-3 whitespace-nowrap">Role</th>
+              <th className="p-3 whitespace-nowrap">Status</th>
+              <th className="p-3 whitespace-nowrap">Orders</th>
+              <th className="p-3 whitespace-nowrap">Returns/Cancels</th>
+              <th className="p-3 whitespace-nowrap">Reports</th>
+              <th className="p-3 whitespace-nowrap text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -118,7 +118,7 @@ export const AdminUsersPage = () => {
                 </td>
                 <td className="p-3 font-semibold">{u.role}</td>
                 <td className="p-3">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${u.accountStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                  <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold ${u.accountStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                     {u.accountStatus}
                   </span>
                 </td>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -24,6 +24,8 @@ export const SellerLayout = () => {
   const { theme, toggleTheme } = useTheme();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentSection = (location.pathname.split('/').pop() || 'dashboard').replace(/-/g, ' ');
 
   const navLinks = [
     { to: '/seller/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -119,20 +121,20 @@ export const SellerLayout = () => {
             <span className="truncate">Seller Hub</span>
             <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" />
             <span className="text-slate-900 dark:text-white capitalize font-bold truncate">
-              {window.location.pathname.split('/').pop().replace('-', ' ')}
+              {currentSection}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <button
               onClick={toggleTheme}
               aria-label="Toggle Day or Night Mode"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-xs font-bold"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-xs font-bold whitespace-nowrap"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-brand-600" />}
               <span className="hidden sm:inline">{theme === 'dark' ? 'Day' : 'Night'}</span>
             </button>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+            <span className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               Verified Merchant
             </span>

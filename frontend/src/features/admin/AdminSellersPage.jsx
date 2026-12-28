@@ -79,14 +79,14 @@ export const AdminSellersPage = () => {
         <table className="w-full min-w-[820px] text-xs text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px]">
             <tr>
-              <th className="p-3">Seller</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Products</th>
-              <th className="p-3">Revenue</th>
-              <th className="p-3">Profit</th>
-              <th className="p-3">Discounts</th>
-              <th className="p-3">Reports</th>
-              <th className="p-3 text-right">Actions</th>
+              <th className="p-3 whitespace-nowrap">Seller</th>
+              <th className="p-3 whitespace-nowrap">Status</th>
+              <th className="p-3 whitespace-nowrap">Products</th>
+              <th className="p-3 whitespace-nowrap">Revenue</th>
+              <th className="p-3 whitespace-nowrap">Profit</th>
+              <th className="p-3 whitespace-nowrap">Discounts</th>
+              <th className="p-3 whitespace-nowrap">Reports</th>
+              <th className="p-3 whitespace-nowrap text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -100,7 +100,7 @@ export const AdminSellersPage = () => {
                   <p className="font-bold text-slate-900 dark:text-white">{s.businessName} <span className="text-slate-400 font-mono">#{s.id}</span></p>
                   <p className="text-[11px] text-slate-500 break-all">{s.businessEmail}</p>
                 </td>
-                <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.moderationStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{s.moderationStatus}</span></td>
+                <td className="p-3"><span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold ${s.moderationStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{s.moderationStatus}</span></td>
                 <td className="p-3">{s.productsCount}</td>
                 <td className="p-3 font-semibold">{formatCurrency(s.totalRevenue || 0)}</td>
                 <td className="p-3 font-semibold text-emerald-600">{s.grossProfit != null ? formatCurrency(s.grossProfit) : 'N/A'}</td>

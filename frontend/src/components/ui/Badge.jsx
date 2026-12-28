@@ -34,7 +34,7 @@ export const Badge = ({
   return (
     <span
       className={`
-        inline-flex items-center font-medium rounded-full border
+        inline-flex items-center whitespace-nowrap flex-shrink-0 font-medium rounded-full border
         ${variants[variant] || variants.neutral}
         ${sizes[size] || sizes.md}
         ${className}

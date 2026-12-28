@@ -277,34 +277,34 @@ export const AdminProductsPage = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+      <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Product Inventory & Stock Manager
             </h2>
             <Badge variant="brand" size="md">
-              {products.length} Authenticated SKUs
+              {products.length} SKUs
             </Badge>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Admin console for managing 100+ items with 5 unique perspective images each, instant inline stock adjustments, and out-of-stock monitoring.
+            Admin console for managing catalog items, inline stock adjustments, and out-of-stock monitoring.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button onClick={handleResyncAll} variant="secondary" size="md" className="border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20" leftIcon={<RotateCcw className="w-4 h-4" />}>
-            Re-Sync All 105 SKUs
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 flex-shrink-0">
+          <Button onClick={handleResyncAll} variant="secondary" size="sm" className="border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20" leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
+            Re-Sync SKUs
           </Button>
 
           <Link to="/admin/product-logs">
-            <Button variant="secondary" size="md" leftIcon={<History className="w-4 h-4 text-amber-500" />}>
-              Product Insertion History Logs
+            <Button variant="secondary" size="sm" leftIcon={<History className="w-3.5 h-3.5 text-amber-500" />}>
+              Audit Logs
             </Button>
           </Link>
 
-          <Button onClick={handleOpenAdd} variant="primary" size="md" leftIcon={<Plus className="w-4 h-4" />}>
-            Insert New Product SKU
+          <Button onClick={handleOpenAdd} variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
+            Insert Product
           </Button>
         </div>
       </div>
@@ -379,7 +379,7 @@ export const AdminProductsPage = () => {
               setStockFilter('ALL');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
               stockFilter === 'ALL'
                 ? 'bg-amber-500 text-slate-950 shadow-sm'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
@@ -393,13 +393,13 @@ export const AdminProductsPage = () => {
               setStockFilter('OUT_OF_STOCK');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-colors ${
               stockFilter === 'OUT_OF_STOCK'
                 ? 'bg-rose-600 text-white shadow-sm'
                 : 'bg-white dark:bg-slate-900 text-rose-600 border border-rose-200 dark:border-rose-900/50'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-rose-500" />
+            <span className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" />
             Out of Stock ({outOfStockCount})
           </button>
 
@@ -408,7 +408,7 @@ export const AdminProductsPage = () => {
               setStockFilter('LOW_STOCK');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
               stockFilter === 'LOW_STOCK'
                 ? 'bg-amber-600 text-white shadow-sm'
                 : 'bg-white dark:bg-slate-900 text-amber-600 border border-slate-200 dark:border-slate-800'
@@ -422,7 +422,7 @@ export const AdminProductsPage = () => {
               setStockFilter('IN_STOCK');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
               stockFilter === 'IN_STOCK'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'

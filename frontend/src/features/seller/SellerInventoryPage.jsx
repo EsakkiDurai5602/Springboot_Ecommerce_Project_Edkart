@@ -102,12 +102,12 @@ export const SellerInventoryPage = () => {
           <table className="w-full min-w-[740px] text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-100 dark:border-slate-800">
               <tr>
-                <th className="p-4">Product Details</th>
-                <th className="p-4">Unit Price</th>
-                <th className="p-4">Unit Cost (private)</th>
-                <th className="p-4">Current Stock</th>
-                <th className="p-4">Update Level</th>
-                <th className="p-4 text-right">Actions</th>
+                <th className="p-4 whitespace-nowrap">Product Details</th>
+                <th className="p-4 whitespace-nowrap">Unit Price</th>
+                <th className="p-4 whitespace-nowrap">Unit Cost (private)</th>
+                <th className="p-4 whitespace-nowrap">Current Stock</th>
+                <th className="p-4 whitespace-nowrap">Update Level</th>
+                <th className="p-4 whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -132,7 +132,7 @@ export const SellerInventoryPage = () => {
                       <button
                         onClick={() => handleUpdateCost(p.id)}
                         disabled={costUpdatingId === p.id}
-                        className="px-2 py-1.5 rounded-lg bg-brand-600 text-white text-[10px] font-semibold disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-lg bg-brand-600 text-white text-[10px] font-semibold whitespace-nowrap disabled:opacity-50"
                       >
                         {costUpdatingId === p.id ? 'Saving' : 'Save'}
                       </button>
@@ -140,7 +140,7 @@ export const SellerInventoryPage = () => {
                   </td>
                   <td className="p-4">
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      className={`inline-flex items-center whitespace-nowrap gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
                         p.stock <= 10
                           ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
                           : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
@@ -165,7 +165,7 @@ export const SellerInventoryPage = () => {
                     <button
                       onClick={() => handleUpdateStock(p.id)}
                       disabled={updatingId === p.id}
-                      className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 ml-auto"
+                      className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ml-auto"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{updatingId === p.id ? 'Saving...' : 'Apply'}</span>

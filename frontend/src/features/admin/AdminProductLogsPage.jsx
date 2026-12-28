@@ -140,37 +140,37 @@ export const AdminProductLogsPage = () => {
     switch (action) {
       case 'INSERTED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800">
-            <PlusCircle className="w-3 h-3" /> INSERTED (SKU)
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800">
+            <PlusCircle className="w-3 h-3 flex-shrink-0" /> INSERTED
           </span>
         );
       case 'UPDATED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-300 dark:border-blue-800">
-            <RefreshCw className="w-3 h-3" /> UPDATED
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-300 dark:border-blue-800">
+            <RefreshCw className="w-3 h-3 flex-shrink-0" /> UPDATED
           </span>
         );
       case 'STOCK_ADJUSTED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
-            <Package className="w-3 h-3" /> STOCK ADJUSTED
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
+            <Package className="w-3 h-3 flex-shrink-0" /> STOCK ADJUSTED
           </span>
         );
       case 'OUT_OF_STOCK_ALERT':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800 animate-pulse">
-            <AlertTriangle className="w-3 h-3" /> OUT OF STOCK ALERT
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800">
+            <AlertTriangle className="w-3 h-3 flex-shrink-0" /> OUT OF STOCK
           </span>
         );
       case 'DELETED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
-            <Trash2 className="w-3 h-3" /> DELETED
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+            <Trash2 className="w-3 h-3 flex-shrink-0" /> DELETED
           </span>
         );
       default:
         return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700">
+          <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
             {action}
           </span>
         );
@@ -184,43 +184,41 @@ export const AdminProductLogsPage = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <History className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                Product Insertion & Audit Management Log
-              </h2>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge variant="brand" size="sm">
-                  {logs.length} Total Audit Records
-                </Badge>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Managed by <strong className="text-slate-800 dark:text-slate-200">admin@edkart.com</strong>
-                </span>
-              </div>
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex-shrink-0">
+            <History className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+              Product Insertion & Audit Log
+            </h2>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <Badge variant="brand" size="sm">
+                {logs.length} Total Records
+              </Badge>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Managed by <strong className="text-slate-800 dark:text-slate-200">admin@edkart.com</strong>
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button onClick={handleResyncAll} variant="secondary" size="sm" className="border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20" leftIcon={<RotateCcw className="w-4 h-4" />}>
-            Re-Sync All 105 SKUs & Logs
+        <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap flex-shrink-0">
+          <Button onClick={handleResyncAll} variant="secondary" size="sm" className="border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20" leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
+            Re-Sync SKUs
           </Button>
 
-          <Button onClick={handleExportCsv} variant="secondary" size="sm" leftIcon={<Download className="w-4 h-4 text-emerald-500" />}>
-            Export Audit Log (.CSV)
+          <Button onClick={handleExportCsv} variant="secondary" size="sm" leftIcon={<Download className="w-3.5 h-3.5 text-emerald-500" />}>
+            Export CSV
           </Button>
 
-          <Button onClick={loadLogs} variant="secondary" size="sm" leftIcon={<RefreshCw className="w-4 h-4" />}>
-            Refresh Feed
+          <Button onClick={loadLogs} variant="secondary" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
+            Refresh
           </Button>
 
           <Link to="/admin/products">
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-4 h-4" />}>
+            <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
               Insert Product
             </Button>
           </Link>
@@ -271,10 +269,10 @@ export const AdminProductLogsPage = () => {
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto flex-1">
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-2.5 w-full">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
             <input
               type="text"
               placeholder="Search by title, SKU #, admin, details..."
@@ -293,7 +291,7 @@ export const AdminProductLogsPage = () => {
               setCategoryFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="text-xs px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none"
+            className="text-xs px-3 py-2.5 sm:w-52 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none"
           >
             <option value="ALL">All Categories</option>
             {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
@@ -303,7 +301,7 @@ export const AdminProductLogsPage = () => {
         </div>
 
         {/* Action Type Filter Pills */}
-        <div className="flex flex-wrap gap-1.5 w-full md:w-auto justify-start md:justify-end">
+        <div className="flex flex-wrap items-center gap-2">
           {['ALL', 'INSERTED', 'UPDATED', 'STOCK_ADJUSTED', 'OUT_OF_STOCK_ALERT', 'DELETED'].map((act) => (
             <button
               key={act}
@@ -311,7 +309,7 @@ export const AdminProductLogsPage = () => {
                 setActionFilter(act);
                 setCurrentPage(1);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
                 actionFilter === act
                   ? 'bg-amber-500 text-slate-950 shadow-sm'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -325,37 +323,40 @@ export const AdminProductLogsPage = () => {
 
       {/* Logs Table */}
       <Card variant="default">
-        <Table headers={['Audit Action', 'Product SKU Info', 'Stock Level', 'Price (INR)', 'Admin Actor', 'Operation Details', 'Timestamp', 'Inspect']}>
+        <Table
+          className="[&>table>thead>tr>th]:px-3 [&>table>tbody>tr>td]:px-3"
+          headers={['Audit Action', 'Product SKU Info', 'Stock Level', 'Price', 'Actor & Time', 'Operation Details', 'Inspect']}
+        >
           {paginatedLogs.map((log) => (
             <TableRow key={log.id}>
-              <TableCell>{getActionBadge(log.action)}</TableCell>
+              <TableCell nowrap>{getActionBadge(log.action)}</TableCell>
 
               <TableCell>
-                <div className="min-w-0 max-w-xs">
+                <div className="min-w-[160px] max-w-[210px]">
                   <span className="font-bold text-xs text-slate-900 dark:text-white block truncate">
                     {log.productName}
                   </span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[10px] text-slate-400 font-mono">ID: #{log.productId}</span>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span className="text-[10px] text-slate-400 font-mono whitespace-nowrap">#{log.productId}</span>
                     <Badge variant="brand" size="sm">
                       {log.category}
                     </Badge>
-                    <span className="text-[9px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-500 font-mono">
-                      📷 5 Unique Angles
+                    <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-500 font-mono whitespace-nowrap">
+                      5 Angles
                     </span>
                   </div>
                 </div>
               </TableCell>
 
-              <TableCell>
+              <TableCell nowrap>
                 <span
-                  className={`font-mono text-xs font-black px-2 py-0.5 rounded-md ${
+                  className={`inline-flex items-center whitespace-nowrap font-mono text-xs font-black px-2.5 py-1 rounded-full ${
                     log.stock === 0
                       ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900'
                       : 'text-slate-800 dark:text-slate-200'
                   }`}
                 >
-                  {log.stock === 0 ? '0 (Out of Stock)' : `${log.stock} units`}
+                  {log.stock === 0 ? '0 • Out of Stock' : `${log.stock} units`}
                 </span>
               </TableCell>
 
@@ -365,17 +366,14 @@ export const AdminProductLogsPage = () => {
 
               <TableCell>
                 <div className="min-w-[140px]">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">{log.adminName || 'Store Admin'}</span>
-                  <span className="text-[10px] text-slate-400 font-mono break-all">{log.adminEmail || 'admin@edkart.com'}</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">{log.adminName || 'Store Admin'}</span>
+                  <span className="text-[10px] text-slate-400 font-mono block break-all">{log.adminEmail || 'admin@edkart.com'}</span>
+                  <span className="text-[10px] text-slate-500 font-mono block mt-0.5 whitespace-nowrap">{formatDateTime(log.timestamp)}</span>
                 </div>
               </TableCell>
 
-              <TableCell className="text-xs text-slate-600 dark:text-slate-400 min-w-[220px] max-w-[300px] whitespace-normal break-words leading-relaxed">
+              <TableCell className="text-xs text-slate-600 dark:text-slate-400 min-w-[180px] max-w-[260px] whitespace-normal break-words leading-relaxed">
                 {log.details || 'Administrative catalog synchronization'}
-              </TableCell>
-
-              <TableCell nowrap className="text-[11px] text-slate-400 font-mono">
-                {formatDateTime(log.timestamp)}
               </TableCell>
 
               <TableCell nowrap>
