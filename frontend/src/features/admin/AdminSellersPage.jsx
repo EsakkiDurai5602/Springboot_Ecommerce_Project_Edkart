@@ -75,8 +75,8 @@ export const AdminSellersPage = () => {
         </Button>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
-        <table className="w-full text-xs text-left">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto w-full max-w-full">
+        <table className="w-full min-w-[820px] text-xs text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px]">
             <tr>
               <th className="p-3">Seller</th>
@@ -98,7 +98,7 @@ export const AdminSellersPage = () => {
               <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td className="p-3">
                   <p className="font-bold text-slate-900 dark:text-white">{s.businessName} <span className="text-slate-400 font-mono">#{s.id}</span></p>
-                  <p className="text-[11px] text-slate-500">{s.businessEmail}</p>
+                  <p className="text-[11px] text-slate-500 break-all">{s.businessEmail}</p>
                 </td>
                 <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.moderationStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{s.moderationStatus}</span></td>
                 <td className="p-3">{s.productsCount}</td>

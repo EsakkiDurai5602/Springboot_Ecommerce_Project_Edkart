@@ -98,8 +98,8 @@ export const SellerInventoryPage = () => {
       {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">Loading inventory...</div>
       ) : (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-          <table className="w-full text-left text-xs">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto w-full shadow-sm">
+          <table className="w-full min-w-[740px] text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-100 dark:border-slate-800">
               <tr>
                 <th className="p-4">Product Details</th>
@@ -114,7 +114,7 @@ export const SellerInventoryPage = () => {
               {products.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
                   <td className="p-4 font-semibold text-slate-900 dark:text-white">
-                    <p className="truncate max-w-xs">{p.name}</p>
+                    <p className="font-semibold text-slate-900 dark:text-white max-w-[240px] break-words leading-snug">{p.name}</p>
                     <span className="text-[10px] text-slate-400">{p.category}</span>
                   </td>
                   <td className="p-4 text-slate-600 dark:text-slate-300 font-bold">{formatCurrency(p.price)}</td>

@@ -92,8 +92,8 @@ export const AdminUsersPage = () => {
         </Button>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
-        <table className="w-full text-xs text-left">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto w-full max-w-full">
+        <table className="w-full min-w-[760px] text-xs text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px]">
             <tr>
               <th className="p-3">User</th>
@@ -114,7 +114,7 @@ export const AdminUsersPage = () => {
               <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td className="p-3">
                   <p className="font-bold text-slate-900 dark:text-white">{u.fullName} <span className="text-slate-400 font-mono">#{u.id}</span></p>
-                  <p className="text-[11px] text-slate-500">{u.email}</p>
+                  <p className="text-[11px] text-slate-500 break-all">{u.email}</p>
                 </td>
                 <td className="p-3 font-semibold">{u.role}</td>
                 <td className="p-3">

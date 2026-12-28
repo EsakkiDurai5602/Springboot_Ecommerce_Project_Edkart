@@ -20,7 +20,7 @@ export const Card = ({
     <div
       onClick={onClick}
       className={`
-        rounded-2xl transition-all duration-200 overflow-hidden
+        rounded-2xl min-w-0 w-full transition-all duration-200 overflow-hidden
         ${variants[variant] || variants.default}
         ${hoverEffect ? 'hover:shadow-card-hover hover:border-brand-500/40 cursor-pointer hover:-translate-y-0.5' : ''}
         ${className}

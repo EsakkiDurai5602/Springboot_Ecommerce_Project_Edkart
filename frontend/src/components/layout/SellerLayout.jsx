@@ -1,28 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
   Layers,
   ShoppingBag,
-  TrendingUp,
-  Bot,
   Sparkles,
   LogOut,
   ArrowLeft,
-  Store,
   ChevronRight,
   Sun,
   Moon,
   Tag,
+  Menu,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AccountStatusBanner } from '../ui/AccountStatusBanner';
+import { Drawer } from '../ui/Drawer';
 
 export const SellerLayout = () => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   const navLinks = [
@@ -105,12 +105,20 @@ export const SellerLayout = () => {
       </aside>
 
       {/* Main Content Pane */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <span>Seller Hub</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-slate-900 dark:text-white capitalize font-bold">
+      <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden overflow-y-auto">
+        <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open seller menu"
+              className="md:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex-shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <span className="truncate">Seller Hub</span>
+            <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="text-slate-900 dark:text-white capitalize font-bold truncate">
               {window.location.pathname.split('/').pop().replace('-', ' ')}
             </span>
           </div>
@@ -131,11 +139,63 @@ export const SellerLayout = () => {
           </div>
         </header>
 
-        <div className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto">
+        <div className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full min-w-0 mx-auto">
           <AccountStatusBanner className="mb-4" />
           <Outlet />
         </div>
       </main>
+
+      {/* Mobile Navigation Drawer */}
+      <Drawer
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+        title={user?.businessName || 'Seller Hub'}
+      >
+        <div className="space-y-1">
+          {navLinks.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="w-5 h-5 text-brand-600 dark:text-cyan-400" />
+                  <span>{item.label}</span>
+                </span>
+                {item.badge && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-black rounded-md bg-gradient-to-r from-brand-600 to-cyan-500 text-white">
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+          <div className="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
+            <Link
+              to="/"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <ArrowLeft className="w-5 h-5" />
+              <span>Storefront View</span>
+            </Link>
+            <button
+              onClick={async () => {
+                setIsMobileMenuOpen(false);
+                await logout();
+                navigate('/signed-out', { replace: true });
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            >
+              <LogOut className="w-5 h-5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </Drawer>
     </div>
   );
 };

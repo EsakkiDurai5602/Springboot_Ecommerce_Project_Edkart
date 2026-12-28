@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Linking, Modal, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { X } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
@@ -44,6 +45,7 @@ export const RazorpayCheckoutModal: React.FC<Props> = ({
   onClose,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const html = useMemo(() => {
     if (!session) return '';
@@ -202,8 +204,8 @@ export const RazorpayCheckoutModal: React.FC<Props> = ({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface }]}>
-        <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View style={[styles.safe, { backgroundColor: colors.surface }]}>
+        <View style={[styles.header, { borderBottomColor: colors.border, paddingTop: Math.max(insets.top, 12) + 8 }]}>
           <Text style={[styles.title, { color: colors.text }]}>Secure Payment • Razorpay</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close payment window">
             <X size={22} color={colors.text} />
@@ -250,7 +252,7 @@ export const RazorpayCheckoutModal: React.FC<Props> = ({
             )}
           />
         ) : null}
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };
