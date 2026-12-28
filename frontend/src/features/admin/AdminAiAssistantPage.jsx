@@ -14,6 +14,7 @@ import { aiService } from '../../services/aiService';
 import { MarkdownMessage } from '../../components/ai/MarkdownMessage';
 import { Button } from '../../components/ui/Button';
 import { EdziaMascot } from '../../components/ai/EdziaMascot';
+import { EdziaFullBody } from '../../components/ai/EdziaFullBody';
 import { emitLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 
 export const AdminAiAssistantPage = () => {
@@ -167,6 +168,12 @@ export const AdminAiAssistantPage = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+        {messages.length <= 1 && (
+          <div className="flex flex-col items-center justify-center py-3">
+            <EdziaFullBody state={loading ? 'working' : 'idle'} emotion={loading ? 'thinking' : 'confident'} scale={0.78} />
+            <p className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 mt-1">EDZIA · Platform Intelligence</p>
+          </div>
+        )}
         {messages.map((msg) => (
           <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div

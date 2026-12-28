@@ -20,6 +20,7 @@ import { History, Plus, Send, ShoppingCart, Sparkles, Trash2, X } from 'lucide-r
 import { useTheme } from '../../theme/ThemeContext';
 import { MarkdownText } from '../../components/MarkdownText';
 import { EdziaMascot } from '../../components/EdziaMascot';
+import { EdziaFullBody } from '../../components/EdziaFullBody';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
 import { aiService } from '../../services/aiService';
@@ -312,6 +313,15 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
         keyboardDismissMode="interactive"
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
+        {messages.length <= 1 ? (
+          <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+            <EdziaFullBody
+              state={sending ? 'searching' : 'idle'}
+              emotion={sending ? 'curious' : roleUpper === 'ADMIN' ? 'confident' : 'happy'}
+              scale={0.86}
+            />
+          </View>
+        ) : null}
         {messages.map((m) => {
           const isUser = m.role === 'user';
           return (

@@ -28,6 +28,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { formatCurrency, getProductImageUrl } from '../../utils/formatters';
 import { EdziaMascot } from './EdziaMascot';
+import { EdziaFullBody } from './EdziaFullBody';
 import { emitLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { Alert } from '../ui/Alert';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -476,6 +477,12 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
 
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {messages.length <= 1 && (
+          <div className="flex flex-col items-center justify-center pt-1 pb-2">
+            <EdziaFullBody state={loading ? 'searching' : 'idle'} emotion={loading ? 'curious' : 'happy'} scale={0.72} />
+            <p className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 mt-1">EDZIA · Shopping Companion</p>
+          </div>
+        )}
         {messages.map((msg) => (
           <div
             key={msg.id}

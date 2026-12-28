@@ -20,6 +20,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { MarkdownMessage } from '../../components/ai/MarkdownMessage';
 import { emitLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { EdziaMascot } from '../../components/ai/EdziaMascot';
+import { EdziaFullBody } from '../../components/ai/EdziaFullBody';
 
 export const SellerAiAssistantPage = () => {
   const { user } = useAuth();
@@ -265,6 +266,12 @@ export const SellerAiAssistantPage = () => {
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        {messages.length <= 1 && (
+          <div className="flex flex-col items-center justify-center py-2">
+            <EdziaFullBody state={loading ? 'working' : 'idle'} emotion={loading ? 'thinking' : 'happy'} scale={0.78} />
+            <p className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 mt-1">EDZIA · Business Copilot</p>
+          </div>
+        )}
         {messages.map((m) => (
           <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
             <div
