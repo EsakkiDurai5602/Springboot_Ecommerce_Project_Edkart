@@ -145,7 +145,7 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
             <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
             <Stack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Delivery Addresses' }} />
-            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'Seller AI Advisor' }} />
+            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'EDZIA · Seller' }} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
           </>
         ) : role === 'ADMIN' ? (
@@ -159,7 +159,7 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
             <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
             <Stack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Delivery Addresses' }} />
-            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'Admin AI Assistant' }} />
+            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'EDZIA · Admin' }} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
           </>
         ) : (
@@ -171,7 +171,7 @@ export const AppNavigator: React.FC = () => {
             <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
             <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'My Orders' }} />
             <Stack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Delivery Addresses' }} />
-            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'AI Shopping Assistant' }} />
+            <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ title: 'EDZIA' }} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
             <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} options={{ headerShown: false }} />
             <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />

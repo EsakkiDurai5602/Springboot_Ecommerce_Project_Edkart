@@ -13,6 +13,7 @@ import {
 import { aiService } from '../../services/aiService';
 import { MarkdownMessage } from '../../components/ai/MarkdownMessage';
 import { Button } from '../../components/ui/Button';
+import { EdziaMascot } from '../../components/ai/EdziaMascot';
 import { emitLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 
 export const AdminAiAssistantPage = () => {
@@ -21,7 +22,7 @@ export const AdminAiAssistantPage = () => {
       id: 'init_admin',
       role: 'assistant',
       content:
-        'Welcome to the EdKart Admin AI Command Center. I can inspect submitted reports, review users and sellers, summarize platform sales, and execute supported moderation actions with confirmation.',
+        "Welcome back! I'm EDZIA (Admin Mode). Ask me to check submitted reports, inspect users or sellers, summarize platform sales, or handle moderation safely.",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -149,11 +150,9 @@ export const AdminAiAssistantPage = () => {
     <div className="max-w-5xl mx-auto flex flex-col h-[calc(100vh-8rem)] space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-            <Sparkles className="w-5 h-5" />
-          </div>
+          <EdziaMascot state={loading ? 'working' : 'idle'} size={42} interactive />
           <div>
-            <h1 className="text-lg font-black text-slate-900 dark:text-white">AI Admin Assistant</h1>
+            <h1 className="text-lg font-black text-slate-900 dark:text-white">EDZIA Admin Assistant</h1>
             <p className="text-xs text-slate-500">Manage reports, users, sellers &amp; platform analytics</p>
           </div>
         </div>

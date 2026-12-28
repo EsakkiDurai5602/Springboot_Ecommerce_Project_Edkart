@@ -26,7 +26,7 @@ export const SellerAiAssistantPage = () => {
     {
       id: 'init_seller',
       role: 'assistant',
-      content: `Welcome to the EdKart Merchant AI Command Center. I have direct access to your verified store inventory, sales summaries, and order records. What would you like to inspect today?`,
+      content: `Welcome back! I'm EDZIA (Seller Mode). I have direct access to your store inventory, sales summaries, discounts, and order records. What would you like to check today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);

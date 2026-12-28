@@ -31,8 +31,8 @@ export const compareProductsSchema = {
 };
 
 export const getDiscountedProductsSchema = {
-  category: z.string().max(100).optional().describe('Optional category filter'),
-  limit: z.number().int().min(1).max(30).optional().describe('Max discounted products to return'),
+  category: z.string().max(100).nullable().optional().describe('Optional category filter'),
+  limit: z.number().int().min(1).max(30).nullable().optional().describe('Max discounted products to return'),
 };
 
 export const getCartSchema = {

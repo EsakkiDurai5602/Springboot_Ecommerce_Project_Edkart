@@ -19,6 +19,7 @@ import { Image } from 'expo-image';
 import { History, Plus, Send, ShoppingCart, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { MarkdownText } from '../../components/MarkdownText';
+import { EdziaMascot } from '../../components/EdziaMascot';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
 import { aiService } from '../../services/aiService';
@@ -71,10 +72,10 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
   const roleUpper = String(user?.role || 'USER').toUpperCase();
   const initialGreeting =
     roleUpper === 'ADMIN'
-      ? `Welcome ${user?.fullName ? user.fullName.split(' ')[0] : 'Admin'}! I am EdKart's Admin AI Assistant. Ask me to list submitted reports, inspect users or sellers, check platform sales, or moderate accounts.`
+      ? `Welcome ${user?.fullName ? user.fullName.split(' ')[0] : 'Admin'}! I'm EDZIA (Admin Mode). Ask me to list submitted reports, inspect users or sellers, check platform sales, or moderate accounts.`
       : roleUpper === 'SELLER'
-      ? `Welcome ${user?.fullName ? user.fullName.split(' ')[0] : 'Seller'}! I am EdKart's Merchant AI Assistant. Ask me about your products, inventory, orders, returns, discounts, or sales summary.`
-      : `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Assistant. Ask me to search products, manage your cart or wishlist, move/copy wishlist items, apply coupons, track orders, or checkout directly.`;
+      ? `Welcome ${user?.fullName ? user.fullName.split(' ')[0] : 'Seller'}! I'm EDZIA (Seller Mode). Ask me about your products, inventory, orders, returns, discounts, or sales summary.`
+      : `Hey ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I'm EDZIA, your intelligent shopping companion. Ask me for deals, compare products, manage your cart or wishlist, apply coupons, or track orders.`;
   const initialSuggestions =
     roleUpper === 'ADMIN'
       ? [
@@ -276,8 +277,13 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
     >
       <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.topBarLeft}>
-          <Sparkles size={15} color={colors.primary} />
-          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>EdKart AI Assistant</Text>
+          <EdziaMascot state={sending ? 'searching' : 'idle'} size={34} interactive />
+          <View>
+            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '900' }}>EDZIA</Text>
+            <Text style={{ color: colors.textSubtle, fontSize: 10, fontWeight: '600' }}>
+              {sending ? 'Working on it...' : 'Tap face to switch'}
+            </Text>
+          </View>
         </View>
         <View style={styles.topBarActions}>
           <TouchableOpacity
@@ -322,7 +328,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
                 {!isUser ? (
                   <View style={styles.aiTag}>
                     <Sparkles size={12} color={colors.primary} />
-                    <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>EdKart AI</Text>
+                    <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>EDZIA</Text>
                   </View>
                 ) : null}
                 {isUser ? (
@@ -453,7 +459,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
                 No Saved Conversations
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4, textAlign: 'center', paddingHorizontal: 28 }}>
-                Start chatting with EdKart AI and your conversations will automatically appear here across web and mobile.
+                Start chatting with EDZIA and your conversations will automatically appear here across web and mobile.
               </Text>
             </View>
           ) : (

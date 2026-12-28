@@ -27,6 +27,7 @@ import { wishlistService } from '../../services/ecommerceServices';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { formatCurrency, getProductImageUrl } from '../../utils/formatters';
+import { EdziaMascot } from './EdziaMascot';
 import { emitLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { Alert } from '../ui/Alert';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -43,7 +44,7 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
     {
       id: 'welcome_1',
       role: 'assistant',
-      content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Shopping Assistant. I can help you discover products across all categories, manage your cart, apply coupons, and proceed directly to checkout. What are you looking for today?`,
+      content: `Hey ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I'm EDZIA, your intelligent shopping companion. Ask me for the best deals, compare products, manage your cart or wishlist, or track your orders.`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -76,7 +77,7 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
       {
         id: 'welcome_1',
         role: 'assistant',
-        content: `Hello ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I am EdKart's AI Shopping Assistant. I can help you discover products across all categories, manage your cart, apply coupons, and proceed directly to checkout. What are you looking for today?`,
+        content: `Hey ${user?.fullName ? user.fullName.split(' ')[0] : 'there'}! I'm EDZIA, your intelligent shopping companion. Ask me for the best deals, compare products, manage your cart or wishlist, or track your orders.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ]);
@@ -374,18 +375,16 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
         className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 sm:rounded-t-2xl cursor-move"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 flex-shrink-0">
-            <Sparkles className="w-5 h-5 animate-pulse" />
-          </div>
+          <EdziaMascot state={loading ? 'searching' : 'idle'} size={40} interactive />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">EdKart AI Assistant</h3>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">EDZIA</h3>
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
                 Online
               </span>
               <Move className="w-3.5 h-3.5 text-slate-400 hidden sm:inline" />
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Smart Shopping Assistant · Drag to move</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Your Shopping Companion · Click face to switch</p>
           </div>
         </div>
 

@@ -27,7 +27,7 @@ export const SellerLayout = () => {
 
   const navLinks = [
     { to: '/seller/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/seller/ai-assistant', label: 'AI Merchant Assistant', icon: Sparkles, badge: 'AI' },
+    { to: '/seller/ai-assistant', label: 'EDZIA Seller', icon: Sparkles, badge: 'AI' },
     { to: '/seller/products', label: 'My Products', icon: Package },
     { to: '/seller/discounts', label: 'Discounts & Promos', icon: Tag },
     { to: '/seller/inventory', label: 'Inventory & Stock', icon: Layers },

@@ -74,32 +74,73 @@ class ProductRetrievalService:
             self._cache_ts = time.monotonic()
             return products
 
+    @staticmethod
+    def _effective_discount_pct(p: Dict[str, Any]) -> float:
+        raw = p.get("discountPercent")
+        try:
+            pct = float(raw) if raw is not None else 0.0
+        except (TypeError, ValueError):
+            pct = 0.0
+        if pct > 0:
+            return pct
+        try:
+            orig = float(p.get("originalPrice") or 0.0)
+            sell = float(p.get("price") or 0.0)
+            if orig > 0 and 0 < sell < orig:
+                return round(((orig - sell) / orig) * 100.0, 2)
+        except (TypeError, ValueError):
+            pass
+        return 0.0
+
+    @classmethod
+    def _deal_rank_score(cls, p: Dict[str, Any]) -> Tuple[int, float]:
+        in_stock = 1 if int(p.get("stock") or 0) > 0 else 0
+        disc = cls._effective_discount_pct(p)
+        rating = float(p.get("rating") or p.get("ratings") or 0.0)
+        reviews = min(int(p.get("numOfReviews") or 0), 500) / 500.0
+        # Weighted score: discount + rating + review confidence
+        score = (disc * 0.6) + (rating * 8.0) + (reviews * 6.0)
+        return (in_stock, round(score, 4))
+
     async def retrieve_discounted_products(
         self,
         categories: Optional[List[str]] = None,
         limit: int = 6,
     ) -> Tuple[List[Dict[str, Any]], List[str]]:
+        norm_cats = {str(c).strip().lower() for c in (categories or []) if c and str(c).strip()}
         if mcp_client.is_enabled():
-            cat = categories[0] if categories and len(categories) == 1 else None
-            res = await mcp_client.call_tool(
-                "get_discounted_products",
-                {"category": cat, "limit": limit},
-            )
-            products = res.get("products") or []
-            if categories and len(categories) > 1:
-                products = [p for p in products if str(p.get("category") or "").strip() in categories]
-            facets_res = await mcp_client.call_tool("get_product_categories", {})
-            cats = facets_res.get("categories") or []
-            return products[:limit], cats
+            try:
+                single_cat = categories[0].strip() if categories and len(categories) == 1 else None
+                tool_args: Dict[str, Any] = {"limit": 30 if len(norm_cats) > 1 else min(max(limit, 1), 30)}
+                if single_cat:
+                    tool_args["category"] = single_cat
+                res = await mcp_client.call_tool("get_discounted_products", tool_args)
+                products = list(res.get("products") or [])
+                if len(norm_cats) > 1:
+                    products = [
+                        p for p in products
+                        if str(p.get("category") or "").strip().lower() in norm_cats
+                    ]
+                products = [p for p in products if self._effective_discount_pct(p) > 0.0]
+                products.sort(key=self._deal_rank_score, reverse=True)
+                try:
+                    facets_res = await mcp_client.call_tool("get_product_categories", {})
+                    cats = facets_res.get("categories") or []
+                except Exception:
+                    cats = sorted({str(p.get("category")).strip() for p in products if p.get("category")})
+                return products[:limit], cats
+            except Exception:
+                # Fall through cleanly to direct backend catalog retrieval
+                pass
 
         catalog = await self.get_catalog()
         cats = sorted({str(p.get("category")).strip() for p in catalog if p.get("category")})
         discounted = [
             p for p in catalog
-            if float(p.get("discountPercent") or 0.0) > 0.0
-            and (not categories or str(p.get("category") or "").strip() in categories)
+            if self._effective_discount_pct(p) > 0.0
+            and (not norm_cats or str(p.get("category") or "").strip().lower() in norm_cats)
         ]
-        discounted.sort(key=lambda p: float(p.get("discountPercent") or 0.0), reverse=True)
+        discounted.sort(key=self._deal_rank_score, reverse=True)
         return discounted[:limit], cats
 
     async def retrieve_products(
