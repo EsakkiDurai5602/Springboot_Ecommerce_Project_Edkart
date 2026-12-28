@@ -145,7 +145,7 @@ export const AddressesPage = () => {
   if (!isAuthenticated) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <MapPin className="w-12 h-12 mx-auto text-indigo-600 dark:text-indigo-400" />
+        <MapPin className="w-12 h-12 mx-auto text-brand-600 dark:text-cyan-400" />
         <h2 className="text-2xl font-black text-slate-900 dark:text-white">Sign In to Manage Addresses</h2>
         <p className="text-xs text-slate-500">Save multiple delivery locations for faster express checkout.</p>
         <Link to="/login">
@@ -159,7 +159,7 @@ export const AddressesPage = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <Link to="/shop" className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline mb-2">
+          <Link to="/shop" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 dark:text-cyan-400 hover:underline mb-2">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Shopping</span>
           </Link>
@@ -182,7 +182,7 @@ export const AddressesPage = () => {
       {showForm && (
         <form
           onSubmit={handleSave}
-          className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/60 shadow-fintech space-y-5 animate-fade-in"
+          className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-brand-200 dark:border-brand-900/60 shadow-fintech space-y-5 animate-fade-in"
         >
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
@@ -205,7 +205,7 @@ export const AddressesPage = () => {
                 onClick={() => setFormData({ ...formData, label: tag })}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                   formData.label === tag
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
                     : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`}
               >
@@ -271,7 +271,7 @@ export const AddressesPage = () => {
               type="checkbox"
               checked={formData.default}
               onChange={(e) => setFormData({ ...formData, default: e.target.checked })}
-              className="rounded text-indigo-600 focus:ring-indigo-500"
+              className="rounded text-brand-600 focus:ring-brand-500"
             />
             <span>Make this my default delivery address</span>
           </label>
@@ -295,7 +295,7 @@ export const AddressesPage = () => {
         </div>
       ) : addresses.length === 0 ? (
         <div className="p-12 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-4">
-          <MapPin className="w-10 h-10 mx-auto text-indigo-500" />
+          <MapPin className="w-10 h-10 mx-auto text-brand-500" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">No saved addresses yet</h3>
           <p className="text-xs text-slate-500">Add your home or office address for one-click Razorpay checkout.</p>
           <Button variant="primary" leftIcon={<Plus className="w-4 h-4" />} onClick={handleOpenNew}>
@@ -311,13 +311,13 @@ export const AddressesPage = () => {
                 key={addr.id}
                 className={`p-6 rounded-3xl border-2 bg-white dark:bg-slate-900 transition-all flex flex-col justify-between gap-4 ${
                   addr.default
-                    ? 'border-indigo-600 dark:border-indigo-500 shadow-fintech'
+                    ? 'border-brand-600 dark:border-brand-500 shadow-fintech'
                     : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-cyan-300">
                       <Icon className="w-3.5 h-3.5" />
                       {addr.label}
                     </span>
@@ -344,7 +344,7 @@ export const AddressesPage = () => {
                     <button
                       type="button"
                       onClick={() => handleEdit(addr)}
-                      className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                      className="inline-flex items-center gap-1 font-bold text-brand-600 dark:text-cyan-400 hover:underline"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span>Edit</span>

@@ -180,7 +180,7 @@ export const AdminAiAssistantPage = () => {
             <div
               className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
                 msg.role === 'user'
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-brand-600 text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
               }`}
             >
@@ -190,7 +190,7 @@ export const AdminAiAssistantPage = () => {
                 <p className="whitespace-pre-wrap">{msg.content}</p>
               )}
               {msg.timestamp && (
-                <p className={`text-[10px] mt-1 ${msg.role === 'user' ? 'text-indigo-200' : 'text-slate-400'}`}>
+                <p className={`text-[10px] mt-1 ${msg.role === 'user' ? 'text-brand-200' : 'text-slate-400'}`}>
                   {msg.timestamp}
                 </p>
               )}

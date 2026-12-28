@@ -37,7 +37,7 @@ export const SellerStorePage = () => {
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center text-indigo-600 flex-shrink-0">
+          <div className="w-14 h-14 rounded-2xl bg-brand-50 dark:bg-brand-950 flex items-center justify-center text-brand-600 flex-shrink-0">
             <Store className="w-7 h-7" />
           </div>
           <div>
@@ -74,7 +74,7 @@ export const SellerStorePage = () => {
           <Link
             key={p.id}
             to={`/product/${p.id}`}
-            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden hover:border-indigo-400 transition-colors"
+            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden hover:border-cyan-400 transition-colors"
           >
             <img
               src={getProductImageUrl(p)}
@@ -83,7 +83,7 @@ export const SellerStorePage = () => {
               className="w-full h-44 object-cover bg-slate-100 dark:bg-slate-800"
             />
             <div className="p-3 space-y-1">
-              <p className="text-[10px] font-bold uppercase text-indigo-600">{p.category}</p>
+              <p className="text-[10px] font-bold uppercase text-brand-600">{p.category}</p>
               <h3 className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2">{p.name}</h3>
               <p className="text-sm font-black text-slate-900 dark:text-white">{formatCurrency(p.price)}</p>
             </div>

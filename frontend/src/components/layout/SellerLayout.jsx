@@ -43,7 +43,7 @@ export const SellerLayout = () => {
             <img
               src="/assets/edkart-logo.png"
               alt="EdKart"
-              className="w-10 h-10 rounded-2xl object-cover shadow-md shadow-indigo-500/20 flex-shrink-0"
+              className="w-10 h-10 rounded-2xl object-cover shadow-md shadow-brand-500/20 flex-shrink-0"
             />
             <div className="min-w-0">
               <h2 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white truncate">
@@ -63,7 +63,7 @@ export const SellerLayout = () => {
                   className={({ isActive }) =>
                     `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       isActive
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold'
+                        ? 'bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-cyan-400 font-bold'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
                     }`
                   }
@@ -121,7 +121,7 @@ export const SellerLayout = () => {
               aria-label="Toggle Day or Night Mode"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-xs font-bold"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-brand-600" />}
               <span className="hidden sm:inline">{theme === 'dark' ? 'Day' : 'Night'}</span>
             </button>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">

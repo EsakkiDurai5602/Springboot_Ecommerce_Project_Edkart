@@ -12,7 +12,7 @@ export const SignedOutPage = () => {
           <img
             src="/assets/edkart-logo.png"
             alt="EdKart"
-            className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-indigo-500/25"
+            className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-brand-500/25"
           />
 
           <div className="space-y-2">
@@ -52,7 +52,7 @@ export const SignedOutPage = () => {
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
             <Link
               to="/shop"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 dark:text-cyan-400 hover:underline"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span>Browse Storefront Catalog as Guest</span>

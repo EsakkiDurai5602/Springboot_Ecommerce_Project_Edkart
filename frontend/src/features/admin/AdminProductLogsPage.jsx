@@ -260,7 +260,7 @@ export const AdminProductLogsPage = () => {
         </Card>
 
         <Card variant="default" className="p-4 flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+          <div className="p-3 rounded-2xl bg-violet-500/10 text-violet-600 dark:text-purple-400">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>

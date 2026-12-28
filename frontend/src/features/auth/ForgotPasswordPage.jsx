@@ -116,7 +116,7 @@ export const ForgotPasswordPage = () => {
             <img
               src="/assets/edkart-logo.png"
               alt="EdKart"
-              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-indigo-500/25"
+              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-brand-500/25"
             />
             <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Reset Password
@@ -208,7 +208,7 @@ export const ForgotPasswordPage = () => {
                   type="button"
                   disabled={cooldown > 0 || isLoading}
                   onClick={() => handleSendResetOtp()}
-                  className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 font-bold text-brand-600 dark:text-cyan-400 disabled:opacity-50"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}</span>
@@ -253,7 +253,7 @@ export const ForgotPasswordPage = () => {
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 dark:text-cyan-400 hover:underline"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Sign In</span>

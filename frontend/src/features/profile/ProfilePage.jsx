@@ -66,17 +66,17 @@ export const ProfilePage = () => {
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Link
           to="/orders"
-          className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+          className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-brand-700 transition-colors"
         >
           <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
-            <Package className="w-4 h-4 text-indigo-600" />
+            <Package className="w-4 h-4 text-brand-600" />
             My Orders
           </span>
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </Link>
         <Link
           to="/wishlist"
-          className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+          className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-brand-700 transition-colors"
         >
           <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
             <Heart className="w-4 h-4 text-rose-500" />
@@ -87,7 +87,7 @@ export const ProfilePage = () => {
         {(user?.role === 'SELLER' || user?.role === 'ADMIN') && (
           <Link
             to="/seller/dashboard"
-            className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+            className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-brand-700 transition-colors"
           >
             <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
               <Store className="w-4 h-4 text-amber-500" />
@@ -99,10 +99,10 @@ export const ProfilePage = () => {
         {user?.role === 'ADMIN' && (
           <Link
             to="/admin/dashboard"
-            className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+            className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-brand-700 transition-colors"
           >
             <span className="flex items-center gap-3 text-sm font-bold text-slate-900 dark:text-white">
-              <Shield className="w-4 h-4 text-indigo-600" />
+              <Shield className="w-4 h-4 text-brand-600" />
               Admin Dashboard
             </span>
             <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -112,7 +112,7 @@ export const ProfilePage = () => {
 
       <section className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3 mb-5">
-          <UserRound className="w-5 h-5 text-indigo-600" />
+          <UserRound className="w-5 h-5 text-brand-600" />
           <h2 className="font-bold text-slate-900 dark:text-white">Account details</h2>
         </div>
         <dl className="grid gap-4 sm:grid-cols-2 text-sm">
@@ -125,7 +125,7 @@ export const ProfilePage = () => {
 
       <section className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center gap-3">
-          <KeyRound className="w-5 h-5 text-indigo-600" />
+          <KeyRound className="w-5 h-5 text-brand-600" />
           <div>
             <h2 className="font-bold text-slate-900 dark:text-white">Change password</h2>
             <p className="text-xs text-slate-500">We will send a one-time verification code to {user?.email}.</p>

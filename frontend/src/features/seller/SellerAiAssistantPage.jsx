@@ -193,7 +193,7 @@ export const SellerAiAssistantPage = () => {
             onClick={toggleHistory}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
               showHistory
-                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                ? 'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-cyan-300'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
             title="View Chat History"
@@ -203,7 +203,7 @@ export const SellerAiAssistantPage = () => {
           </button>
           <button
             onClick={handleNewChat}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-brand-600 dark:text-cyan-400 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/60 transition-colors"
             title="New Chat"
           >
             <Plus className="w-4 h-4" />
@@ -235,7 +235,7 @@ export const SellerAiAssistantPage = () => {
                   onClick={() => handleLoadConversation(cid)}
                   className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                     isActive
-                      ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/50'
+                      ? 'border-cyan-400 bg-brand-50 dark:bg-brand-950/50'
                       : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -278,7 +278,7 @@ export const SellerAiAssistantPage = () => {
             <div
               className={`max-w-[85%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
                 m.role === 'user'
-                  ? 'bg-indigo-600 text-white rounded-br-xs'
+                  ? 'bg-brand-600 text-white rounded-br-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-xs'
               }`}
             >
@@ -292,7 +292,7 @@ export const SellerAiAssistantPage = () => {
               {m.data?.analytics && (
                 <div className="mt-4 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="font-bold text-xs text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="font-bold text-xs text-brand-600 dark:text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
                       <TrendingUp className="w-4 h-4" /> Verified Financial Breakdown
                     </span>
                     <span className="text-[11px] text-slate-400 font-semibold">{m.data.analytics.period}</span>
@@ -351,9 +351,9 @@ export const SellerAiAssistantPage = () => {
 
         {loading && (
           <div className="flex items-center gap-2 p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 w-fit">
-            <div className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></div>
-            <div className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse delay-150"></div>
-            <div className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse delay-300"></div>
+            <div className="w-2 h-2 rounded-full bg-brand-600 animate-pulse"></div>
+            <div className="w-2 h-2 rounded-full bg-brand-600 animate-pulse delay-150"></div>
+            <div className="w-2 h-2 rounded-full bg-brand-600 animate-pulse delay-300"></div>
             <span className="text-xs text-slate-500 ml-1">Executing authorized seller tools...</span>
           </div>
         )}
@@ -369,7 +369,7 @@ export const SellerAiAssistantPage = () => {
               key={idx}
               onClick={() => handleSend(s)}
               disabled={loading}
-              className="px-3 py-1.5 rounded-full whitespace-nowrap bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+              className="px-3 py-1.5 rounded-full whitespace-nowrap bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-cyan-400 transition-colors"
             >
               {s}
             </button>
@@ -392,12 +392,12 @@ export const SellerAiAssistantPage = () => {
             onChange={(e) => setInputText(e.target.value)}
             placeholder="Ask about your inventory, sales revenue, or order fulfillment..."
             disabled={loading}
-            className="flex-1 px-4 py-2.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 px-4 py-2.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
           <button
             type="submit"
             disabled={!inputText.trim() || loading}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-xl bg-brand-600 text-white font-semibold text-xs hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
           >
             <Send className="w-4 h-4" />
             <span>Send</span>

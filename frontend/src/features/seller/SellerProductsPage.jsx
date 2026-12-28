@@ -367,7 +367,7 @@ export const SellerProductsPage = () => {
                   className="w-16 h-16 rounded-xl object-cover bg-slate-100 flex-shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-cyan-400">
                     {prod.category}
                   </span>
                   <h3 className="font-bold text-xs text-slate-900 dark:text-white truncate">{prod.name}</h3>
@@ -381,13 +381,13 @@ export const SellerProductsPage = () => {
               <div className="flex items-center justify-between text-xs pt-3 border-t border-slate-100 dark:border-slate-800 gap-2">
                 <span className="text-slate-400 font-semibold">Stock: {prod.stock} units</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                  <Images className="w-3.5 h-3.5 text-indigo-500" />
+                  <Images className="w-3.5 h-3.5 text-brand-500" />
                   {prod.images?.length || 0} photos
                 </span>
                 <button
                   type="button"
                   onClick={() => openEditForm(prod)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-bold text-[11px] hover:bg-indigo-100"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-cyan-300 font-bold text-[11px] hover:bg-brand-100"
                 >
                   <Edit2 className="w-3 h-3" />
                   <span>Edit</span>

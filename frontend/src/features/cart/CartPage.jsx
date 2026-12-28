@@ -184,7 +184,7 @@ export const CartPage = () => {
             </div>
             <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
               <div
-                className="bg-indigo-600 h-full transition-all duration-300"
+                className="bg-brand-600 h-full transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -207,7 +207,7 @@ export const CartPage = () => {
                     checked={isSelected}
                     onChange={() => toggleItemSelection(item.productId)}
                     aria-label={`Select ${item.name}`}
-                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0"
+                    className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer flex-shrink-0"
                   />
 
                   <Link to={`/product/${item.productId}`} className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 flex-shrink-0">

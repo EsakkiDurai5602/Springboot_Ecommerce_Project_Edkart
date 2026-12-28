@@ -81,7 +81,7 @@ export const AdminReportsPage = () => {
                   <p className="font-black text-sm">Report #{r.id} • {r.targetType === 'SELLER' ? `Against Seller: ${r.reportedSellerName}` : `Against User: ${r.reportedUserName}`}</p>
                   <p className="text-xs text-slate-500">By {r.reporterName} ({r.reporterRole}) • {formatDateTime(r.createdAt)} • Reason: <strong>{r.reasonCode}</strong></p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">{r.status}</span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-brand-100 text-brand-700">{r.status}</span>
               </div>
               {r.description && <p className="text-xs text-slate-700 dark:text-slate-300">{r.description}</p>}
               {r.adminNote && <p className="text-[11px] text-slate-500 italic">Admin note: {r.adminNote}</p>}

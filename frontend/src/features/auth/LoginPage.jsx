@@ -49,21 +49,24 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="max-w-md w-full mx-auto px-4 py-14 sm:py-16">
-      <Card variant="elevated" className="border-slate-200/80 dark:border-slate-800 shadow-fintech-lg">
+    <div className="relative overflow-hidden py-14 sm:py-16 px-4">
+      <div className="pointer-events-none absolute top-0 left-1/4 w-72 h-72 rounded-full bg-blue-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-0 right-1/4 w-72 h-72 rounded-full bg-violet-500/15 blur-3xl" />
+      <div className="relative max-w-md w-full mx-auto">
+      <Card variant="elevated" className="border-slate-200/80 dark:border-sky-500/20 shadow-fintech-lg backdrop-blur-sm">
         <CardBody className="p-7 sm:p-8 space-y-6">
           {/* Header */}
           <div className="text-center space-y-2">
             <img
               src="/assets/edkart-logo.png"
               alt="EdKart"
-              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-indigo-500/25"
+              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-brand-500/25 ring-2 ring-sky-400/25"
             />
             <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Sign In to EdKart
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Access your verified account, saved addresses, and AI shopping assistant
+              Access your verified account, saved addresses, and EDZIA assistant
             </p>
           </div>
 
@@ -101,7 +104,7 @@ export const LoginPage = () => {
               <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
-                  className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="text-[11px] font-bold text-brand-600 dark:text-cyan-400 hover:underline"
                 >
                   Forgot Password?
                 </Link>
@@ -129,13 +132,14 @@ export const LoginPage = () => {
 
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Don't have an account yet?{' '}
-              <Link to="/register" className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">
+              <Link to="/register" className="text-brand-600 dark:text-cyan-400 font-bold hover:underline">
                 Create Account with Email OTP
               </Link>
             </p>
           </div>
         </CardBody>
       </Card>
+      </div>
     </div>
   );
 };

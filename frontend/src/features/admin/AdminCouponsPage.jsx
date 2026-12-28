@@ -225,7 +225,7 @@ export const AdminCouponsPage = () => {
           {coupons.map((c) => (
             <div key={c.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 font-mono font-black text-sm text-indigo-600 dark:text-indigo-400">
+                <span className="inline-flex items-center gap-1.5 font-mono font-black text-sm text-brand-600 dark:text-cyan-400">
                   <Tag className="w-4 h-4" />
                   {c.code}
                 </span>

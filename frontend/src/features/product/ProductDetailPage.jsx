@@ -448,7 +448,7 @@ export const ProductDetailPage = () => {
             <div className="flex flex-wrap items-center gap-2 pt-2">
               {(product.sellerId || product.seller) && (
                 <Link to={product.sellerId ? `/seller-store/${product.sellerId}` : `/shop?keyword=${encodeURIComponent(product.seller)}`}>
-                  <Button size="xs" variant="outline" leftIcon={<Store className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}>
+                  <Button size="xs" variant="outline" leftIcon={<Store className="w-3.5 h-3.5 text-brand-600 dark:text-cyan-400" />}>
                     View Seller Details
                   </Button>
                 </Link>

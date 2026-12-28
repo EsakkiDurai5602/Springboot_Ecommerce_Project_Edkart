@@ -167,7 +167,7 @@ export const ProductImageManager = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-            <ImageIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <ImageIcon className="w-4 h-4 text-brand-600 dark:text-cyan-400" />
             <span>Product Images (Minimum {MIN_IMAGES}, Maximum {MAX_IMAGES})</span>
           </h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -195,7 +195,7 @@ export const ProductImageManager = ({
         onDrop={handleDrop}
         className={`rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
           dragActive
-            ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40'
+            ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40'
             : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900'
         }`}
       >
@@ -210,7 +210,7 @@ export const ProductImageManager = ({
         />
 
         <div className="flex flex-col items-center gap-2">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-cyan-400 flex items-center justify-center">
             <Upload className="w-5 h-5" />
           </div>
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -234,7 +234,7 @@ export const ProductImageManager = ({
         {uploading && (
           <div className="mt-3 max-w-xs mx-auto w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
             <div
-              className="bg-indigo-600 h-full transition-all duration-200"
+              className="bg-brand-600 h-full transition-all duration-200"
               style={{ width: `${Math.max(15, uploadProgress)}%` }}
             />
           </div>
@@ -258,7 +258,7 @@ export const ProductImageManager = ({
             placeholder="Paste external image link (https://...)"
             aria-label="Add image URL"
             disabled={images.length >= MAX_IMAGES}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
         <Button
@@ -291,7 +291,7 @@ export const ProductImageManager = ({
                 key={`${url}-${idx}`}
                 className={`rounded-xl border p-2 bg-white dark:bg-slate-900 space-y-2 relative ${
                   isPrimary
-                    ? 'border-indigo-500 ring-2 ring-indigo-500/20'
+                    ? 'border-brand-500 ring-2 ring-brand-500/20'
                     : 'border-slate-200 dark:border-slate-700'
                 }`}
               >
@@ -325,7 +325,7 @@ export const ProductImageManager = ({
                   </button>
 
                   {isPrimary && (
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-black uppercase">
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-brand-600 text-white text-[9px] font-black uppercase">
                       Primary
                     </span>
                   )}
@@ -357,7 +357,7 @@ export const ProductImageManager = ({
                     <button
                       type="button"
                       onClick={() => handleSetPrimary(idx)}
-                      className="flex-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center justify-center gap-0.5"
+                      className="flex-1 text-[10px] font-bold text-brand-600 dark:text-cyan-400 hover:underline flex items-center justify-center gap-0.5"
                       title="Make primary photo"
                     >
                       <Star className="w-3 h-3" />

@@ -9,7 +9,7 @@ export const SellerRoute = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-slate-100 dark:bg-slate-950 space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600 animate-bounce flex items-center justify-center text-white font-black text-lg">
+        <div className="w-12 h-12 rounded-2xl bg-brand-600 animate-bounce flex items-center justify-center text-white font-black text-lg">
           SELLER
         </div>
         <p className="text-sm font-semibold text-slate-500 animate-pulse">

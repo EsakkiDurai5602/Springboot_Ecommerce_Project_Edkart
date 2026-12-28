@@ -13,7 +13,7 @@ export const Card = ({
     elevated: 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-fintech',
     glass: 'glass-panel text-slate-900 dark:text-white',
     navy: 'bg-fintech-navy text-white border border-slate-800 shadow-xl',
-    gradient: 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white border border-slate-700/50 shadow-xl',
+    gradient: 'bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white border border-slate-700/50 shadow-xl',
   };
 
   return (

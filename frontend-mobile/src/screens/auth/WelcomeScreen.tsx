@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShieldCheck, Sparkles, RefreshCw } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../../components/Button';
@@ -8,11 +9,12 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 
 export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, { paddingTop: Math.max(insets.top, 20) + 12 }]}
     >
       <View style={styles.topRow}>
         <Text style={[styles.brandText, { color: colors.primary }]}>EdKart</Text>
@@ -51,7 +53,7 @@ export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
             <Sparkles size={18} color={colors.primary} />
           </View>
           <View style={styles.featureCopy}>
-            <Text style={[styles.featureTitle, { color: colors.text }]}>AI Shopping Assistant</Text>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>EDZIA Shopping Companion</Text>
             <Text style={[styles.featureDesc, { color: colors.textSubtle }]}>
               Discover deals, move wishlist items, apply coupons, and checkout faster.
             </Text>
@@ -77,12 +79,14 @@ export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
           onPress={() => navigation.navigate('Login')}
           size="lg"
           variant="primary"
+          fullWidth
         />
         <Button
           title="Create Account"
           onPress={() => navigation.navigate('Register')}
           size="lg"
           variant="outline"
+          fullWidth
         />
       </View>
     </ScrollView>

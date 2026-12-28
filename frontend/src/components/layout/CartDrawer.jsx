@@ -84,7 +84,7 @@ export const CartDrawer = () => {
                   type="checkbox"
                   checked={allSelected}
                   onChange={(e) => selectAllItems(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
+                  className="rounded text-brand-600 focus:ring-brand-500"
                 />
                 <span>Select all ({selectedItemCount} selected)</span>
               </label>
@@ -105,7 +105,7 @@ export const CartDrawer = () => {
               </div>
               <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="bg-indigo-600 h-full transition-all duration-300"
+                  className="bg-brand-600 h-full transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -122,7 +122,7 @@ export const CartDrawer = () => {
                       checked={isSelected}
                       onChange={() => toggleItemSelection(item.productId)}
                       aria-label={`Select ${item.name}`}
-                      className="rounded text-indigo-600 focus:ring-indigo-500 flex-shrink-0"
+                      className="rounded text-brand-600 focus:ring-brand-500 flex-shrink-0"
                     />
                     <img
                       src={getProductImageUrl(item)}

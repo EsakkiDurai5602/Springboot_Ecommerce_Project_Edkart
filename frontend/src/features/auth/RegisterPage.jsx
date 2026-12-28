@@ -115,7 +115,7 @@ export const RegisterPage = () => {
             <img
               src="/assets/edkart-logo.png"
               alt="EdKart"
-              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-indigo-500/25"
+              className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg shadow-brand-500/25"
             />
             <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               {step === 1 ? 'Create Verified Account' : 'Verify Your Email'}
@@ -139,7 +139,7 @@ export const RegisterPage = () => {
                   onClick={() => setAccountRole('USER')}
                   className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
                     accountRole === 'USER'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                      ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-cyan-400 shadow-sm'
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
@@ -151,7 +151,7 @@ export const RegisterPage = () => {
                   onClick={() => setAccountRole('SELLER')}
                   className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
                     accountRole === 'SELLER'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                      ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-cyan-400 shadow-sm'
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
@@ -262,7 +262,7 @@ export const RegisterPage = () => {
                   type="button"
                   disabled={cooldown > 0 || isLoading}
                   onClick={() => handleSendOtp()}
-                  className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 font-bold text-brand-600 dark:text-cyan-400 disabled:opacity-50"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}</span>
@@ -278,7 +278,7 @@ export const RegisterPage = () => {
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Already have an account?{' '}
-              <Link to="/login" className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">
+              <Link to="/login" className="text-brand-600 dark:text-cyan-400 font-bold hover:underline">
                 Sign In
               </Link>
             </p>

@@ -590,7 +590,7 @@ export const AiAssistantDrawer = ({ isOpen, onClose }) => {
               {/* Render After-Sales (Cancellation / Return) Status Card if Returned */}
               {Array.isArray(msg.data?.after_sales_cases) && msg.data.after_sales_cases.length > 0 && (
                 <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                  <span className="text-[11px] font-semibold text-brand-700 dark:text-cyan-300">
                     Request submitted ({msg.data.after_sales_cases[0]?.caseType || 'AFTER_SALES'})
                   </span>
                   <Link

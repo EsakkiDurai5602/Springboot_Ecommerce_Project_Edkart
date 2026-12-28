@@ -103,7 +103,7 @@ export const OrdersPage = () => {
   if (!isAuthenticated) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <Package className="w-12 h-12 mx-auto text-indigo-600 dark:text-indigo-400" />
+        <Package className="w-12 h-12 mx-auto text-brand-600 dark:text-cyan-400" />
         <h2 className="text-2xl font-black text-slate-900 dark:text-white">Sign In to View Your Orders</h2>
         <p className="text-xs text-slate-500">Track delivery status, view invoices, and manage your past purchases.</p>
         <Link to="/login">
@@ -294,7 +294,7 @@ export const OrdersPage = () => {
                           </span>
                           {item.fulfillmentStatus === 'PROCESSING' && (
                             <button
-                              className="text-[10px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                              className="text-[10px] font-semibold text-brand-600 hover:underline dark:text-cyan-400"
                               onClick={() => {
                                 setActionError('');
                                 setRequestDraft({ orderNo: ord.orderNumber, orderItemId: item.id, quantity: item.quantity, caseType: 'CANCELLATION', reasonCode: 'CHANGED_MIND', customerNote: '' });
@@ -305,7 +305,7 @@ export const OrdersPage = () => {
                           )}
                           {item.fulfillmentStatus === 'DELIVERED' && (
                             <button
-                              className="text-[10px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                              className="text-[10px] font-semibold text-brand-600 hover:underline dark:text-cyan-400"
                               onClick={() => {
                                 setActionError('');
                                 setRequestDraft({ orderNo: ord.orderNumber, orderItemId: item.id, quantity: item.quantity, caseType: 'RETURN', reasonCode: 'OTHER', customerNote: '' });

@@ -132,7 +132,7 @@ export const SellerInventoryPage = () => {
                       <button
                         onClick={() => handleUpdateCost(p.id)}
                         disabled={costUpdatingId === p.id}
-                        className="px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold disabled:opacity-50"
+                        className="px-2 py-1.5 rounded-lg bg-brand-600 text-white text-[10px] font-semibold disabled:opacity-50"
                       >
                         {costUpdatingId === p.id ? 'Saving' : 'Save'}
                       </button>
@@ -158,14 +158,14 @@ export const SellerInventoryPage = () => {
                       onChange={(e) =>
                         setStockInputs({ ...stockInputs, [p.id]: Number(e.target.value) })
                       }
-                      className="w-24 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-24 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
                     />
                   </td>
                   <td className="p-4 text-right">
                     <button
                       onClick={() => handleUpdateStock(p.id)}
                       disabled={updatingId === p.id}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 ml-auto"
+                      className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 ml-auto"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{updatingId === p.id ? 'Saving...' : 'Apply'}</span>

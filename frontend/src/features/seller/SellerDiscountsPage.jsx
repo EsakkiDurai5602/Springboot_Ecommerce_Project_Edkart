@@ -265,7 +265,7 @@ export const SellerDiscountsPage = () => {
                   type="checkbox"
                   checked={form.active}
                   onChange={(e) => setForm({ ...form, active: e.target.checked })}
-                  className="rounded text-indigo-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Promotion Enabled</span>
               </label>
@@ -288,7 +288,7 @@ export const SellerDiscountsPage = () => {
                         key={p.id}
                         className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer ${
                           checked
-                            ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30'
+                            ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30'
                             : 'border-slate-200 dark:border-slate-800'
                         }`}
                       >
@@ -296,7 +296,7 @@ export const SellerDiscountsPage = () => {
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleProductSelection(p.id)}
-                          className="rounded text-indigo-600"
+                          className="rounded text-brand-600"
                         />
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold text-slate-900 dark:text-white truncate">{p.name}</p>
@@ -328,7 +328,7 @@ export const SellerDiscountsPage = () => {
             onClick={() => setStatusFilter(st)}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
               statusFilter === st
-                ? 'bg-indigo-600 text-white border-indigo-600'
+                ? 'bg-brand-600 text-white border-brand-600'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
             }`}
           >
@@ -355,7 +355,7 @@ export const SellerDiscountsPage = () => {
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">{d.name}</h3>
                     <Badge variant={statusBadgeVariant(d.status)} size="sm">{d.status}</Badge>
                   </div>
-                  <p className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">{d.productName}</p>
+                  <p className="text-xs text-brand-600 dark:text-cyan-400 font-semibold mt-0.5">{d.productName}</p>
                 </div>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-black">
                   {d.discountType === 'PERCENTAGE' ? <Percent className="w-3.5 h-3.5" /> : <IndianRupee className="w-3.5 h-3.5" />}

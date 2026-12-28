@@ -59,7 +59,7 @@ export const SellerDashboardPage = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center p-20">
-        <div className="w-10 h-10 rounded-2xl bg-indigo-600 animate-bounce flex items-center justify-center text-white font-black text-sm">
+        <div className="w-10 h-10 rounded-2xl bg-brand-600 animate-bounce flex items-center justify-center text-white font-black text-sm">
           SP
         </div>
       </div>
@@ -81,20 +81,20 @@ export const SellerDashboardPage = () => {
       {/* Welcome Banner with AI Assistant Callout */}
       <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#050B18] via-[#0B1E3D] to-brand-700 border border-sky-400/20 text-white shadow-xl">
         <div className="relative z-10 max-w-2xl space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/30 text-brand-200 border border-cyan-400/30">
             <Sparkles className="w-3.5 h-3.5" />
             <span>AI Merchant Operations Active</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             Welcome to your Merchant Command Center
           </h1>
-          <p className="text-xs sm:text-sm text-indigo-200 leading-relaxed">
+          <p className="text-xs sm:text-sm text-brand-200 leading-relaxed">
             Manage your product inventory, monitor live customer sales, and use our isolated RAG AI Assistant to automate inventory updates and demand forecasts.
           </p>
           <div className="pt-2">
             <Link to="/seller/ai-assistant">
-              <Button variant="primary" size="md" className="bg-white text-indigo-950 hover:bg-indigo-50 font-bold">
-                <Sparkles className="w-4 h-4 mr-1.5 text-indigo-600" />
+              <Button variant="primary" size="md" className="bg-white text-brand-950 hover:bg-brand-50 font-bold">
+                <Sparkles className="w-4 h-4 mr-1.5 text-brand-600" />
                 Launch AI Assistant
               </Button>
             </Link>
@@ -144,7 +144,7 @@ export const SellerDashboardPage = () => {
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Orders Received</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-950 dark:text-cyan-400 flex items-center justify-center">
               <ShoppingBag className="w-4 h-4" />
             </div>
           </div>
@@ -157,7 +157,7 @@ export const SellerDashboardPage = () => {
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Catalog Items</span>
-            <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950 dark:text-purple-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-purple-100 text-violet-600 dark:bg-purple-950 dark:text-purple-400 flex items-center justify-center">
               <Package className="w-4 h-4" />
             </div>
           </div>
@@ -190,7 +190,7 @@ export const SellerDashboardPage = () => {
               <AlertTriangle className="w-4 h-4 text-amber-500" />
               <h3 className="font-bold text-sm text-slate-900 dark:text-white">Critical Stock Attention</h3>
             </div>
-            <Link to="/seller/inventory" className="text-xs font-semibold text-indigo-600 hover:underline">
+            <Link to="/seller/inventory" className="text-xs font-semibold text-brand-600 hover:underline">
               View All
             </Link>
           </div>
@@ -218,10 +218,10 @@ export const SellerDashboardPage = () => {
         <div className="lg:col-span-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-indigo-600" />
+              <ShoppingBag className="w-4 h-4 text-brand-600" />
               <h3 className="font-bold text-sm text-slate-900 dark:text-white">Recent Customer Orders</h3>
             </div>
-            <Link to="/seller/orders" className="text-xs font-semibold text-indigo-600 hover:underline">
+            <Link to="/seller/orders" className="text-xs font-semibold text-brand-600 hover:underline">
               View All
             </Link>
           </div>
@@ -238,7 +238,7 @@ export const SellerDashboardPage = () => {
                   </div>
                   <div className="text-right">
                     <p className="text-xs font-bold text-slate-900 dark:text-white">{formatCurrency(o.totalAmount)}</p>
-                    <span className="text-[10px] uppercase font-bold text-indigo-600">{o.status}</span>
+                    <span className="text-[10px] uppercase font-bold text-brand-600">{o.status}</span>
                   </div>
                 </div>
               ))}
