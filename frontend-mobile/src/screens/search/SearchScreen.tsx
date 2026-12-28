@@ -25,8 +25,8 @@ export const SearchScreen: React.FC<{ navigation: any; route: any }> = ({ naviga
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { wishlist, setCart, setWishlist } = useStore();
 
-  const [keyword, setKeyword] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const [keyword, setKeyword] = useState<string>(route?.params?.initialQuery || '');
+  const [debounced, setDebounced] = useState<string>(route?.params?.initialQuery || '');
   const [category, setCategory] = useState<string>(route?.params?.initialCategory || 'All');
   const [sortBy, setSortBy] = useState<typeof SORTS[number]['key']>('featured');
   const [inStock, setInStock] = useState(false);
@@ -37,6 +37,14 @@ export const SearchScreen: React.FC<{ navigation: any; route: any }> = ({ naviga
       setCategory(route.params.initialCategory);
     }
   }, [route?.params?.initialCategory]);
+
+  useEffect(() => {
+    if (route?.params?.initialQuery) {
+      const q = String(route.params.initialQuery).trim();
+      setKeyword(q);
+      setDebounced(q);
+    }
+  }, [route?.params?.initialQuery]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(keyword.trim()), 300);

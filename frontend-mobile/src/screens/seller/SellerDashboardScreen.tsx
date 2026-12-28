@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Flag, LogOut, Plus, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react-native';
+import { CheckCircle2, Flag, LogOut, Pencil, Plus, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { sellerService, reportService } from '../../services/aiService';
@@ -34,8 +34,9 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   const [period, setPeriod] = useState<'ALL_TIME' | 'LAST_30_DAYS' | 'LAST_7_DAYS'>('ALL_TIME');
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Add Product modal state
+  // Add/Edit Product modal state
   const [showAddProduct, setShowAddProduct] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [pName, setPName] = useState('');
   const [pCategory, setPCategory] = useState('Electronics');
   const [pBrand, setPBrand] = useState('');
@@ -105,28 +106,53 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
     ]);
   };
 
+  const openEditProduct = (p: any) => {
+    setEditingProductId(Number(p.id));
+    setPName(String(p.name || ''));
+    setPCategory(String(p.category || 'Electronics'));
+    setPBrand(String(p.brand || ''));
+    setPDesc(String(p.description || ''));
+    setPPrice(String(p.price ?? ''));
+    setPStock(String(p.stock ?? ''));
+    const imgs = Array.isArray(p.images) ? p.images : [];
+    setPImg1(String(typeof imgs[0] === 'string' ? imgs[0] : imgs[0]?.url || ''));
+    setPImg2(String(typeof imgs[1] === 'string' ? imgs[1] : imgs[1]?.url || ''));
+    setShowAddProduct(true);
+  };
+
   const handleCreateProduct = async () => {
-    if (!pName.trim() || !pCategory.trim() || !pDesc.trim() || !pPrice || !pStock || !pImg1.trim() || !pImg2.trim()) {
-      Alert.alert('Missing Details', 'Enter name, category, description, price, stock, and 2 image URLs.');
+    if (!pName.trim() || !pCategory.trim() || !pDesc.trim() || !pPrice || !pStock) {
+      Alert.alert('Missing Details', 'Enter name, category, description, price, and stock.');
+      return;
+    }
+    if (!editingProductId && (!pImg1.trim() || !pImg2.trim())) {
+      Alert.alert('Missing Images', 'Enter 2 image URLs for new products.');
       return;
     }
     setBusyId('create-prod');
     try {
-      await sellerService.createProduct({
+      const payload: any = {
         name: pName.trim(),
         category: pCategory.trim(),
         brand: pBrand.trim() || undefined,
         description: pDesc.trim(),
         price: Number(pPrice),
         stock: Number(pStock),
-        images: [{ url: pImg1.trim() }, { url: pImg2.trim() }],
-      });
+      };
+      const urls = [pImg1.trim(), pImg2.trim()].filter(Boolean).map((url) => ({ url }));
+      if (urls.length > 0) payload.images = urls;
+      if (editingProductId) {
+        await sellerService.updateProduct(editingProductId, payload);
+      } else {
+        await sellerService.createProduct(payload);
+      }
       setShowAddProduct(false);
+      setEditingProductId(null);
       setPName(''); setPBrand(''); setPDesc(''); setPPrice(''); setPStock(''); setPImg1(''); setPImg2('');
       refreshAll();
-      Alert.alert('Created', 'Product added to your store.');
+      Alert.alert(editingProductId ? 'Updated' : 'Created', editingProductId ? 'Product updated successfully.' : 'Product added to your store.');
     } catch (err: any) {
-      Alert.alert('Create Failed', err?.message || 'Unable to create product.');
+      Alert.alert(editingProductId ? 'Update Failed' : 'Create Failed', err?.message || 'Unable to save product.');
     } finally {
       setBusyId(null);
     }
@@ -437,9 +463,14 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
                           Stock: {p.stock} {p.stock === 0 ? '• OUT OF STOCK' : low ? '• LOW' : ''}
                         </Text>
                       </View>
-                      <TouchableOpacity onPress={() => confirmDeleteProduct(p)} style={{ padding: 6 }}>
-                        <Trash2 size={18} color={colors.danger} />
-                      </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <TouchableOpacity onPress={() => openEditProduct(p)} style={{ padding: 6 }} accessibilityLabel="Edit product">
+                          <Pencil size={17} color={colors.primary} />
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => confirmDeleteProduct(p)} style={{ padding: 6 }} accessibilityLabel="Delete product">
+                          <Trash2 size={18} color={colors.danger} />
+                        </TouchableOpacity>
+                      </View>
                     </View>
                     <View style={styles.actionRow}>
                       <Button title="-1" size="sm" variant="outline" loading={busyId === `stk-${p.id}`} onPress={() => adjustStock(p, Math.max(0, Number(p.stock || 0) - 1))} />
@@ -584,8 +615,10 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
               },
             ]}
           >
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>Add Store Product</Text>
-            <TouchableOpacity onPress={() => setShowAddProduct(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>
+              {editingProductId ? 'Edit Store Product' : 'Add Store Product'}
+            </Text>
+            <TouchableOpacity onPress={() => { setShowAddProduct(false); setEditingProductId(null); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <X size={22} color={colors.text} />
             </TouchableOpacity>
           </View>

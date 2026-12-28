@@ -78,6 +78,10 @@ export const sellerService = {
     const res = await apiClient.post('/seller/products', payload);
     return res.data;
   },
+  async updateProduct(productId: number, payload: any) {
+    const res = await apiClient.put(`/seller/products/${productId}`, payload);
+    return res.data;
+  },
   async updateStock(productId: number, stock: number) {
     const res = await apiClient.put(`/seller/products/${productId}/stock`, { stock });
     return res.data;
@@ -175,6 +179,13 @@ export const adminService = {
   async getReports(status?: string) {
     const res = await apiClient.get('/admin/reports', { params: { status: status || undefined } });
     return Array.isArray(res.data) ? res.data : [];
+  },
+  async getProducts() {
+    const res = await apiClient.get('/products', { params: { size: 100 } });
+    return Array.isArray(res.data?.products) ? res.data.products : Array.isArray(res.data) ? res.data : [];
+  },
+  async deleteProduct(productId: number) {
+    await apiClient.delete(`/products/${productId}`);
   },
   async resolveReport(reportId: number, status: string, accountAction = 'NONE', adminNote = '', durationDays?: number) {
     const res = await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote, durationDays });

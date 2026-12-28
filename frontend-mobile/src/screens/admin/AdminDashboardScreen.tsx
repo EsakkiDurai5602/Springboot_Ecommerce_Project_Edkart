@@ -35,7 +35,7 @@ import { adminService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { formatCurrency } from '../../utils/formatters';
 
-type AdminTab = 'overview' | 'users' | 'sellers' | 'reports' | 'coupons';
+type AdminTab = 'overview' | 'users' | 'sellers' | 'products' | 'reports' | 'coupons';
 
 export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
@@ -53,17 +53,20 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
   const [detailModal, setDetailModal] = useState<{ type: 'USER' | 'SELLER'; data: any } | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [sellerSearch, setSellerSearch] = useState('');
+  const [productSearch, setProductSearch] = useState('');
   const [reportFilter, setReportFilter] = useState<'ALL' | 'SUBMITTED' | 'UNDER_REVIEW' | 'LEGITIMATE' | 'RESOLVED' | 'REJECTED'>('ALL');
 
   const analyticsQ = useQuery({ queryKey: ['admin', 'analytics'], queryFn: () => adminService.getAnalytics() });
   const usersQ = useQuery({ queryKey: ['admin', 'users'], queryFn: () => adminService.getUsers() });
   const sellersQ = useQuery({ queryKey: ['admin', 'sellers'], queryFn: () => adminService.getSellers() });
+  const productsQ = useQuery({ queryKey: ['admin', 'products'], queryFn: () => adminService.getProducts() });
   const reportsQ = useQuery({ queryKey: ['admin', 'reports'], queryFn: () => adminService.getReports() });
   const couponsQ = useQuery({ queryKey: ['admin', 'coupons'], queryFn: () => adminService.getCoupons() });
 
   const stats = analyticsQ.data || {};
   const users: any[] = usersQ.data || [];
   const sellers: any[] = sellersQ.data || [];
+  const adminProducts: any[] = productsQ.data || [];
   const reports: any[] = reportsQ.data || [];
   const coupons: any[] = couponsQ.data || [];
 
@@ -155,6 +158,7 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
     { key: 'overview', label: 'Overview' },
     { key: 'users', label: `Users (${users.length})` },
     { key: 'sellers', label: `Sellers (${sellers.length})` },
+    { key: 'products', label: `Products (${adminProducts.length})` },
     { key: 'reports', label: `Reports (${reports.length})` },
     { key: 'coupons', label: `Coupons (${coupons.length})` },
   ];
@@ -180,6 +184,15 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
   const filteredReports = reports.filter((r) =>
     reportFilter === 'ALL' ? true : String(r.status || '').toUpperCase() === reportFilter
   );
+  const filteredProducts = adminProducts.filter((p) => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(p.name || '').toLowerCase().includes(q) ||
+      String(p.category || '').toLowerCase().includes(q) ||
+      String(p.seller || '').toLowerCase().includes(q)
+    );
+  });
 
   const isRefreshing = analyticsQ.isRefetching || usersQ.isRefetching || sellersQ.isRefetching || reportsQ.isRefetching;
 
@@ -333,6 +346,52 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
               </View>
             </View>
           ))}
+          </>
+        ) : null}
+
+        {tab === 'products' ? (
+          <>
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]}
+              placeholder="Search products by name, category, or seller..."
+              placeholderTextColor={colors.textSubtle}
+              value={productSearch}
+              onChangeText={setProductSearch}
+            />
+            {filteredProducts.length === 0 ? (
+              <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 20 }}>No matching products.</Text>
+            ) : filteredProducts.map((p: any) => (
+              <View key={p.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.between}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13 }} numberOfLines={2}>{p.name}</Text>
+                    <Text style={{ color: colors.textSubtle, fontSize: 11 }}>{p.category} • {p.seller || 'EdKart'}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() =>
+                      Alert.alert('Delete Product', `Remove "${p.name}" from platform catalog?`, [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Delete',
+                          style: 'destructive',
+                          onPress: () =>
+                            adminService
+                              .deleteProduct(Number(p.id))
+                              .then(refreshAll)
+                              .catch((err: any) => Alert.alert('Delete Failed', err?.message || 'Unable to delete product.')),
+                        },
+                      ])
+                    }
+                    style={{ padding: 6 }}
+                  >
+                    <Trash2 size={17} color={colors.danger} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={{ color: Number(p.stock || 0) <= 10 ? colors.danger : colors.success, fontSize: 11, fontWeight: '700' }}>
+                  {formatCurrency(p.price, currency)} • Stock: {p.stock}
+                </Text>
+              </View>
+            ))}
           </>
         ) : null}
 
