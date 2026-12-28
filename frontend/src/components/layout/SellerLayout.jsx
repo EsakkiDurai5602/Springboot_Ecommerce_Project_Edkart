@@ -73,7 +73,7 @@ export const SellerLayout = () => {
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-black rounded-md bg-gradient-to-r from-pink-500 to-purple-600 text-white">
+                    <span className="px-1.5 py-0.5 text-[10px] font-black rounded-md bg-gradient-to-r from-brand-600 to-cyan-500 text-white">
                       {item.badge}
                     </span>
                   )}

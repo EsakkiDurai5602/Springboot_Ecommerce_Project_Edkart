@@ -79,7 +79,7 @@ export const SellerDashboardPage = () => {
         </div>
       )}
       {/* Welcome Banner with AI Assistant Callout */}
-      <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 text-white shadow-xl">
+      <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#050B18] via-[#0B1E3D] to-brand-700 border border-sky-400/20 text-white shadow-xl">
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
             <Sparkles className="w-3.5 h-3.5" />

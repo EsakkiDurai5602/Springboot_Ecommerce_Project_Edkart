@@ -177,7 +177,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               onPress={() => navigation.navigate('AiAssistant')}
               style={styles.heroBtn}
             >
-              <Sparkles size={14} color="#4F46E5" />
+              <Sparkles size={14} color="#2563EB" />
               <Text style={styles.heroBtnText}>Ask EDZIA</Text>
             </TouchableOpacity>
           </View>
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  heroBtnText: { color: '#4F46E5', fontSize: 12, fontWeight: '800' },
+  heroBtnText: { color: '#2563EB', fontSize: 12, fontWeight: '800' },
   section: { marginBottom: 18 },
   sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 10 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },

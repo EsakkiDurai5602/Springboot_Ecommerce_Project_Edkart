@@ -135,7 +135,7 @@ export const ForgotPasswordPage = () => {
                 key={num}
                 className={`h-1.5 rounded-full transition-all ${
                   step >= num
-                    ? 'bg-gradient-to-r from-indigo-600 to-emerald-500'
+                    ? 'bg-gradient-to-r from-brand-600 to-cyan-500'
                     : 'bg-slate-200 dark:bg-slate-800'
                 }`}
               />
