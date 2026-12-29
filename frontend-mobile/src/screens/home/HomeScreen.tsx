@@ -23,10 +23,11 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { EdziaMascot } from '../../components/EdziaMascot';
 import { useAppDialog } from '../../components/AppDialogProvider';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 import { Product } from '../../types';
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { showToast } = useAppDialog();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -100,6 +101,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
+      <CoastalBackdrop variant="buyer" />
       <View
         style={[
           styles.header,
@@ -170,15 +172,39 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         </TouchableOpacity>
 
         {/* Hero Banner */}
-        <View style={[styles.hero, { backgroundColor: '#0A1330', borderWidth: 1, borderColor: 'rgba(56,189,248,0.28)' }]}>
-          <View style={styles.heroGlowCyan} />
-          <View style={styles.heroGlowViolet} />
+        <View
+          style={[
+            styles.hero,
+            isDark
+              ? { backgroundColor: '#0A1330', borderWidth: 1, borderColor: 'rgba(56,189,248,0.28)' }
+              : { backgroundColor: '#E5F4FA', borderWidth: 1, borderColor: '#CBE4ED' },
+          ]}
+        >
+          <View
+            style={[
+              styles.heroGlowCyan,
+              !isDark && { backgroundColor: 'rgba(110, 231, 183, 0.32)' },
+            ]}
+          />
+          <View
+            style={[
+              styles.heroGlowViolet,
+              !isDark && { backgroundColor: 'rgba(253, 224, 171, 0.42)' },
+            ]}
+          />
           <View style={styles.flex}>
-            <View style={styles.heroPill}>
-              <Text style={styles.heroPillText}>VERIFIED STORES • LIVE SYNC</Text>
+            <View
+              style={[
+                styles.heroPill,
+                !isDark && { backgroundColor: 'rgba(255,255,255,0.82)', borderColor: '#BBDCE6' },
+              ]}
+            >
+              <Text style={[styles.heroPillText, !isDark && { color: '#0F766E' }]}>
+                VERIFIED STORES • LIVE SYNC
+              </Text>
             </View>
-            <Text style={styles.heroTitle}>Next-Gen Shopping</Text>
-            <Text style={styles.heroSub}>
+            <Text style={[styles.heroTitle, !isDark && { color: '#0E2438' }]}>Next-Gen Shopping</Text>
+            <Text style={[styles.heroSub, !isDark && { color: '#3E566B' }]}>
               Smartphones, laptops, audio, fashion & more — synced live across Web, Android, and iOS.
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
@@ -191,10 +217,13 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate('AiAssistant')}
-                style={styles.heroBtn}
+                style={[
+                  styles.heroBtn,
+                  !isDark && { borderWidth: 1, borderColor: '#CBE4ED' },
+                ]}
               >
-                <Sparkles size={14} color="#7C3AED" />
-                <Text style={[styles.heroBtnText, { color: '#4C1D95' }]}>Ask EDZIA</Text>
+                <Sparkles size={14} color={isDark ? '#7C3AED' : '#0EA5A8'} />
+                <Text style={[styles.heroBtnText, { color: isDark ? '#4C1D95' : '#0E2438' }]}>Ask EDZIA</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -204,8 +233,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         {categories.length > 0 ? (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Categories</Text>
-            <OfflineBanner />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {categories.slice(0, 14).map((cat) => (
                 <TouchableOpacity
                   key={cat}
@@ -223,8 +251,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         {discounted.length > 0 ? (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Special Offers & Discounts</Text>
-            <OfflineBanner />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
               {discounted.slice(0, 10).map((item) => (
                 <ProductCard
                   key={`disc-${item.id}`}

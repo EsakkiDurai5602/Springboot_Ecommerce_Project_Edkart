@@ -4,14 +4,15 @@ import { useQuery } from '@tanstack/react-query';
 import { LayoutGrid, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { productService } from '../../services/productService';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 
 const ACCENT_PALETTE = [
-  { fg: '#2563EB', bg: 'rgba(37,99,235,0.12)' },
-  { fg: '#7C3AED', bg: 'rgba(124,58,237,0.12)' },
-  { fg: '#06B6D4', bg: 'rgba(6,182,212,0.14)' },
-  { fg: '#10B981', bg: 'rgba(16,185,129,0.12)' },
-  { fg: '#F59E0B', bg: 'rgba(245,158,11,0.14)' },
-  { fg: '#F43F5E', bg: 'rgba(244,63,94,0.12)' },
+  { fg: '#2563EB', bg: 'rgba(37,99,235,0.11)' },
+  { fg: '#0EA5A8', bg: 'rgba(14,165,168,0.13)' },
+  { fg: '#0D9488', bg: 'rgba(13,148,136,0.12)' },
+  { fg: '#0284C7', bg: 'rgba(2,132,199,0.12)' },
+  { fg: '#D97706', bg: 'rgba(217,119,6,0.13)' },
+  { fg: '#E11D48', bg: 'rgba(225,29,72,0.11)' },
 ];
 
 const CategoryTile = React.memo(
@@ -82,9 +83,11 @@ export const CategoriesScreen: React.FC<{ navigation: any }> = ({ navigation }) 
   }
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <CoastalBackdrop variant="buyer" />
+      <FlatList
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
       data={categories}
       numColumns={2}
       columnWrapperStyle={styles.columnWrap}
@@ -121,7 +124,8 @@ export const CategoriesScreen: React.FC<{ navigation: any }> = ({ navigation }) 
           onPress={handleSelect}
         />
       )}
-    />
+      />
+    </View>
   );
 };
 

@@ -120,8 +120,8 @@ export const AdminDashboardPage = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8 font-sans">
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-6 bg-gradient-to-br from-white via-white to-amber-50/70 p-6 dark:from-slate-900 dark:via-slate-900 dark:to-brand-950/50 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+      <section className="overflow-hidden rounded-3xl border border-coastal-line bg-white/90 shadow-coastal dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-6 coastal-hero-light coastal-wave-pattern p-6 dark:from-slate-900 dark:via-slate-900 dark:to-brand-950/50 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <div className="mb-3 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />

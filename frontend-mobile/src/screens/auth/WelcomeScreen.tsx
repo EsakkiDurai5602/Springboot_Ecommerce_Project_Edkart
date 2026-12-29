@@ -6,16 +6,19 @@ import { ShieldCheck, Sparkles, RefreshCw } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../../components/Button';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 
 export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={[styles.container, { paddingTop: Math.max(insets.top, 20) + 12 }]}
-    >
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <CoastalBackdrop variant="buyer" />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.container, { paddingTop: Math.max(insets.top, 20) + 12 }]}
+      >
       <View style={styles.topRow}>
         <Text style={[styles.brandText, { color: colors.primary }]}>EdKart</Text>
         <ThemeToggle />
@@ -89,7 +92,8 @@ export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
           fullWidth
         />
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 };
 

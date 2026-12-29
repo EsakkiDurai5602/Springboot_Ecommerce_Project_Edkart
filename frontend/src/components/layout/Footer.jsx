@@ -12,46 +12,46 @@ import {
 
 export const Footer = () => {
   return (
-    <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 text-xs mt-auto">
+    <footer className="bg-gradient-to-b from-[#EAF6F8] via-[#F2F8FA] to-[#F7F1E5] dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-slate-600 dark:text-slate-400 border-t border-coastal-line dark:border-slate-800 text-xs mt-auto">
       {/* Value Proposition Bar */}
-      <div className="border-b border-slate-800 bg-slate-950/60 py-8">
+      <div className="border-b border-coastal-line/80 dark:border-slate-800 bg-white/60 dark:bg-slate-950/60 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center sm:text-left">
           <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="p-3 rounded-2xl bg-brand-500/10 text-brand-400">
+            <div className="p-3 rounded-2xl bg-sky-100/90 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-sky-200/70 dark:border-transparent">
               <Truck className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-bold text-white text-sm">Free Express Shipping</h4>
+              <h4 className="font-bold text-[#0E2438] dark:text-white text-sm">Free Express Shipping</h4>
               <p className="text-slate-500 text-[11px] mt-0.5">On all orders above ₹1,000</p>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-400">
+            <div className="p-3 rounded-2xl bg-emerald-100/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200/70 dark:border-transparent">
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-bold text-white text-sm">100% Genuine Products</h4>
+              <h4 className="font-bold text-[#0E2438] dark:text-white text-sm">100% Genuine Products</h4>
               <p className="text-slate-500 text-[11px] mt-0.5">Brand warranty & verification</p>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-400">
+            <div className="p-3 rounded-2xl bg-amber-100/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/70 dark:border-transparent">
               <RotateCcw className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-bold text-white text-sm">Easy 30-Day Returns</h4>
+              <h4 className="font-bold text-[#0E2438] dark:text-white text-sm">Easy 30-Day Returns</h4>
               <p className="text-slate-500 text-[11px] mt-0.5">Hassle-free instant refund</p>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="p-3 rounded-2xl bg-cyan-500/10 text-cyan-400">
+            <div className="p-3 rounded-2xl bg-cyan-100/80 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-200/70 dark:border-transparent">
               <Headphones className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-bold text-white text-sm">24/7 Tech Concierge</h4>
+              <h4 className="font-bold text-[#0E2438] dark:text-white text-sm">24/7 Tech Concierge</h4>
               <p className="text-slate-500 text-[11px] mt-0.5">Dedicated customer support</p>
             </div>
           </div>
@@ -68,15 +68,15 @@ export const Footer = () => {
               alt="EdKart logo"
               className="h-9 w-9 rounded-xl object-cover shadow-md"
             />
-            <span className="font-black text-xl text-white tracking-tight">
-              Ed<span className="text-emerald-400">Kart</span>
+            <span className="font-black text-xl text-[#0E2438] dark:text-white tracking-tight">
+              Ed<span className="text-brand-600 dark:text-emerald-400">Kart</span>
             </span>
           </div>
-          <p className="text-slate-400 text-xs leading-relaxed max-w-sm">
+          <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed max-w-sm">
             India's most trusted next-generation marketplace for premium laptops, smartphones, gaming consoles, and authentic tech accessories.
           </p>
-          <div className="flex items-center gap-2 text-slate-300">
-            <Mail className="w-4 h-4 text-brand-400" />
+          <div className="flex items-center gap-2 text-[#0E2438] dark:text-slate-300 font-semibold">
+            <Mail className="w-4 h-4 text-coastal-turquoise dark:text-brand-400" />
             <span>support@edkart.com</span>
           </div>
         </div>

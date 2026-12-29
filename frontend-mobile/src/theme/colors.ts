@@ -22,25 +22,25 @@ export interface AppColors {
 }
 
 export const LIGHT_COLORS: AppColors = {
-  background: '#F4F7FC',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EAF0F9',
-  card: '#FFFFFF',
-  border: '#DCE5F2',
-  text: '#0B1220',
-  textMuted: '#475569',
-  textSubtle: '#64748B',
-  primary: '#2563EB',
+  background: '#FAF8F3', // Warm ivory coastal base
+  surface: '#F7FCFC', // Subtle sea-glass header / surface
+  surfaceAlt: '#E7F4F6', // Pale aqua / ocean mist tint
+  card: '#FFFFFF', // Crisp elevated white card surface
+  border: '#D2E5EC', // Soft sea-glass hairline border
+  text: '#0E2438', // Deep ocean ink for sharp readability
+  textMuted: '#3E566B',
+  textSubtle: '#61798C',
+  primary: '#2563EB', // Electric blue brand accent
   primaryPressed: '#1D4ED8',
-  primarySoft: '#EFF6FF',
-  accent: '#06B6D4',
-  success: '#10B981',
-  successSoft: '#ECFDF5',
-  warning: '#F59E0B',
-  warningSoft: '#FFFBEB',
-  danger: '#F43F5E',
-  dangerSoft: '#FFF1F2',
-  tabBar: '#FFFFFF',
+  primarySoft: '#E6F1FE', // Soft sky blue pill fill
+  accent: '#0EA5A8', // Coastal turquoise highlight
+  success: '#0D9488', // Seafoam teal-green success
+  successSoft: '#E3F7F2', // Very light seafoam
+  warning: '#D97706', // Warm sandy amber
+  warningSoft: '#FDF3DF', // Subtle sandy beige
+  danger: '#E11D48', // Crisp coral-rose
+  dangerSoft: '#FDECEF',
+  tabBar: '#F9FDFD', // Frosted ivory-aqua bottom bar
   statusBar: 'dark',
 };
 

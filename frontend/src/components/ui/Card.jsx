@@ -9,11 +9,12 @@ export const Card = ({
   ...props
 }) => {
   const variants = {
-    default: 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm',
-    elevated: 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-fintech',
-    glass: 'glass-panel text-slate-900 dark:text-white',
+    default: 'bg-white/95 dark:bg-slate-900 border border-coastal-line/90 dark:border-slate-800 shadow-coastal dark:shadow-sm',
+    elevated: 'bg-white/95 dark:bg-slate-900 border border-coastal-line dark:border-slate-800 shadow-fintech',
+    glass: 'glass-panel text-[#0E2438] dark:text-white',
     navy: 'bg-fintech-navy text-white border border-slate-800 shadow-xl',
     gradient: 'bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white border border-slate-700/50 shadow-xl',
+    coastal: 'coastal-section-aqua border border-coastal-line dark:border-slate-800 shadow-coastal',
   };
 
   return (
@@ -53,5 +54,5 @@ export const CardBody = ({ children, className = '' }) => {
 };
 
 export const CardFooter = ({ children, className = '' }) => {
-  return <div className={`px-6 py-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between ${className}`}>{children}</div>;
+  return <div className={`px-6 py-4 bg-[#F3F9FA]/80 dark:bg-slate-900/50 border-t border-coastal-line/70 dark:border-slate-800 flex items-center justify-between ${className}`}>{children}</div>;
 };

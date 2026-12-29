@@ -17,6 +17,7 @@ import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { useAppDialog } from '../../components/AppDialogProvider';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 
 export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
@@ -81,6 +82,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 24}
     >
+      <CoastalBackdrop variant="buyer" />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[

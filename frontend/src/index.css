@@ -8,13 +8,96 @@
   }
 
   body {
-    @apply bg-[#F4F7FC] text-[#0B1220] font-sans transition-colors duration-200;
+    color: #0E2438;
+    background-color: #FAF8F3;
+    background-image:
+      radial-gradient(ellipse 70% 50% at 8% 0%, rgba(186, 230, 253, 0.45), transparent 62%),
+      radial-gradient(ellipse 60% 45% at 92% 8%, rgba(167, 243, 208, 0.34), transparent 60%),
+      radial-gradient(ellipse 55% 45% at 78% 92%, rgba(245, 229, 200, 0.45), transparent 64%),
+      linear-gradient(180deg, #FBF9F4 0%, #F4FAFC 52%, #FAF6EE 100%);
+    background-attachment: fixed;
+    @apply font-sans transition-colors duration-200;
     -webkit-tap-highlight-color: transparent;
   }
 
   .dark body {
+    background-image: none;
     @apply bg-[#050B18] text-slate-100;
   }
+}
+
+/* Role-specific coastal light canvases (dark mode stays untouched) */
+.coastal-buyer-bg {
+  background-color: #FAF8F3;
+  background-image:
+    radial-gradient(circle at 6% 4%, rgba(125, 211, 252, 0.26), transparent 36%),
+    radial-gradient(circle at 92% 10%, rgba(110, 231, 183, 0.22), transparent 34%),
+    radial-gradient(circle at 18% 72%, rgba(253, 230, 188, 0.28), transparent 38%),
+    radial-gradient(circle at 86% 86%, rgba(103, 232, 249, 0.18), transparent 36%),
+    linear-gradient(180deg, #FBF9F4 0%, #F2F9FC 50%, #FBF7EF 100%);
+}
+.dark .coastal-buyer-bg {
+  background-color: #020617;
+  background-image: none;
+}
+
+.coastal-seller-bg {
+  background-color: #F6FBF9;
+  background-image:
+    radial-gradient(circle at 10% 0%, rgba(94, 234, 212, 0.24), transparent 38%),
+    radial-gradient(circle at 90% 8%, rgba(147, 197, 253, 0.24), transparent 36%),
+    radial-gradient(circle at 82% 88%, rgba(245, 226, 193, 0.28), transparent 40%),
+    linear-gradient(180deg, #F6FCFA 0%, #EFF8FB 52%, #FAF7F0 100%);
+}
+.dark .coastal-seller-bg {
+  background-color: #020617;
+  background-image: none;
+}
+
+.coastal-admin-bg {
+  background-color: #F4F9FC;
+  background-image:
+    radial-gradient(circle at 8% 0%, rgba(125, 211, 252, 0.28), transparent 36%),
+    radial-gradient(circle at 92% 4%, rgba(253, 224, 171, 0.26), transparent 32%),
+    radial-gradient(circle at 50% 100%, rgba(153, 246, 228, 0.2), transparent 40%),
+    linear-gradient(180deg, #F4F9FD 0%, #F8FAF7 55%, #FAF4E8 100%);
+}
+.dark .coastal-admin-bg {
+  background-color: #020617;
+  background-image: none;
+}
+
+.coastal-hero-light {
+  background:
+    radial-gradient(ellipse 65% 75% at 12% 18%, rgba(186, 230, 253, 0.82), transparent 62%),
+    radial-gradient(ellipse 55% 70% at 88% 12%, rgba(167, 243, 208, 0.62), transparent 58%),
+    radial-gradient(ellipse 55% 65% at 75% 95%, rgba(253, 230, 188, 0.68), transparent 60%),
+    linear-gradient(135deg, #F2F9FD 0%, #E7F6F5 48%, #FBF5E9 100%);
+}
+.dark .coastal-hero-light {
+  background: #060B1D;
+}
+
+.coastal-wave-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='120' height='24' viewBox='0 0 120 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 12C20 4 40 20 60 12C80 4 100 20 120 12' stroke='%230EA5A8' stroke-opacity='0.12' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-size: 120px 24px;
+}
+.dark .coastal-wave-pattern {
+  background-image: none;
+}
+
+.coastal-section-aqua {
+  background: linear-gradient(135deg, rgba(230, 247, 245, 0.82) 0%, rgba(232, 244, 253, 0.78) 55%, rgba(251, 247, 240, 0.82) 100%);
+}
+.dark .coastal-section-aqua {
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.coastal-section-sand {
+  background: linear-gradient(135deg, rgba(251, 245, 233, 0.88) 0%, rgba(244, 250, 248, 0.82) 100%);
+}
+.dark .coastal-section-sand {
+  background: rgba(15, 23, 42, 0.72);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -39,12 +122,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #b9d3dc;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #8fb4c2;
 }
 
 .dark ::-webkit-scrollbar-thumb {
@@ -57,10 +140,11 @@
 
 /* Glassmorphism utility */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(220, 229, 242, 0.85);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(211, 229, 236, 0.9);
+  box-shadow: 0 8px 28px -8px rgba(14, 36, 56, 0.08);
 }
 
 .dark .glass-panel {
@@ -68,6 +152,7 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(56, 189, 248, 0.14);
+  box-shadow: none;
 }
 
 /* Card gradient patterns aligned with EDZIA */

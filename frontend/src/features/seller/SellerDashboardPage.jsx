@@ -79,23 +79,23 @@ export const SellerDashboardPage = () => {
         </div>
       )}
       {/* Welcome Banner with AI Assistant Callout */}
-      <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#050B18] via-[#0B1E3D] to-brand-700 border border-sky-400/20 text-white shadow-xl">
+      <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#E4F6F0] via-[#E8F4FD] to-[#FAF3E6] dark:from-[#050B18] dark:via-[#0B1E3D] dark:to-brand-700 coastal-wave-pattern border border-coastal-line dark:border-sky-400/20 text-[#0E2438] dark:text-white shadow-coastal dark:shadow-xl">
         <div className="relative z-10 max-w-2xl space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/30 text-brand-200 border border-cyan-400/30">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Merchant Operations Active</span>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/80 dark:bg-brand-500/30 text-teal-800 dark:text-brand-200 border border-teal-200/80 dark:border-cyan-400/30">
+            <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-cyan-300" />
+            <span>Merchant Operations Active</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0E2438] dark:text-white">
             Welcome to your Merchant Command Center
           </h1>
-          <p className="text-xs sm:text-sm text-brand-200 leading-relaxed">
-            Manage your product inventory, monitor live customer sales, and use our isolated RAG AI Assistant to automate inventory updates and demand forecasts.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-brand-200 leading-relaxed">
+            Manage your product inventory, monitor live customer sales, and use EDZIA Seller to streamline restocks, discounts, and order fulfillment.
           </p>
           <div className="pt-2">
             <Link to="/seller/ai-assistant">
-              <Button variant="primary" size="md" className="bg-white text-brand-950 hover:bg-brand-50 font-bold">
-                <Sparkles className="w-4 h-4 mr-1.5 text-brand-600" />
-                Launch AI Assistant
+              <Button variant="primary" size="md" className="bg-gradient-to-r from-brand-600 to-teal-600 hover:from-brand-700 hover:to-teal-700 text-white dark:bg-white dark:from-white dark:to-white dark:text-brand-950 font-bold border-0 shadow-md">
+                <Sparkles className="w-4 h-4 mr-1.5" />
+                Ask EDZIA Seller
               </Button>
             </Link>
           </div>

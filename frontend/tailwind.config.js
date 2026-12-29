@@ -34,6 +34,18 @@ export default {
           goldLight: '#FBBF24',
           emerald: '#10B981',
           rose: '#F43F5E',
+        },
+        coastal: {
+          ivory: '#FAF8F3',
+          sand: '#F5EFE4',
+          sandSoft: '#FBF7F0',
+          aqua: '#E6F7F5',
+          seafoam: '#E4F6F0',
+          sky: '#E8F4FD',
+          ocean: '#DCEEFB',
+          turquoise: '#0EA5A8',
+          line: '#D3E5EC',
+          ink: '#0E2438',
         }
       },
       fontFamily: {
@@ -41,10 +53,11 @@ export default {
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
       },
       boxShadow: {
-        'fintech': '0 4px 20px -2px rgba(5, 11, 24, 0.08), 0 2px 6px -1px rgba(5, 11, 24, 0.04)',
-        'fintech-lg': '0 12px 32px -4px rgba(5, 11, 24, 0.16), 0 4px 12px -2px rgba(5, 11, 24, 0.06)',
-        'fintech-glow': '0 0 28px -5px rgba(37, 99, 235, 0.38)',
-        'card-hover': '0 16px 36px -6px rgba(37, 99, 235, 0.2)',
+        'fintech': '0 4px 20px -2px rgba(14, 36, 56, 0.07), 0 2px 6px -1px rgba(14, 165, 168, 0.05)',
+        'fintech-lg': '0 14px 34px -6px rgba(14, 36, 56, 0.12), 0 4px 14px -2px rgba(37, 99, 235, 0.08)',
+        'fintech-glow': '0 0 28px -5px rgba(37, 99, 235, 0.32)',
+        'card-hover': '0 18px 36px -10px rgba(14, 116, 144, 0.18)',
+        'coastal': '0 8px 28px -8px rgba(14, 36, 56, 0.08), 0 2px 8px -2px rgba(14, 165, 168, 0.06)',
       },
       animation: {
         'pulse-subtle': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',

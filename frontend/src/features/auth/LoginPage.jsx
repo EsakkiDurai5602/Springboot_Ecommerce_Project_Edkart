@@ -50,8 +50,9 @@ export const LoginPage = () => {
 
   return (
     <div className="relative overflow-hidden py-14 sm:py-16 px-4">
-      <div className="pointer-events-none absolute top-0 left-1/4 w-72 h-72 rounded-full bg-blue-500/15 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 right-1/4 w-72 h-72 rounded-full bg-violet-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute -top-10 left-1/4 w-80 h-80 rounded-full bg-sky-300/30 dark:bg-blue-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-0 right-1/4 w-80 h-80 rounded-full bg-emerald-200/30 dark:bg-violet-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute top-1/2 right-12 w-64 h-64 rounded-full bg-amber-200/25 dark:bg-transparent blur-3xl" />
       <div className="relative max-w-md w-full mx-auto">
       <Card variant="elevated" className="border-slate-200/80 dark:border-sky-500/20 shadow-fintech-lg backdrop-blur-sm">
         <CardBody className="p-7 sm:p-8 space-y-6">

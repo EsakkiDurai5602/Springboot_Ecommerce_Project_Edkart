@@ -57,38 +57,38 @@ export const HomePage = () => {
   return (
     <div className="space-y-12 sm:space-y-16 pb-16">
       {/* Hero Showcase Banner */}
-      <section className="relative overflow-hidden bg-[#060B1D] text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-sky-500/20">
-        {/* Vibrant ambient color mesh */}
-        <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-600/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-0 w-[28rem] h-[28rem] rounded-full bg-violet-600/25 blur-3xl" />
-        <div className="pointer-events-none absolute top-1/3 left-1/2 w-72 h-72 rounded-full bg-cyan-500/15 blur-3xl" />
+      <section className="relative overflow-hidden coastal-hero-light coastal-wave-pattern text-[#0E2438] dark:text-white pt-16 sm:pt-24 pb-20 sm:pb-28 px-4 sm:px-6 lg:px-8 border-b border-coastal-line dark:border-sky-500/20">
+        {/* Soft coastal light orbs (dark mode keeps deep ambient glow) */}
+        <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-sky-300/35 dark:bg-blue-600/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-0 w-[28rem] h-[28rem] rounded-full bg-emerald-200/35 dark:bg-violet-600/25 blur-3xl" />
+        <div className="pointer-events-none absolute top-1/3 left-1/2 w-72 h-72 rounded-full bg-amber-200/30 dark:bg-cyan-500/15 blur-3xl" />
         <div className="relative max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Hero Text */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-500/15 to-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-bold backdrop-blur-sm">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-gradient-to-r dark:from-emerald-500/15 dark:to-cyan-500/15 border border-coastal-line dark:border-cyan-400/30 text-teal-800 dark:text-cyan-200 text-xs font-bold backdrop-blur-sm shadow-sm">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>VERIFIED MERCHANTS • RAZORPAY PROTECTED • LIVE SYNC</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] text-[#0E2438] dark:text-white">
               Next-Gen Shopping,{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-400 to-violet-400">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-cyan-600 to-teal-600 dark:from-cyan-300 dark:via-blue-400 dark:to-violet-400">
                 Built on Trust.
               </span>
             </h1>
 
-            <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
               Discover verified smartphones, laptops, audio, cameras, fashion, home appliances, and books — with instant deals, selective checkout, and secure Razorpay payments.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
               <Link to="/shop">
-                <Button variant="primary" size="lg" className="w-full sm:w-auto text-sm bg-gradient-to-r from-blue-600 via-blue-500 to-violet-600 hover:from-blue-500 hover:to-violet-500 border-0 shadow-lg shadow-blue-600/30" rightIcon={<ArrowRight className="w-4 h-4" />}>
+                <Button variant="primary" size="lg" className="w-full sm:w-auto text-sm bg-gradient-to-r from-brand-600 via-blue-500 to-cyan-600 hover:from-brand-700 hover:to-cyan-700 border-0 shadow-lg shadow-brand-600/25" rightIcon={<ArrowRight className="w-4 h-4" />}>
                   Shop Flagship Catalog
                 </Button>
               </Link>
               <Link to="/shop?category=Smartphones">
-                <Button variant="secondary" size="lg" className="w-full sm:w-auto text-sm bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm">
+                <Button variant="secondary" size="lg" className="w-full sm:w-auto text-sm bg-white/85 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 text-[#0E2438] dark:text-white border-coastal-line dark:border-white/20 backdrop-blur-sm">
                   Explore Smartphones
                 </Button>
               </Link>
@@ -96,24 +96,24 @@ export const HomePage = () => {
 
             {/* Quick Metrics */}
             <div className="grid grid-cols-3 gap-3 pt-6 max-w-md mx-auto lg:mx-0 text-left">
-              <div className="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-3">
-                <span className="font-black text-lg sm:text-2xl text-white block">100%</span>
-                <span className="text-[11px] text-slate-300">Verified Sellers</span>
+              <div className="rounded-2xl bg-white/75 dark:bg-white/5 border border-coastal-line/90 dark:border-white/10 backdrop-blur-sm p-3 shadow-sm dark:shadow-none">
+                <span className="font-black text-lg sm:text-2xl text-[#0E2438] dark:text-white block">100%</span>
+                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Verified Sellers</span>
               </div>
-              <div className="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-3">
-                <span className="font-black text-lg sm:text-2xl text-cyan-300 block">2-Day</span>
-                <span className="text-[11px] text-slate-300">Express Delivery</span>
+              <div className="rounded-2xl bg-white/75 dark:bg-white/5 border border-coastal-line/90 dark:border-white/10 backdrop-blur-sm p-3 shadow-sm dark:shadow-none">
+                <span className="font-black text-lg sm:text-2xl text-brand-600 dark:text-cyan-300 block">2-Day</span>
+                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Express Delivery</span>
               </div>
-              <div className="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-3">
-                <span className="font-black text-lg sm:text-2xl text-emerald-400 block">4.9★</span>
-                <span className="text-[11px] text-slate-300">Buyer Protection</span>
+              <div className="rounded-2xl bg-white/75 dark:bg-white/5 border border-coastal-line/90 dark:border-white/10 backdrop-blur-sm p-3 shadow-sm dark:shadow-none">
+                <span className="font-black text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 block">4.9★</span>
+                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Buyer Protection</span>
               </div>
             </div>
           </div>
 
           {/* Hero Featured Visual */}
           <div className="lg:col-span-5 relative flex justify-center">
-            <div className="relative w-full max-w-md aspect-square rounded-3xl overflow-hidden shadow-2xl shadow-brand-500/20 border border-slate-700 group">
+            <div className="relative w-full max-w-md aspect-square rounded-3xl overflow-hidden shadow-2xl shadow-cyan-700/15 dark:shadow-brand-500/20 border border-white/90 dark:border-slate-700 ring-4 ring-white/50 dark:ring-0 group">
               <img
                 src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=1000&auto=format&fit=crop&q=80"
                 alt="iPhone 16 Pro Max"

@@ -37,9 +37,9 @@ export const SellerLayout = () => {
   ];
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex coastal-seller-bg text-[#0E2438] dark:text-slate-100">
       {/* Sidebar */}
-      <aside className="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between hidden md:flex">
+      <aside className="w-64 border-r border-coastal-line dark:border-slate-800 bg-gradient-to-b from-[#EDF9F6] via-[#F6FBFD] to-[#FAF5EB] dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 flex flex-col justify-between hidden md:flex">
         <div className="p-6 space-y-6">
           <div className="flex items-center gap-3">
             <img
@@ -65,8 +65,8 @@ export const SellerLayout = () => {
                   className={({ isActive }) =>
                     `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       isActive
-                        ? 'bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-cyan-400 font-bold'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-gradient-to-r from-brand-600 to-teal-500 text-white shadow-md shadow-teal-500/20 dark:from-brand-950/60 dark:to-brand-950/60 dark:text-cyan-400 font-bold'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-white/80 dark:hover:bg-slate-800/60 hover:text-[#0E2438] dark:hover:text-white'
                     }`
                   }
                 >
@@ -108,7 +108,7 @@ export const SellerLayout = () => {
 
       {/* Main Content Pane */}
       <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden overflow-y-auto">
-        <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-6 flex items-center justify-between gap-2">
+        <header className="h-16 border-b border-coastal-line dark:border-slate-800 bg-white/80 dark:bg-slate-900 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 min-w-0">
             <button
               type="button"

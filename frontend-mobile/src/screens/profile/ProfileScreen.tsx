@@ -6,6 +6,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
 import { Button } from '../../components/Button';
 import { AccountStatusBanner } from '../../components/AccountStatusBanner';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 
 export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, isDark, toggleTheme, currency, setCurrency } = useTheme();
@@ -31,7 +32,9 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <CoastalBackdrop variant="buyer" />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll}>
       {isAuthenticated ? <AccountStatusBanner /> : null}
       <View style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {isAuthenticated && user ? (
@@ -100,7 +103,8 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
       {isAuthenticated ? (
         <Button title="Sign Out" variant="danger" onPress={handleLogout} style={{ marginTop: 10 }} />
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 };
 

@@ -2,9 +2,9 @@ import React from 'react';
 
 export const Table = ({ headers = [], children, className = '' }) => {
   return (
-    <div className={`overflow-x-auto w-full max-w-full rounded-xl border border-slate-200 dark:border-slate-800 ${className}`}>
+    <div className={`overflow-x-auto w-full max-w-full rounded-xl border border-coastal-line dark:border-slate-800 ${className}`}>
       <table className="w-full min-w-[720px] text-left text-sm border-collapse">
-        <thead className="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold tracking-wider border-b border-slate-200 dark:border-slate-800">
+        <thead className="bg-gradient-to-r from-[#EEF7FB] via-[#F2FAF8] to-[#FAF6EC] dark:from-slate-800/80 dark:via-slate-800/80 dark:to-slate-800/80 text-[11px] uppercase text-slate-600 dark:text-slate-400 font-semibold tracking-wider border-b border-coastal-line dark:border-slate-800">
           <tr>
             {headers.map((header, idx) => (
               <th key={idx} scope="col" className="px-4 py-3 whitespace-nowrap">
@@ -27,8 +27,8 @@ export const TableRow = ({ children, className = '', onClick }) => {
       onClick={onClick}
       className={`transition-colors duration-150 ${
         onClick
-          ? 'cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/50'
-          : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
+          ? 'cursor-pointer hover:bg-[#F1F9FA] dark:hover:bg-slate-800/50'
+          : 'hover:bg-[#F5FAF9]/75 dark:hover:bg-slate-800/30'
       } ${className}`}
     >
       {children}

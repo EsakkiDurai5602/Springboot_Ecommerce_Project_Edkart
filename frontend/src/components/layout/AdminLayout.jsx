@@ -40,20 +40,20 @@ export const AdminLayout = () => {
   ];
 
   return (
-    <div className="min-h-screen flex bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased">
+    <div className="min-h-screen flex coastal-admin-bg text-[#0E2438] dark:text-slate-100 antialiased">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col w-64 bg-slate-900 text-slate-300 border-r border-slate-800 h-screen sticky top-0 flex-shrink-0 z-30 select-none">
+      <aside className="hidden lg:flex flex-col w-64 bg-gradient-to-b from-[#EAF4FC] via-[#F2FAF8] to-[#FAF4E8] dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-slate-600 dark:text-slate-300 border-r border-coastal-line dark:border-slate-800 h-screen sticky top-0 flex-shrink-0 z-30 select-none">
         {/* Brand */}
-        <div className="p-6 border-b border-slate-800 flex items-center justify-between">
+        <div className="p-6 border-b border-coastal-line/80 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <img
               src="/assets/edkart-logo.png"
               alt="EdKart"
-              className="h-10 w-10 rounded-xl object-cover shadow-lg flex-shrink-0"
+              className="h-10 w-10 rounded-xl object-cover shadow-lg shadow-brand-500/20 flex-shrink-0"
             />
             <div>
-              <span className="font-extrabold text-sm text-white tracking-tight block">EdKart Store Admin</span>
-              <span className="text-[10px] uppercase font-semibold text-amber-400 tracking-wider">Store management</span>
+              <span className="font-extrabold text-sm text-[#0E2438] dark:text-white tracking-tight block">EdKart Store Admin</span>
+              <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400 tracking-wider">Store management</span>
             </div>
           </div>
         </div>
@@ -70,8 +70,8 @@ export const AdminLayout = () => {
                 className={({ isActive }) => `
                   flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
                   ${isActive
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    ? 'bg-gradient-to-r from-brand-600 to-cyan-600 text-white dark:from-amber-500 dark:to-amber-500 dark:text-slate-950 font-bold shadow-md shadow-brand-600/20 dark:shadow-amber-500/20'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-[#0E2438] dark:hover:text-white hover:bg-white/80 dark:hover:bg-slate-800'
                   }
                 `}
               >
@@ -83,29 +83,29 @@ export const AdminLayout = () => {
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/60 space-y-3">
+        <div className="p-4 border-t border-coastal-line/80 dark:border-slate-800 bg-white/55 dark:bg-slate-950/60 space-y-3">
           <Link
             to="/"
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-[#0E2438] dark:hover:text-white hover:bg-white/90 dark:hover:bg-slate-800 transition-colors"
           >
             <div className="flex items-center gap-2">
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Visit storefront</span>
             </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600" />
           </Link>
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+          <div className="flex items-center justify-between pt-2 border-t border-coastal-line/80 dark:border-slate-800">
             <div className="overflow-hidden">
-              <p className="text-xs font-bold text-white truncate">{user?.fullName || 'Store Admin'}</p>
-              <p className="text-[10px] text-amber-400">Store administrator</p>
+              <p className="text-xs font-bold text-[#0E2438] dark:text-white truncate">{user?.fullName || 'Store Admin'}</p>
+              <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">Store administrator</p>
             </div>
             <button
               onClick={async () => {
                 await logout();
                 navigate('/signed-out', { replace: true });
               }}
-              className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800"
+              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 rounded-lg hover:bg-white/90 dark:hover:bg-slate-800"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -116,7 +116,7 @@ export const AdminLayout = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+        <header className="h-16 bg-white/80 dark:bg-slate-900 backdrop-blur-md border-b border-coastal-line dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-20 shadow-[0_2px_14px_-4px_rgba(14,36,56,0.06)] dark:shadow-sm">
           <div className="flex items-center space-x-3">
             <button
               onClick={() => setIsMobileMenuOpen(true)}

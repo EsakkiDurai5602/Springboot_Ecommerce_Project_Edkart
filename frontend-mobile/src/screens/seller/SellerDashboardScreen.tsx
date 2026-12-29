@@ -20,6 +20,7 @@ import { sellerService, reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { AccountStatusBanner } from '../../components/AccountStatusBanner';
 import { useAppDialog } from '../../components/AppDialogProvider';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 type SellerTab = 'overview' | 'products' | 'orders' | 'discounts' | 'returns';
@@ -323,6 +324,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <CoastalBackdrop variant="seller" />
       {/* Seller Branded Header */}
       <View
         style={[

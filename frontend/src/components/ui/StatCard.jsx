@@ -31,7 +31,7 @@ export const StatCard = ({
         </div>
 
         {icon && (
-          <div className="p-3 rounded-2xl bg-brand-50 dark:bg-slate-800 text-brand-600 dark:text-cyan-400 border border-brand-100 dark:border-slate-700 shadow-sm flex items-center justify-center flex-shrink-0">
+          <div className="p-3 rounded-2xl bg-gradient-to-br from-sky-100 to-teal-50 dark:from-slate-800 dark:to-slate-800 text-brand-600 dark:text-cyan-400 border border-coastal-line dark:border-slate-700 shadow-sm flex items-center justify-center flex-shrink-0">
             {icon}
           </div>
         )}

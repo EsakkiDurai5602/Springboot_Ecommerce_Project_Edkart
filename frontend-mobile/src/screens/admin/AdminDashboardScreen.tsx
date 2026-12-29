@@ -32,6 +32,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { adminService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { useAppDialog } from '../../components/AppDialogProvider';
+import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 import { formatCurrency } from '../../utils/formatters';
 
 const ADMIN_USER_CHIPS: Record<string, string[]> = {
@@ -57,7 +58,7 @@ const ADMIN_REPORT_CHIPS: Record<string, string[]> = {
 type AdminTab = 'overview' | 'users' | 'sellers' | 'products' | 'reports' | 'coupons';
 
 export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
-  const { colors, currency } = useTheme();
+  const { colors, currency, isDark } = useTheme();
   const { showConfirm, showPrompt, showToast } = useAppDialog();
   const insets = useSafeAreaInsets();
   const logout = useAuthStore((s) => s.logout);
@@ -230,12 +231,21 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, { backgroundColor: '#0F172A', paddingTop: Math.max(insets.top, 10) + 6 }]}>
+      <CoastalBackdrop variant="admin" />
+      <View
+        style={[
+          styles.header,
+          isDark
+            ? { backgroundColor: '#0F172A' }
+            : { backgroundColor: '#EAF5FA', borderBottomWidth: 1, borderBottomColor: '#CBE4ED' },
+          { paddingTop: Math.max(insets.top, 10) + 6 },
+        ]}
+      >
         <View style={styles.brandRow}>
           <Image source={require('../../../assets/icon.png')} style={styles.logo} contentFit="cover" />
           <View>
-            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900' }}>EdKart Store Admin</Text>
-            <Text style={{ color: '#FBBF24', fontSize: 10, fontWeight: '800' }}>PLATFORM OPERATIONS</Text>
+            <Text style={{ color: isDark ? '#FFFFFF' : '#0E2438', fontSize: 16, fontWeight: '900' }}>EdKart Store Admin</Text>
+            <Text style={{ color: isDark ? '#FBBF24' : '#B45309', fontSize: 10, fontWeight: '800' }}>PLATFORM OPERATIONS</Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -245,16 +255,16 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
               flexDirection: 'row',
               alignItems: 'center',
               gap: 4,
-              backgroundColor: 'rgba(251,191,36,0.18)',
+              backgroundColor: isDark ? 'rgba(251,191,36,0.18)' : 'rgba(255,255,255,0.85)',
               borderWidth: 1,
-              borderColor: 'rgba(251,191,36,0.45)',
+              borderColor: isDark ? 'rgba(251,191,36,0.45)' : '#CBE4ED',
               paddingHorizontal: 10,
               paddingVertical: 6,
               borderRadius: 10,
             }}
           >
-            <Sparkles size={14} color="#FBBF24" />
-            <Text style={{ color: '#FBBF24', fontSize: 11, fontWeight: '800' }}>AI</Text>
+            <Sparkles size={14} color={isDark ? '#FBBF24' : '#0EA5A8'} />
+            <Text style={{ color: isDark ? '#FBBF24' : '#0E2438', fontSize: 11, fontWeight: '800' }}>AI</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() =>
