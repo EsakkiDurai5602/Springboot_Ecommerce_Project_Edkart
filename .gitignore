@@ -40,15 +40,31 @@ Desktop.ini
 logs/
 *.tmp
 *.bak
+docs/
 
 # Environments & Secrets
 .env
-.env.local
+.env.*
 *.env
 !.env.example
 !*/.env.example
 *.pem
 *.key
+*.p12
+*.jks
+*.keystore
+
+# Database dumps & backups (keep Flyway migrations in db/migration/)
+*.dump
+*backup*.sql
+*dump*.sql
+edkart_backup.sql
+
+# Local test/tool artifacts
+coverage/
+tmp/
+.expo/
+**/.expo/
 
 # Private seeders (excluded from public repository)
 backend/src/main/java/com/edcode/edkart/seed/

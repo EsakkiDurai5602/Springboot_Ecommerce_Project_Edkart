@@ -21,7 +21,7 @@ def test_admin_user_reactivation_intents():
         "activate user #4",
         "set user #4 to active",
         "remove the ban on user #4",
-        "reactivate esakkidurai5600+user3@gmail.com",
+        "reactivate user3@example.com",
     ]
     for phrase in phrases:
         assert clf.classify(phrase, user_role="ADMIN") == "ADMIN_MODERATE_USER", f"Failed intent for: {phrase}"
