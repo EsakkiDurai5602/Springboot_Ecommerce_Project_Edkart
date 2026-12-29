@@ -1,16 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Store, Search, Eye, X, RefreshCw, ShieldAlert, Ban, ShieldBan, CheckCircle2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { PromptDialog } from '../../components/ui/PromptDialog';
+import { useToast } from '../../components/ui/Toast';
 import apiClient from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatters';
 import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 
+const SELLER_MODERATION_PRESETS = {
+  SUSPENDED: ['Under compliance review', 'Delivery SLA breaches', 'Pending buyer disputes', 'Product quality check'],
+  BLOCKED: ['Counterfeit or misleading items', 'Fraudulent seller activity', 'Repeated policy violations', 'Abusive behavior'],
+  ACTIVE: ['Compliance verified', 'Issue resolved', 'Appeal approved', 'Store reinstated'],
+  REMOVED: ['Permanent store closure', 'Severe fraud confirmed', 'Merchant request'],
+};
+
 export const AdminSellersPage = () => {
+  const { addToast } = useToast();
   const [sellers, setSellers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selected, setSelected] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [promptState, setPromptState] = useState(null);
   const [message, setMessage] = useState('');
 
   const load = async () => {
@@ -33,16 +46,32 @@ export const AdminSellersPage = () => {
     setSelected(res.data);
   };
 
-  const updateStatus = async (sellerId, status) => {
-    const reason = window.prompt(`Reason for setting seller #${sellerId} to ${status}:`, `Admin moderation: ${status}`);
-    if (reason === null) return;
+  const updateStatus = (sellerObj, status) => {
+    setPromptState({
+      sellerId: sellerObj.id,
+      businessName: sellerObj.businessName || `Seller #${sellerObj.id}`,
+      status,
+    });
+  };
+
+  const handleConfirmStatus = async (reason) => {
+    if (!promptState) return;
+    const { sellerId, businessName, status } = promptState;
+    setActionBusy(true);
     try {
       await apiClient.put(`/admin/sellers/${sellerId}/status`, { status, reason });
-      setMessage(`Seller #${sellerId} updated to ${status}.`);
+      const msg = `${businessName} (#${sellerId}) updated to ${status}.`;
+      setMessage(msg);
+      addToast(msg, status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'warning' : 'info');
+      setPromptState(null);
       await load();
       if (selected?.profile?.id === sellerId) await openDetails(sellerId);
     } catch (err) {
-      setMessage(err.message || 'Failed to update seller status.');
+      const errMsg = err.message || 'Failed to update seller status.';
+      setMessage(errMsg);
+      addToast(errMsg, 'error');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -112,17 +141,17 @@ export const AdminSellersPage = () => {
                       Details
                     </Button>
                     {s.moderationStatus !== 'SUSPENDED' && (
-                      <Button size="xs" variant="warning" leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(s.id, 'SUSPENDED')}>
+                      <Button size="xs" variant="warning" disabled={actionBusy} leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(s, 'SUSPENDED')}>
                         Suspend
                       </Button>
                     )}
                     {s.moderationStatus !== 'BLOCKED' && (
-                      <Button size="xs" variant="destructiveSoft" leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(s.id, 'BLOCKED')}>
+                      <Button size="xs" variant="destructiveSoft" disabled={actionBusy} leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(s, 'BLOCKED')}>
                         Block
                       </Button>
                     )}
                     {s.moderationStatus !== 'ACTIVE' && (
-                      <Button size="xs" variant="successSoft" leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(s.id, 'ACTIVE')}>
+                      <Button size="xs" variant="successSoft" disabled={actionBusy} leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(s, 'ACTIVE')}>
                         Reactivate
                       </Button>
                     )}
@@ -134,16 +163,15 @@ export const AdminSellersPage = () => {
         </table>
       </div>
 
-      {selected && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex justify-between items-start">
-              <div>
-                <h2 className="text-lg font-black">{selected.profile?.businessName} (#{selected.profile?.id})</h2>
-                <p className="text-xs text-slate-500">{selected.profile?.businessEmail} • Status: {selected.profile?.moderationStatus}</p>
-              </div>
-              <button onClick={() => setSelected(null)} className="p-1 text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
-            </div>
+      <Modal
+        isOpen={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected ? `${selected.profile?.businessName} (#${selected.profile?.id})` : ''}
+        subtitle={selected ? `${selected.profile?.businessEmail} • Status: ${selected.profile?.moderationStatus}` : ''}
+        maxWidth="max-w-3xl"
+      >
+        {selected && (
+          <div className="space-y-5 max-h-[65vh] overflow-y-auto pr-1">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><p className="text-slate-500">Revenue</p><p className="font-black">{formatCurrency(selected.analytics?.totalRevenue || 0)}</p></div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><p className="text-slate-500">Profit</p><p className="font-black text-emerald-600">{selected.analytics?.grossProfit != null ? formatCurrency(selected.analytics.grossProfit) : 'N/A'}</p></div>
@@ -153,10 +181,12 @@ export const AdminSellersPage = () => {
             <div>
               <h3 className="font-bold text-sm mb-2">Products ({selected.products?.length || 0})</h3>
               <div className="space-y-1.5 text-xs">
-                {(selected.products || []).slice(0, 12).map((p) => (
-                  <div key={p.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 flex justify-between">
+                {(selected.products || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">No products listed yet.</p>
+                ) : (selected.products || []).slice(0, 12).map((p) => (
+                  <div key={p.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 flex justify-between gap-3">
                     <span className="font-semibold">{p.name}</span>
-                    <span>{formatCurrency(p.price)} • Stock: {p.stock}</span>
+                    <span className="whitespace-nowrap">{formatCurrency(p.price)} • Stock: {p.stock}</span>
                   </div>
                 ))}
               </div>
@@ -164,7 +194,9 @@ export const AdminSellersPage = () => {
             <div>
               <h3 className="font-bold text-sm mb-2">Reports Against Seller ({selected.reportsAgainst?.length || 0})</h3>
               <div className="space-y-1.5 text-xs">
-                {(selected.reportsAgainst || []).map((r) => (
+                {(selected.reportsAgainst || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">No reports recorded against this seller.</p>
+                ) : (selected.reportsAgainst || []).map((r) => (
                   <div key={r.id} className="p-2.5 rounded-lg border border-rose-200 dark:border-rose-900">
                     <p className="font-bold">Report #{r.id} • {r.reasonCode} • {r.status}</p>
                     <p className="text-slate-500">{r.description}</p>
@@ -173,8 +205,39 @@ export const AdminSellersPage = () => {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      <PromptDialog
+        isOpen={!!promptState}
+        onClose={() => setPromptState(null)}
+        onSubmit={handleConfirmStatus}
+        isLoading={actionBusy}
+        tone={promptState?.status === 'ACTIVE' ? 'success' : promptState?.status === 'SUSPENDED' ? 'warning' : 'danger'}
+        title={
+          promptState?.status === 'ACTIVE'
+            ? 'Reactivate Seller Store'
+            : promptState?.status === 'SUSPENDED'
+              ? 'Suspend Seller Store'
+              : 'Block Seller Store'
+        }
+        targetLabel={promptState ? `${promptState.businessName} • #${promptState.sellerId}` : ''}
+        subtitle={
+          promptState?.status === 'ACTIVE'
+            ? 'This restores storefront access and makes active products visible again.'
+            : `This sets seller status to ${promptState?.status} and immediately updates catalog visibility.`
+        }
+        label="Moderation Reason"
+        defaultValue={promptState ? `Admin moderation: ${promptState.status}` : ''}
+        presets={promptState ? (SELLER_MODERATION_PRESETS[promptState.status] || []) : []}
+        confirmText={
+          promptState?.status === 'ACTIVE'
+            ? 'Reactivate Seller'
+            : promptState?.status === 'SUSPENDED'
+              ? 'Suspend Seller'
+              : 'Block Seller'
+        }
+      />
     </div>
   );
 };

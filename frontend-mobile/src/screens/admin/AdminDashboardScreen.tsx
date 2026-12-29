@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   RefreshControl,
   ScrollView,
@@ -32,12 +31,34 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { adminService } from '../../services/aiService';
 import { Button } from '../../components/Button';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { formatCurrency } from '../../utils/formatters';
+
+const ADMIN_USER_CHIPS: Record<string, string[]> = {
+  SUSPENDED: ['Under investigation', 'Repeated return misuse', 'Temporary cooldown'],
+  BLOCKED: ['Fraud or payment abuse', 'Abusive behavior', 'Repeated policy violations'],
+  ACTIVE: ['Issue resolved', 'Appeal approved', 'Verified legitimate'],
+};
+
+const ADMIN_SELLER_CHIPS: Record<string, string[]> = {
+  SUSPENDED: ['Compliance review', 'Delivery SLA breach', 'Pending disputes'],
+  BLOCKED: ['Misleading items', 'Fraudulent activity', 'Policy violation'],
+  ACTIVE: ['Compliance verified', 'Issue resolved', 'Store reinstated'],
+};
+
+const ADMIN_REPORT_CHIPS: Record<string, string[]> = {
+  WARN: ['Formal warning issued', 'First-time notice'],
+  SUSPENDED: ['Temporary 7-day suspension', 'Pending remediation'],
+  BLOCKED: ['Severe breach confirmed', 'Permanent block applied'],
+  REJECTED: ['Insufficient evidence', 'Invalid or duplicate report'],
+  NONE: ['Decision recorded', 'Reviewed by admin'],
+};
 
 type AdminTab = 'overview' | 'users' | 'sellers' | 'products' | 'reports' | 'coupons';
 
 export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showConfirm, showPrompt, showToast } = useAppDialog();
   const insets = useSafeAreaInsets();
   const logout = useAuthStore((s) => s.logout);
   const qc = useQueryClient();
@@ -72,64 +93,76 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
   const refreshAll = () => qc.invalidateQueries({ queryKey: ['admin'] });
 
   const moderateUser = (u: any, status: string) => {
-    Alert.alert(`${status} User`, `Set ${u.fullName} (#${u.id}) to ${status}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: status,
-        style: status === 'ACTIVE' ? 'default' : 'destructive',
-        onPress: async () => {
-          try {
-            await adminService.updateUserStatus(u.id, status, `Admin mobile action: ${status}`);
-            refreshAll();
-          } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Unable to update user status.');
-          }
-        },
+    const tone = status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'warning' : 'danger';
+    showPrompt({
+      title: status === 'ACTIVE' ? 'Reactivate User' : status === 'SUSPENDED' ? 'Suspend User' : 'Block User',
+      message: `${u.fullName} (#${u.id}) — ${status === 'ACTIVE' ? 'Restore login and shopping access.' : `Set status to ${status}.`}`,
+      tone,
+      label: 'Moderation Reason',
+      defaultValue: `Admin moderation: ${status}`,
+      chips: ADMIN_USER_CHIPS[status] || [],
+      confirmText: status === 'ACTIVE' ? 'Reactivate' : status === 'SUSPENDED' ? 'Suspend' : 'Block',
+      onSubmit: async (reason) => {
+        try {
+          await adminService.updateUserStatus(u.id, status, reason);
+          refreshAll();
+          showToast(`${u.fullName} updated to ${status}.`, status === 'ACTIVE' ? 'success' : 'warning');
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to update user status.', 'danger');
+        }
       },
-    ]);
+    });
   };
 
   const moderateSeller = (s: any, status: string) => {
-    Alert.alert(`${status} Seller`, `Set ${s.businessName} (#${s.id}) to ${status}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: status,
-        style: status === 'ACTIVE' ? 'default' : 'destructive',
-        onPress: async () => {
-          try {
-            await adminService.updateSellerStatus(s.id, status, `Admin mobile action: ${status}`);
-            refreshAll();
-          } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Unable to update seller status.');
-          }
-        },
+    const tone = status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'warning' : 'danger';
+    showPrompt({
+      title: status === 'ACTIVE' ? 'Reactivate Seller' : status === 'SUSPENDED' ? 'Suspend Seller' : 'Block Seller',
+      message: `${s.businessName} (#${s.id}) — ${status === 'ACTIVE' ? 'Restore storefront and product visibility.' : `Set status to ${status}.`}`,
+      tone,
+      label: 'Moderation Reason',
+      defaultValue: `Admin moderation: ${status}`,
+      chips: ADMIN_SELLER_CHIPS[status] || [],
+      confirmText: status === 'ACTIVE' ? 'Reactivate' : status === 'SUSPENDED' ? 'Suspend' : 'Block',
+      onSubmit: async (reason) => {
+        try {
+          await adminService.updateSellerStatus(s.id, status, reason);
+          refreshAll();
+          showToast(`${s.businessName} updated to ${status}.`, status === 'ACTIVE' ? 'success' : 'warning');
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to update seller status.', 'danger');
+        }
       },
-    ]);
+    });
   };
 
   const resolveReport = (r: any, status: string, accountAction = 'NONE', durationDays?: number) => {
-    Alert.alert('Resolve Report', `Mark Report #${r.id} as ${status}${accountAction !== 'NONE' ? ` (${accountAction}${durationDays ? ` ${durationDays}d` : ''})` : ''}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Confirm',
-        style: accountAction === 'NONE' ? 'default' : 'destructive',
-        onPress: async () => {
-          try {
-            await adminService.resolveReport(r.id, status, accountAction, `Resolved via mobile admin as ${status}`, durationDays);
-            refreshAll();
-          } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Unable to resolve report.');
-          }
-        },
+    const tone = accountAction === 'BLOCKED' ? 'danger' : accountAction === 'SUSPENDED' || accountAction === 'WARN' ? 'warning' : 'info';
+    showPrompt({
+      title: 'Resolve Report',
+      message: `Report #${r.id} → ${status}${accountAction !== 'NONE' ? ` (${accountAction}${durationDays ? ` ${durationDays}d` : ''})` : ''}. Reporter identity stays confidential.`,
+      tone,
+      label: 'Admin Note',
+      defaultValue: `Resolved via mobile admin as ${status}`,
+      chips: ADMIN_REPORT_CHIPS[accountAction !== 'NONE' ? accountAction : status] || ADMIN_REPORT_CHIPS.NONE,
+      confirmText: 'Save Decision',
+      onSubmit: async (note) => {
+        try {
+          await adminService.resolveReport(r.id, status, accountAction, note, durationDays);
+          refreshAll();
+          showToast(`Report #${r.id} marked ${status}.`, 'success');
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to resolve report.', 'danger');
+        }
       },
-    ]);
+    });
   };
 
   const handleCreateCoupon = async () => {
     const cleanCode = code.trim().toUpperCase();
     const val = Number(dVal);
     if (!cleanCode || !val || val <= 0) {
-      Alert.alert('Missing Details', 'Enter a coupon code and valid discount value.');
+      showToast('Enter a coupon code and valid discount value.', 'warning');
       return;
     }
     setBusy(true);
@@ -145,9 +178,9 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
       setShowCreateCoupon(false);
       setCode(''); setDesc(''); setDVal('10'); setMinOrder('0');
       refreshAll();
-      Alert.alert('Created', `Coupon ${cleanCode} is now active.`);
+      showToast(`Coupon ${cleanCode} is now active.`, 'success');
     } catch (err: any) {
-      Alert.alert('Create Failed', err?.message || 'Unable to create coupon.');
+      showToast(err?.message || 'Unable to create coupon.', 'danger');
     } finally {
       setBusy(false);
     }
@@ -225,10 +258,13 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() =>
-              Alert.alert('Sign Out', 'Sign out of your admin account?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
-              ])
+              showConfirm({
+                title: 'Sign Out',
+                message: 'Sign out of your admin account?',
+                tone: 'danger',
+                confirmText: 'Sign Out',
+                onConfirm: () => logout(),
+              })
             }
             style={{ padding: 6 }}
           >
@@ -368,18 +404,20 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
                   </View>
                   <TouchableOpacity
                     onPress={() =>
-                      Alert.alert('Delete Product', `Remove "${p.name}" from platform catalog?`, [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Delete',
-                          style: 'destructive',
-                          onPress: () =>
-                            adminService
-                              .deleteProduct(Number(p.id))
-                              .then(refreshAll)
-                              .catch((err: any) => Alert.alert('Delete Failed', err?.message || 'Unable to delete product.')),
-                        },
-                      ])
+                      showConfirm({
+                        title: 'Delete Product',
+                        message: `Remove "${p.name}" from platform catalog?`,
+                        tone: 'danger',
+                        confirmText: 'Delete',
+                        onConfirm: () =>
+                          adminService
+                            .deleteProduct(Number(p.id))
+                            .then(() => {
+                              refreshAll();
+                              showToast('Product deleted from catalog.', 'success');
+                            })
+                            .catch((err: any) => showToast(err?.message || 'Unable to delete product.', 'danger')),
+                      })
                     }
                     style={{ padding: 6 }}
                   >

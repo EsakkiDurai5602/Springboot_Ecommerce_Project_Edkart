@@ -7,6 +7,7 @@ import apiClient from '../services/apiClient';
 import { authService, addressService, paymentService, productService, wishlistService } from '../services/ecommerceServices';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider, useCart } from '../context/CartContext';
+import { ToastProvider } from '../components/ui/Toast';
 import { edkartApi } from '../store/edkartApi';
 import { store } from '../store/store';
 import { ReduxSessionReset } from '../store/ReduxSessionReset';
@@ -638,15 +639,20 @@ describe('OTP Auth, Multi-Address & Razorpay Services', () => {
     render(
       <Provider store={store}>
         <MemoryRouter initialEntries={['/wishlist']}>
-          <AuthProvider>
-            <CartProvider>
-              <WishlistPage />
-            </CartProvider>
-          </AuthProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <CartProvider>
+                <WishlistPage />
+              </CartProvider>
+            </AuthProvider>
+          </ToastProvider>
         </MemoryRouter>
       </Provider>
     );
     expect(await screen.findByText('Sony WH-1000XM5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /clear wishlist/i }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
     fireEvent.click(screen.getByRole('button', { name: /remove sony wh-1000xm5 from wishlist/i }));
     expect(await screen.findByText(/your wishlist is empty/i)).toBeInTheDocument();
   });

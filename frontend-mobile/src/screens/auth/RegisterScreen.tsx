@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -7,9 +7,11 @@ import { authService } from '../../services/authService';
 import { useStore } from '../../store/useCartStore';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
+import { useAppDialog } from '../../components/AppDialogProvider';
 
 export const RegisterScreen: React.FC<{ navigation: any }> = () => {
   const { colors } = useTheme();
+  const { showAlert, showToast } = useAppDialog();
   const register = useAuthStore((s) => s.register);
   const refreshCart = useStore((s) => s.refreshCart);
   const refreshWishlist = useStore((s) => s.refreshWishlist);
@@ -47,16 +49,16 @@ export const RegisterScreen: React.FC<{ navigation: any }> = () => {
 
   const handleSendOtp = async () => {
     if (!email.trim()) {
-      Alert.alert('Email required', 'Enter your email address first.');
+      showToast('Enter your email address first.', 'warning');
       return;
     }
     setSendingOtp(true);
     try {
       const res = await authService.sendSignupOtp(email.trim());
       setOtpSent(true);
-      Alert.alert('OTP Sent', res?.message || 'Check your email for the verification code.');
+      showToast(res?.message || 'Verification code sent to your email.', 'success');
     } catch (err: any) {
-      Alert.alert('OTP Error', err?.message || 'Could not send OTP.');
+      showAlert({ title: 'OTP Error', message: err?.message || 'Could not send OTP.', tone: 'danger' });
     } finally {
       setSendingOtp(false);
     }
@@ -65,7 +67,7 @@ export const RegisterScreen: React.FC<{ navigation: any }> = () => {
   const handleRegister = async () => {
     Keyboard.dismiss();
     if (!fullName.trim() || !email.trim() || password.length < 6) {
-      Alert.alert('Validation', 'Fill full name, valid email, and password (6+ chars).');
+      showToast('Fill full name, valid email, and password (6+ chars).', 'warning');
       return;
     }
     setLoading(true);
@@ -73,7 +75,7 @@ export const RegisterScreen: React.FC<{ navigation: any }> = () => {
       await register({ fullName: fullName.trim(), email: email.trim(), password, otp: otp.trim() || undefined });
       await Promise.all([refreshCart(), refreshWishlist()]);
     } catch (err: any) {
-      Alert.alert('Registration Failed', err?.message || 'Could not create account.');
+      showAlert({ title: 'Registration Failed', message: err?.message || 'Could not create account.', tone: 'danger' });
     } finally {
       setLoading(false);
     }

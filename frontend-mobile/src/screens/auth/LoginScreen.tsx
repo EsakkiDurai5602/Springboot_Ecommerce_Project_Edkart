@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -17,9 +16,11 @@ import { useStore } from '../../store/useCartStore';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { useAppDialog } from '../../components/AppDialogProvider';
 
 export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
+  const { showAlert, showToast } = useAppDialog();
   const login = useAuthStore((s) => s.login);
   const refreshCart = useStore((s) => s.refreshCart);
   const refreshWishlist = useStore((s) => s.refreshWishlist);
@@ -54,7 +55,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const handleLogin = async () => {
     Keyboard.dismiss();
     if (!email.trim() || !password) {
-      Alert.alert('Missing details', 'Please enter your email and password.');
+      showToast('Please enter your email and password.', 'warning');
       return;
     }
     setLoading(true);
@@ -62,7 +63,11 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       await login(email.trim(), password);
       await Promise.all([refreshCart(), refreshWishlist()]);
     } catch (err: any) {
-      Alert.alert('Sign In Failed', err?.message || 'Unable to sign in.');
+      showAlert({
+        title: 'Sign In Failed',
+        message: err?.message || 'Unable to sign in. Please check your credentials.',
+        tone: 'danger',
+      });
     } finally {
       setLoading(false);
     }

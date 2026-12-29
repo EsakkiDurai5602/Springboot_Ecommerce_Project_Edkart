@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Trash2 } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { addressService } from '../../services/orderService';
 import { DeliveryAddress } from '../../types';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
+import { useAppDialog } from '../../components/AppDialogProvider';
 
 export const AddressesScreen: React.FC = () => {
   const { colors } = useTheme();
+  const { showConfirm, showToast } = useAppDialog();
   const [list, setList] = useState<DeliveryAddress[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -32,7 +34,7 @@ export const AddressesScreen: React.FC = () => {
 
   const saveAddress = async () => {
     if (!form.fullName || !form.phone || !form.street || !form.city || !form.state || !form.pincode) {
-      Alert.alert('Validation', 'Please fill all required address fields.');
+      showToast('Please fill all required address fields.', 'warning');
       return;
     }
     setSaving(true);
@@ -41,20 +43,30 @@ export const AddressesScreen: React.FC = () => {
       setShowForm(false);
       setForm({ label: 'Home', fullName: '', phone: '', street: '', city: '', state: '', pincode: '' });
       load();
+      showToast('Delivery address saved.', 'success');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to save address.');
+      showToast(err?.message || 'Unable to save address.', 'danger');
     } finally {
       setSaving(false);
     }
   };
 
-  const remove = async (id: number) => {
-    try {
-      await addressService.deleteAddress(id);
-      load();
-    } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to delete address.');
-    }
+  const remove = (id: number) => {
+    showConfirm({
+      title: 'Delete Address',
+      message: 'Remove this saved delivery address?',
+      tone: 'danger',
+      confirmText: 'Delete',
+      onConfirm: async () => {
+        try {
+          await addressService.deleteAddress(id);
+          load();
+          showToast('Address removed.', 'info');
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to delete address.', 'danger');
+        }
+      },
+    });
   };
 
   return (

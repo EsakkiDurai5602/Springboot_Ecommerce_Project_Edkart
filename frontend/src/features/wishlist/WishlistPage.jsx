@@ -7,10 +7,15 @@ import { useAuth } from '../../context/AuthContext';
 import { emitLiveSync, subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useToast } from '../../components/ui/Toast';
 import { StarRating } from '../../components/ui/StarRating';
 
 export const WishlistPage = () => {
+  const { addToast } = useToast();
   const [items, setItems] = useState(() => wishlistService.getItems());
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const { addToCart, syncServerCart, setIsCartDrawerOpen } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -120,15 +125,7 @@ export const WishlistPage = () => {
             variant="destructiveSoft"
             size="sm"
             leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-            onClick={async () => {
-              if (!window.confirm('Clear all items from your wishlist?')) return;
-              try {
-                await wishlistService.clearWishlist();
-                emitLiveSync([SYNC_TOPICS.WISHLIST]);
-              } catch {
-                // Keep UI in sync on retry
-              }
-            }}
+            onClick={() => setConfirmClearOpen(true)}
           >
             Clear Wishlist
           </Button>
@@ -209,6 +206,29 @@ export const WishlistPage = () => {
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmClearOpen}
+        onClose={() => setConfirmClearOpen(false)}
+        variant="danger"
+        title="Clear Wishlist"
+        message={`Remove all ${items.length} saved item${items.length === 1 ? '' : 's'} from your wishlist? You can always add them back later.`}
+        confirmText="Clear Wishlist"
+        isLoading={clearing}
+        onConfirm={async () => {
+          setClearing(true);
+          try {
+            await wishlistService.clearWishlist();
+            emitLiveSync([SYNC_TOPICS.WISHLIST]);
+            addToast('Your wishlist has been cleared.', 'success');
+            setConfirmClearOpen(false);
+          } catch {
+            addToast('Could not clear wishlist. Please try again.', 'error');
+          } finally {
+            setClearing(false);
+          }
+        }}
+      />
     </div>
   );
 };

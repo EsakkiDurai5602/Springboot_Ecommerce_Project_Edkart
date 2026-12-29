@@ -1,11 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Users, Search, ShieldAlert, Eye, X, RefreshCw, Ban, ShieldBan, CheckCircle2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { PromptDialog } from '../../components/ui/PromptDialog';
+import { useToast } from '../../components/ui/Toast';
 import apiClient from '../../services/apiClient';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 
+const USER_MODERATION_PRESETS = {
+  SUSPENDED: ['Under investigation', 'Repeated return misuse', 'Temporary cooldown', 'Pending dispute review'],
+  BLOCKED: ['Fraud or payment abuse', 'Abusive / threatening behavior', 'Repeated policy violations', 'Fake or spam orders'],
+  ACTIVE: ['Issue resolved', 'Appeal approved', 'Verified legitimate', 'Cooldown completed'],
+  REMOVED: ['Permanent policy violation', 'Confirmed fraudulent account', 'User deletion request'],
+};
+
 export const AdminUsersPage = () => {
+  const { addToast } = useToast();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -13,6 +24,7 @@ export const AdminUsersPage = () => {
   const [selected, setSelected] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  const [promptState, setPromptState] = useState(null);
   const [message, setMessage] = useState('');
 
   const load = async () => {
@@ -40,18 +52,31 @@ export const AdminUsersPage = () => {
     }
   };
 
-  const updateStatus = async (userId, status) => {
-    const reason = window.prompt(`Reason for setting user #${userId} to ${status}:`, `Admin moderation: ${status}`);
-    if (reason === null) return;
+  const updateStatus = (userObj, status) => {
+    setPromptState({
+      userId: userObj.id,
+      userName: userObj.fullName || `User #${userObj.id}`,
+      status,
+    });
+  };
+
+  const handleConfirmStatus = async (reason) => {
+    if (!promptState) return;
+    const { userId, userName, status } = promptState;
     setActionBusy(true);
     setMessage('');
     try {
       await apiClient.put(`/admin/users/${userId}/status`, { status, reason });
-      setMessage(`User #${userId} updated to ${status}.`);
+      const msg = `${userName} (#${userId}) updated to ${status}.`;
+      setMessage(msg);
+      addToast(msg, status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'warning' : 'info');
+      setPromptState(null);
       await load();
       if (selected?.id === userId) await openDetails(userId);
     } catch (err) {
-      setMessage(err.message || 'Failed to update status.');
+      const errMsg = err.message || 'Failed to update status.';
+      setMessage(errMsg);
+      addToast(errMsg, 'error');
     } finally {
       setActionBusy(false);
     }
@@ -131,17 +156,17 @@ export const AdminUsersPage = () => {
                       Details
                     </Button>
                     {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' && (
-                      <Button size="xs" variant="warning" disabled={actionBusy} leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(u.id, 'SUSPENDED')}>
+                      <Button size="xs" variant="warning" disabled={actionBusy} leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(u, 'SUSPENDED')}>
                         Suspend
                       </Button>
                     )}
                     {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' && (
-                      <Button size="xs" variant="destructiveSoft" disabled={actionBusy} leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(u.id, 'BLOCKED')}>
+                      <Button size="xs" variant="destructiveSoft" disabled={actionBusy} leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(u, 'BLOCKED')}>
                         Block
                       </Button>
                     )}
                     {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' && (
-                      <Button size="xs" variant="successSoft" disabled={actionBusy} leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(u.id, 'ACTIVE')}>
+                      <Button size="xs" variant="successSoft" disabled={actionBusy} leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(u, 'ACTIVE')}>
                         Reactivate
                       </Button>
                     )}
@@ -153,42 +178,47 @@ export const AdminUsersPage = () => {
         </table>
       </div>
 
-      {selected && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex justify-between items-start">
-              <div>
-                <h2 className="text-lg font-black">{selected.fullName} (#{selected.id})</h2>
-                <p className="text-xs text-slate-500">{selected.email} • {selected.phone || 'No phone'} • Status: {selected.accountStatus}</p>
-              </div>
-              <button onClick={() => setSelected(null)} className="p-1 text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
-            </div>
+      <Modal
+        isOpen={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected ? `${selected.fullName} (#${selected.id})` : ''}
+        subtitle={selected ? `${selected.email} • ${selected.phone || 'No phone'} • Status: ${selected.accountStatus}` : ''}
+        maxWidth="max-w-3xl"
+      >
+        {selected && (
+          <div className="space-y-5 max-h-[65vh] overflow-y-auto pr-1">
             {detailLoading ? <p className="text-xs text-slate-400">Loading details...</p> : (
               <>
                 <div className="space-y-2">
                   <h3 className="font-bold text-sm">Orders ({selected.orders?.length || 0})</h3>
-                  {(selected.orders || []).slice(0, 10).map((o) => (
-                    <div key={o.orderNo || o.orderNumber} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between">
+                  {(selected.orders || []).length === 0 ? (
+                    <p className="text-xs text-slate-400 py-3">No orders placed by this user yet.</p>
+                  ) : (selected.orders || []).slice(0, 10).map((o) => (
+                    <div key={o.orderNo || o.orderNumber} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between gap-3">
                       <div>
                         <p className="font-mono font-bold">#{o.orderNumber || o.orderNo} ({(o.items || o.orderItem || []).length} products)</p>
                         <p className="text-slate-500">{formatDateTime(o.orderDate || o.createdAt)} • {o.orderStatus || o.status}</p>
                       </div>
-                      <span className="font-bold">{formatCurrency(o.totalAmount)}</span>
+                      <span className="font-bold whitespace-nowrap">{formatCurrency(o.totalAmount)}</span>
                     </div>
                   ))}
                 </div>
                 <div className="space-y-2">
                   <h3 className="font-bold text-sm">Returns, Cancellations & Refunds ({selected.afterSalesCases?.length || 0})</h3>
-                  {(selected.afterSalesCases || []).map((c) => (
-                    <div key={c.id} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between">
+                  {(selected.afterSalesCases || []).length === 0 ? (
+                    <p className="text-xs text-slate-400 py-2">No return or cancellation requests.</p>
+                  ) : (selected.afterSalesCases || []).map((c) => (
+                    <div key={c.id} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between gap-3">
                       <span>Case #{c.id} • {c.caseType} • Order #{c.orderNo}</span>
-                      <span className="font-bold">{c.status}</span>
+                      <span className="font-bold whitespace-nowrap">{c.status}</span>
                     </div>
                   ))}
                 </div>
                 <div className="space-y-2">
                   <h3 className="font-bold text-sm">Reports Against User ({selected.reportsAgainst?.length || 0})</h3>
-                  {(selected.reportsAgainst || []).map((r) => (
+                  {(selected.reportsAgainst || []).length === 0 ? (
+                    <p className="text-xs text-slate-400 py-2">No reports recorded against this user.</p>
+                  ) : (selected.reportsAgainst || []).map((r) => (
                     <div key={r.id} className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 text-xs">
                       <p className="font-bold">Report #{r.id} • {r.reasonCode} • {r.status}</p>
                       <p className="text-slate-500">{r.description}</p>
@@ -198,8 +228,39 @@ export const AdminUsersPage = () => {
               </>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      <PromptDialog
+        isOpen={!!promptState}
+        onClose={() => setPromptState(null)}
+        onSubmit={handleConfirmStatus}
+        isLoading={actionBusy}
+        tone={promptState?.status === 'ACTIVE' ? 'success' : promptState?.status === 'SUSPENDED' ? 'warning' : 'danger'}
+        title={
+          promptState?.status === 'ACTIVE'
+            ? 'Reactivate User Account'
+            : promptState?.status === 'SUSPENDED'
+              ? 'Suspend User Account'
+              : 'Block User Account'
+        }
+        targetLabel={promptState ? `${promptState.userName} • #${promptState.userId}` : ''}
+        subtitle={
+          promptState?.status === 'ACTIVE'
+            ? 'This immediately restores login and shopping access for this customer.'
+            : `This sets the account status to ${promptState?.status} and records an audit log entry.`
+        }
+        label="Moderation Reason"
+        defaultValue={promptState ? `Admin moderation: ${promptState.status}` : ''}
+        presets={promptState ? (USER_MODERATION_PRESETS[promptState.status] || []) : []}
+        confirmText={
+          promptState?.status === 'ACTIVE'
+            ? 'Reactivate User'
+            : promptState?.status === 'SUSPENDED'
+              ? 'Suspend User'
+              : 'Block User'
+        }
+      />
     </div>
   );
 };

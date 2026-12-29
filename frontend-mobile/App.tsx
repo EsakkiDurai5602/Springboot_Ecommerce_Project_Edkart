@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
+import { AppDialogProvider } from './src/components/AppDialogProvider';
 import { useAuthStore } from './src/store/useAuthStore';
 import { useStore } from './src/store/useCartStore';
 import { syncService } from './src/services/syncService';
@@ -98,7 +99,9 @@ export default function App() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <Bootstrapper />
+          <AppDialogProvider>
+            <Bootstrapper />
+          </AppDialogProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

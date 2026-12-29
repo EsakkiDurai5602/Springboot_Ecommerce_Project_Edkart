@@ -1,14 +1,16 @@
 import React from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '../../theme/ThemeContext';
 import { reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 export const SellerProfileScreen: React.FC<{ route: any; navigation: any }> = ({ route, navigation }) => {
   const { colors, currency } = useTheme();
+  const { showConfirm, showToast } = useAppDialog();
   const sellerId = Number(route.params?.sellerId);
 
   const query = useQuery({
@@ -50,25 +52,31 @@ export const SellerProfileScreen: React.FC<{ route: any; navigation: any }> = ({
           variant="danger"
           size="sm"
           onPress={() =>
-            Alert.alert('Report Seller', `Report "${seller.businessName}"? Choose reason:`, [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Unusual / Fake Products',
-                onPress: () =>
-                  reportService
-                    .reportSeller(seller.id, 'FAKE_PRODUCT', `Reported from seller profile (${seller.businessName})`, 'HIGH')
-                    .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
-                    .catch((e: any) => Alert.alert('Error', e?.message || 'Unable to submit report.')),
-              },
-              {
-                text: 'Fraud / Poor Service',
-                onPress: () =>
-                  reportService
-                    .reportSeller(seller.id, 'FRAUD', `Reported from seller profile (${seller.businessName})`, 'HIGH')
-                    .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
-                    .catch((e: any) => Alert.alert('Error', e?.message || 'Unable to submit report.')),
-              },
-            ])
+            showConfirm({
+              title: 'Report Seller',
+              message: `Report "${seller.businessName}"? Choose a reason:`,
+              tone: 'danger',
+              actions: [
+                {
+                  text: 'Unusual / Fake Products',
+                  tone: 'danger',
+                  onPress: () =>
+                    reportService
+                      .reportSeller(seller.id, 'FAKE_PRODUCT', `Reported from seller profile (${seller.businessName})`, 'HIGH')
+                      .then(() => showToast('Report submitted to Admin for review.', 'success'))
+                      .catch((e: any) => showToast(e?.message || 'Unable to submit report.', 'danger')),
+                },
+                {
+                  text: 'Fraud / Poor Service',
+                  tone: 'warning',
+                  onPress: () =>
+                    reportService
+                      .reportSeller(seller.id, 'FRAUD', `Reported from seller profile (${seller.businessName})`, 'HIGH')
+                      .then(() => showToast('Report submitted to Admin for review.', 'success'))
+                      .catch((e: any) => showToast(e?.message || 'Unable to submit report.', 'danger')),
+                },
+              ],
+            })
           }
         />
       </View>

@@ -10,14 +10,29 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { PromptDialog } from '../../components/ui/PromptDialog';
+import { useToast } from '../../components/ui/Toast';
 import apiClient from '../../services/apiClient';
 import { formatDateTime } from '../../utils/formatters';
 import { subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 
+const REPORT_NOTE_PRESETS = {
+  WARN: ['Formal warning issued', 'First-time policy notice', 'Reminded of store terms'],
+  LEGITIMATE: ['Verified valid complaint', 'Evidence reviewed and confirmed', 'Account flagged for review'],
+  NOT_LEGITIMATE: ['Insufficient evidence', 'Order fulfilled as agreed', 'No policy breach found'],
+  SUSPENDED: ['Temporary 7-day suspension', 'Pending merchant remediation', 'Repeated dispute threshold'],
+  BLOCKED: ['Severe policy breach confirmed', 'Fraudulent behavior detected', 'Permanent block applied'],
+  REMOVED: ['Account permanently removed', 'Repeated severe violations'],
+  REJECTED: ['Duplicate or invalid report', 'Resolved without action'],
+};
+
 export const AdminReportsPage = () => {
+  const { addToast } = useToast();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [promptState, setPromptState] = useState(null);
   const [message, setMessage] = useState('');
 
   const load = async () => {
@@ -35,15 +50,27 @@ export const AdminReportsPage = () => {
   useEffect(() => { load(); }, [statusFilter]);
   useEffect(() => subscribeLiveSync([SYNC_TOPICS.REPORTS], load), [statusFilter]);
 
-  const resolve = async (reportId, status, accountAction = 'NONE', durationDays = null) => {
-    const adminNote = window.prompt(`Admin note for Report #${reportId} (${status} / ${accountAction}):`, `Marked ${status}`);
-    if (adminNote === null) return;
+  const resolve = (reportId, status, accountAction = 'NONE', durationDays = null) => {
+    setPromptState({ reportId, status, accountAction, durationDays });
+  };
+
+  const handleConfirmResolve = async (adminNote) => {
+    if (!promptState) return;
+    const { reportId, status, accountAction, durationDays } = promptState;
+    setActionBusy(true);
     try {
       await apiClient.put(`/admin/reports/${reportId}/resolve`, { status, accountAction, adminNote, durationDays });
-      setMessage(`Report #${reportId} resolved as ${status}${accountAction !== 'NONE' ? ` (${accountAction}${durationDays ? ` ${durationDays}d` : ''})` : ''}.`);
+      const msg = `Report #${reportId} resolved as ${status}${accountAction !== 'NONE' ? ` (${accountAction}${durationDays ? ` ${durationDays}d` : ''})` : ''}.`;
+      setMessage(msg);
+      addToast(msg, status === 'LEGITIMATE' || status === 'RESOLVED' ? 'success' : 'info');
+      setPromptState(null);
       load();
     } catch (err) {
-      setMessage(err.message || 'Unable to resolve report.');
+      const errMsg = err.message || 'Unable to resolve report.';
+      setMessage(errMsg);
+      addToast(errMsg, 'error');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -112,6 +139,37 @@ export const AdminReportsPage = () => {
           ))}
         </div>
       )}
+
+      <PromptDialog
+        isOpen={!!promptState}
+        onClose={() => setPromptState(null)}
+        onSubmit={handleConfirmResolve}
+        isLoading={actionBusy}
+        tone={
+          promptState?.accountAction === 'BLOCKED' || promptState?.accountAction === 'REMOVED'
+            ? 'danger'
+            : promptState?.accountAction === 'SUSPENDED' || promptState?.accountAction === 'WARN'
+              ? 'warning'
+              : promptState?.status === 'LEGITIMATE'
+                ? 'success'
+                : 'info'
+        }
+        title="Resolve Moderation Report"
+        targetLabel={
+          promptState
+            ? `Report #${promptState.reportId} • ${promptState.status}${promptState.accountAction !== 'NONE' ? ` • ${promptState.accountAction}${promptState.durationDays ? ` ${promptState.durationDays}d` : ''}` : ''}`
+            : ''
+        }
+        subtitle="Record an official administrative decision. Reporter identities remain confidential."
+        label="Admin Decision Note"
+        defaultValue={promptState ? `Marked ${promptState.status}` : ''}
+        presets={
+          promptState
+            ? (REPORT_NOTE_PRESETS[promptState.accountAction !== 'NONE' ? promptState.accountAction : promptState.status] || [])
+            : []
+        }
+        confirmText="Save Decision"
+      />
     </div>
   );
 };

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Dimensions,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,7 @@ import { wishlistService } from '../../services/wishlistService';
 import { reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 const { width } = Dimensions.get('window');
@@ -28,6 +28,7 @@ const { width } = Dimensions.get('window');
 export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({ route, navigation }) => {
   const { productId } = route.params;
   const { colors, currency } = useTheme();
+  const { showConfirm, showToast } = useAppDialog();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { wishlist, setCart, setWishlist } = useStore();
 
@@ -82,10 +83,10 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
         }
         navigation.navigate('Checkout');
       } else {
-        Alert.alert('Added to Cart', `${product.name} added to your cart.`);
+        showToast(`${product.name} added to your cart.`, 'success');
       }
     } catch (err: any) {
-      Alert.alert('Cart Error', err?.message || 'Unable to add item.');
+      showToast(err?.message || 'Unable to add item.', 'danger');
     }
   };
 
@@ -99,8 +100,9 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
         ? await wishlistService.removeItem(product.id)
         : await wishlistService.addItem(product.id);
       setWishlist(res);
+      showToast(isWishlisted ? 'Removed from wishlist.' : 'Saved to wishlist.', 'info');
     } catch (err: any) {
-      Alert.alert('Wishlist Error', err?.message || 'Unable to update wishlist.');
+      showToast(err?.message || 'Unable to update wishlist.', 'danger');
     }
   };
 
@@ -115,9 +117,9 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
       await productService.addReview(product.id, reviewRating, reviewText.trim());
       setReviewText('');
       query.refetch();
-      Alert.alert('Thank you', 'Your review has been posted.');
+      showToast('Thank you! Your review has been posted.', 'success');
     } catch (err: any) {
-      Alert.alert('Review Error', err?.message || 'Unable to submit review.');
+      showToast(err?.message || 'Unable to submit review.', 'danger');
     } finally {
       setSubmittingReview(false);
     }
@@ -202,25 +204,31 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
                     leftIcon={<Flag size={13} color={colors.danger} />}
                     onPress={() => {
                       const sellerId = Number((product as any).sellerId);
-                      Alert.alert('Report Seller', `Report "${product.seller}"? Choose reason:`, [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Unusual / Fake Product',
-                          onPress: () =>
-                            reportService
-                              .reportSeller(sellerId, 'FAKE_PRODUCT', `Product: ${product.name}`, 'HIGH')
-                              .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
-                              .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
-                        },
-                        {
-                          text: 'Misleading Price / Info',
-                          onPress: () =>
-                            reportService
-                              .reportSeller(sellerId, 'MISLEADING_DISCOUNT', `Product: ${product.name}`, 'MEDIUM')
-                              .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
-                              .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
-                        },
-                      ]);
+                      showConfirm({
+                        title: 'Report Seller',
+                        message: `Report "${product.seller}"? Choose a reason:`,
+                        tone: 'danger',
+                        actions: [
+                          {
+                            text: 'Unusual / Fake Product',
+                            tone: 'danger',
+                            onPress: () =>
+                              reportService
+                                .reportSeller(sellerId, 'FAKE_PRODUCT', `Product: ${product.name}`, 'HIGH')
+                                .then(() => showToast('Report submitted to Admin.', 'success'))
+                                .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                          },
+                          {
+                            text: 'Misleading Price / Info',
+                            tone: 'warning',
+                            onPress: () =>
+                              reportService
+                                .reportSeller(sellerId, 'MISLEADING_DISCOUNT', `Product: ${product.name}`, 'MEDIUM')
+                                .then(() => showToast('Report submitted to Admin.', 'success'))
+                                .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                          },
+                        ],
+                      });
                     }}
                   />
                 ) : null}

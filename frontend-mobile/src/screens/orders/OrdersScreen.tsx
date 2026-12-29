@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import { orderService } from '../../services/orderService';
 import { reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { OrderItem } from '../../types';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
@@ -48,6 +48,7 @@ function formatStatusLabel(status: string): string {
 
 export const OrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showConfirm, showToast } = useAppDialog();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -101,44 +102,40 @@ export const OrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       .map((it) => ({ orderItemId: it.id, quantity: it.quantity || 1 }));
 
     if (reqItems.length === 0) {
-      Alert.alert('Unavailable', 'No eligible items were found for this request.');
+      showToast('No eligible items were found for this request.', 'warning');
       return;
     }
 
-    Alert.alert(
-      caseType === 'RETURN' ? 'Start Return Request' : 'Request Cancellation',
-      `Submit ${caseType.toLowerCase()} request for ${label}?`,
-      [
-        { text: 'No', style: 'cancel' },
-        {
-          text: caseType === 'RETURN' ? 'Submit Return' : 'Yes, Cancel',
-          style: 'destructive',
-          onPress: async () => {
-            const key = `${orderNo}-${caseType}-${reqItems[0].orderItemId}`;
-            setBusyKey(key);
-            try {
-              await orderService.requestAfterSales({
-                orderNo,
-                caseType,
-                reasonCode: 'CUSTOMER_REQUEST',
-                items: reqItems,
-              });
-              await query.refetch();
-              Alert.alert(
-                'Request Submitted',
-                caseType === 'RETURN'
-                  ? 'Your return request has been sent to the seller.'
-                  : 'Your cancellation request has been sent to the seller.'
-              );
-            } catch (err: any) {
-              Alert.alert('Request Failed', err?.message || 'Unable to submit request right now.');
-            } finally {
-              setBusyKey(null);
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: caseType === 'RETURN' ? 'Start Return Request' : 'Request Cancellation',
+      message: `Submit ${caseType.toLowerCase()} request for ${label}?`,
+      tone: 'warning',
+      confirmText: caseType === 'RETURN' ? 'Submit Return' : 'Yes, Cancel',
+      cancelText: 'Keep Order',
+      onConfirm: async () => {
+        const key = `${orderNo}-${caseType}-${reqItems[0].orderItemId}`;
+        setBusyKey(key);
+        try {
+          await orderService.requestAfterSales({
+            orderNo,
+            caseType,
+            reasonCode: 'CUSTOMER_REQUEST',
+            items: reqItems,
+          });
+          await query.refetch();
+          showToast(
+            caseType === 'RETURN'
+              ? 'Return request sent to the seller.'
+              : 'Cancellation request sent to the seller.',
+            'success'
+          );
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to submit request right now.', 'danger');
+        } finally {
+          setBusyKey(null);
+        }
+      },
+    });
   };
 
   return (
@@ -284,25 +281,31 @@ export const OrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                           style={styles.itemActionBtn}
                           onPress={() => {
                             const sellerId = Number((item as any).sellerId);
-                            Alert.alert('Report Seller', `Report seller for "${item.name}"? Choose reason:`, [
-                              { text: 'Cancel', style: 'cancel' },
-                              {
-                                text: 'Unusual / Fake Product',
-                                onPress: () =>
-                                  reportService
-                                    .reportSeller(sellerId, 'FAKE_PRODUCT', `Order #${order.orderNo}: Unusual or fake product (${item.name}).`, 'HIGH')
-                                    .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
-                                    .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
-                              },
-                              {
-                                text: 'Not Delivered Properly',
-                                onPress: () =>
-                                  reportService
-                                    .reportSeller(sellerId, 'NON_DELIVERY', `Order #${order.orderNo}: Delivery issue with ${item.name}.`, 'HIGH')
-                                    .then(() => Alert.alert('Reported', 'Report submitted to Admin.'))
-                                    .catch((e: any) => Alert.alert('Error', e?.message || 'Could not submit report.')),
-                              },
-                            ]);
+                            showConfirm({
+                              title: 'Report Seller',
+                              message: `Report seller for "${item.name}"? Choose a reason:`,
+                              tone: 'danger',
+                              actions: [
+                                {
+                                  text: 'Unusual / Fake Product',
+                                  tone: 'danger',
+                                  onPress: () =>
+                                    reportService
+                                      .reportSeller(sellerId, 'FAKE_PRODUCT', `Order #${order.orderNo}: Unusual or fake product (${item.name}).`, 'HIGH')
+                                      .then(() => showToast('Report submitted to Admin.', 'success'))
+                                      .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                                },
+                                {
+                                  text: 'Not Delivered Properly',
+                                  tone: 'warning',
+                                  onPress: () =>
+                                    reportService
+                                      .reportSeller(sellerId, 'NON_DELIVERY', `Order #${order.orderNo}: Delivery issue with ${item.name}.`, 'HIGH')
+                                      .then(() => showToast('Report submitted to Admin.', 'success'))
+                                      .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                                },
+                              ],
+                            });
                           }}
                         />
                       ) : null}

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -23,10 +22,12 @@ import { ProductCard } from '../../components/ProductCard';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { EdziaMascot } from '../../components/EdziaMascot';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { Product } from '../../types';
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
+  const { showToast } = useAppDialog();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
@@ -68,9 +69,9 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     try {
       const updated = await cartService.addItem(product.id, 1);
       setCart(updated);
-      Alert.alert('Added to Cart', `${product.name} added to your cart.`);
+      showToast(`${product.name} added to cart.`, 'success');
     } catch (err: any) {
-      Alert.alert('Cart Error', err?.message || 'Unable to add item.');
+      showToast(err?.message || 'Unable to add item.', 'danger');
     }
   };
 
@@ -80,12 +81,14 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       return;
     }
     try {
-      const res = wishIds.has(product.id)
-        ? await wishlistService.removeItem(product.id)
-        : await wishlistService.addItem(product.id);
+      const added = !wishIds.has(product.id);
+      const res = added
+        ? await wishlistService.addItem(product.id)
+        : await wishlistService.removeItem(product.id);
       setWishlist(res);
+      showToast(added ? 'Saved to wishlist.' : 'Removed from wishlist.', 'info');
     } catch (err: any) {
-      Alert.alert('Wishlist Error', err?.message || 'Unable to update wishlist.');
+      showToast(err?.message || 'Unable to update wishlist.', 'danger');
     }
   };
 

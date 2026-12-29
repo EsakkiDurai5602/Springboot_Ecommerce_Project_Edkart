@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Search, SlidersHorizontal } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -9,6 +9,7 @@ import { productService } from '../../services/productService';
 import { cartService } from '../../services/cartService';
 import { wishlistService } from '../../services/wishlistService';
 import { ProductCard } from '../../components/ProductCard';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { Product } from '../../types';
 
 const SORTS: { key: 'featured' | 'price_asc' | 'price_desc' | 'rating' | 'highest_discount' | 'newest'; label: string }[] = [
@@ -22,6 +23,7 @@ const SORTS: { key: 'featured' | 'price_asc' | 'price_desc' | 'rating' | 'highes
 
 export const SearchScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const { colors } = useTheme();
+  const { showToast } = useAppDialog();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { wishlist, setCart, setWishlist } = useStore();
 
@@ -86,9 +88,9 @@ export const SearchScreen: React.FC<{ navigation: any; route: any }> = ({ naviga
     try {
       const updated = await cartService.addItem(product.id, 1);
       setCart(updated);
-      Alert.alert('Added to Cart', `${product.name} added to your cart.`);
+      showToast(`${product.name} added to cart.`, 'success');
     } catch (err: any) {
-      Alert.alert('Cart Error', err?.message || 'Unable to add item.');
+      showToast(err?.message || 'Unable to add item.', 'danger');
     }
   };
 
@@ -98,12 +100,14 @@ export const SearchScreen: React.FC<{ navigation: any; route: any }> = ({ naviga
       return;
     }
     try {
-      const res = wishIds.has(product.id)
-        ? await wishlistService.removeItem(product.id)
-        : await wishlistService.addItem(product.id);
+      const added = !wishIds.has(product.id);
+      const res = added
+        ? await wishlistService.addItem(product.id)
+        : await wishlistService.removeItem(product.id);
       setWishlist(res);
+      showToast(added ? 'Saved to wishlist.' : 'Removed from wishlist.', 'info');
     } catch (err: any) {
-      Alert.alert('Wishlist Error', err?.message || 'Unable to update wishlist.');
+      showToast(err?.message || 'Unable to update wishlist.', 'danger');
     }
   };
 

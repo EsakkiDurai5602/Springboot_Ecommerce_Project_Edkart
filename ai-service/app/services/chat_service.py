@@ -24,7 +24,7 @@ from app.services.confirmation_guard import (
 )
 from app.services.conversation_manager import ConversationManager, conversation_manager
 from app.services.guardrails import guardrail_service
-from app.services.intent_classifier import intent_classifier
+from app.services.intent_classifier import intent_classifier, parse_admin_moderation_status
 from app.services.response_formatter import format_fallback_response, normalize_product_card
 from app.services.retrieval_service import ProductRetrievalService, retrieval_service
 from app.tools.admin_tools import admin_tools
@@ -270,15 +270,21 @@ class ChatOrchestrationService:
                 lower_msg = message.lower()
                 is_sellers = "seller" in lower_msg
                 target_label = "SELLERS" if is_sellers else "USERS"
-                action_word = "REMOVED" if any(w in lower_msg for w in ["remove", "delete"]) else "BLOCKED" if "block" in lower_msg else "SUSPENDED"
-                phrase = f"{'remove' if action_word == 'REMOVED' else 'block' if action_word == 'BLOCKED' else 'suspend'} all {'sellers' if is_sellers else 'users'}"
+                action_word = self._parse_admin_moderation_status(lower_msg)
+                verb_map = {"ACTIVE": "reactivate", "REMOVED": "remove", "BLOCKED": "block", "SUSPENDED": "suspend"}
+                phrase = f"{verb_map.get(action_word, 'suspend')} all {'sellers' if is_sellers else 'users'}"
+                risk_text = (
+                    f"This restores access for EVERY {target_label[:-1].lower()} account on EdKart."
+                    if action_word == "ACTIVE"
+                    else f"This affects EVERY {target_label[:-1].lower()} account on the entire EdKart platform. Double-check before confirming!"
+                )
                 pending_action = PendingAction(
                     action_type="ADMIN_BULK_MODERATE",
                     tool_name="admin_tools.bulk_moderate",
-                    summary=f"CRITICAL: Set ALL {target_label} status to {action_word}.",
-                    payload={"target": target_label, "status": action_word, "reason": "Admin bulk action via AI"},
+                    summary=f"Set ALL {target_label} status to {action_word}.",
+                    payload={"target": target_label, "status": action_word, "reason": f"Admin bulk action ({action_word}) via EDZIA"},
                     required_phrase=phrase,
-                    risk_reason=f"This affects EVERY {target_label[:-1]} account on the entire EdKart platform. Double-check before confirming!",
+                    risk_reason=risk_text,
                 )
                 confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
                 return (
@@ -286,51 +292,71 @@ class ChatOrchestrationService:
                     {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)},
                     None,
                     response_style,
-                    [phrase, "cancel"],
+                    ["okey", phrase, "cancel"],
                 )
             elif intent == "ADMIN_MODERATE_SELLER":
                 lower_msg = message.lower()
-                sid_m = re.search(r"(?:seller\s*#?|#)(\d+)", lower_msg)
-                next_st = "ACTIVE" if any(w in lower_msg for w in ["reactivate", "unblock"]) else "REMOVED" if any(w in lower_msg for w in ["remove", "delete"]) else "BLOCKED" if any(w in lower_msg for w in ["block", "ban"]) else "SUSPENDED"
-                if not sid_m:
+                next_st = self._parse_admin_moderation_status(lower_msg)
+                sid_val, lookup_err = await self._resolve_admin_seller_id(message, user.raw_token)
+                if not sid_val:
                     tool_executed = "admin_tools.list_sellers"
                     tool_data = await admin_tools.list_sellers(user_jwt=user.raw_token)
+                    if lookup_err:
+                        tool_data["message"] = lookup_err
                 else:
-                    sid_val = int(sid_m.group(1))
+                    action_label = "reactivate" if next_st == "ACTIVE" else next_st.lower()
+                    risk_reason = (
+                        "Reactivating this seller immediately restores storefront access and makes their active products visible again."
+                        if next_st == "ACTIVE"
+                        else "Seller moderation immediately affects storefront access and product visibility."
+                    )
+                    phrase = f"{action_label} seller {sid_val}"
                     pending_action = PendingAction(
                         action_type="ADMIN_MODERATE_SELLER",
                         tool_name="admin_tools.update_seller_status",
                         summary=f"Change Seller #{sid_val} status to {next_st}.",
-                        payload={"seller_id": sid_val, "status": next_st, "reason": f"Admin moderation ({next_st})"},
-                        required_phrase=f"{next_st.lower()} seller {sid_val}",
-                        risk_reason="Seller moderation immediately affects storefront access and product visibility.",
+                        payload={"seller_id": sid_val, "status": next_st, "reason": f"Admin moderation ({next_st}) via EDZIA"},
+                        required_phrase=phrase,
+                        risk_reason=risk_reason,
                     )
                     confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
-                    return ("admin_tools.update_seller_status", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", "cancel"])
+                    return ("admin_tools.update_seller_status", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", phrase, "cancel"])
             elif intent == "ADMIN_MODERATE_USER":
                 lower_msg = message.lower()
-                uid_m = re.search(r"(?:user\s*#?|customer\s*#?|#)(\d+)", lower_msg)
-                next_st = "ACTIVE" if any(w in lower_msg for w in ["reactivate", "unblock"]) else "REMOVED" if any(w in lower_msg for w in ["remove", "delete"]) else "BLOCKED" if any(w in lower_msg for w in ["block", "ban"]) else "SUSPENDED"
-                if not uid_m:
+                next_st = self._parse_admin_moderation_status(lower_msg)
+                uid_val, lookup_err = await self._resolve_admin_user_id(message, user.raw_token)
+                if not uid_val:
                     tool_executed = "admin_tools.list_users"
                     tool_data = await admin_tools.list_users(user_jwt=user.raw_token)
+                    if lookup_err:
+                        tool_data["message"] = lookup_err
                 else:
-                    uid_val = int(uid_m.group(1))
+                    action_label = "reactivate" if next_st == "ACTIVE" else next_st.lower()
+                    risk_reason = (
+                        "Reactivating this user immediately restores login and shopping access."
+                        if next_st == "ACTIVE"
+                        else "User moderation immediately affects login and shopping access."
+                    )
+                    phrase = f"{action_label} user {uid_val}"
                     pending_action = PendingAction(
                         action_type="ADMIN_MODERATE_USER",
                         tool_name="admin_tools.update_user_status",
                         summary=f"Change User #{uid_val} status to {next_st}.",
-                        payload={"user_id": uid_val, "status": next_st, "reason": f"Admin moderation ({next_st})"},
-                        required_phrase=f"{next_st.lower()} user {uid_val}",
-                        risk_reason="User moderation immediately affects login and shopping access.",
+                        payload={"user_id": uid_val, "status": next_st, "reason": f"Admin moderation ({next_st}) via EDZIA"},
+                        required_phrase=phrase,
+                        risk_reason=risk_reason,
                     )
                     confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
-                    return ("admin_tools.update_user_status", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", "cancel"])
+                    return ("admin_tools.update_user_status", {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": confirmation_guard.format_prompt(pending_action)}, None, response_style, ["okey", phrase, "cancel"])
             elif intent == "ADMIN_RESOLVE_REPORT":
                 lower_msg = message.lower()
                 rid_m = re.search(r"(?:report\s*#?|#)(\d+)", lower_msg)
                 rep_st = "LEGITIMATE" if "legitimate" in lower_msg and "not legitimate" not in lower_msg else "NOT_LEGITIMATE" if "not legitimate" in lower_msg else "REJECTED" if any(w in lower_msg for w in ["reject", "dismiss"]) else "ESCALATED" if "escalate" in lower_msg else "RESOLVED"
-                acct_act = "REMOVED" if "remove" in lower_msg else "BLOCKED" if "block" in lower_msg else "SUSPENDED" if "suspend" in lower_msg else "NONE"
+                acct_act = (
+                    self._parse_admin_moderation_status(lower_msg)
+                    if any(w in lower_msg for w in ["reactivat", "reactive", "activat", "unblock", "unban", "unsuspend", "restore", "remove", "block", "ban", "suspend"])
+                    else "NONE"
+                )
                 if not rid_m:
                     tool_executed = "admin_tools.list_reports"
                     tool_data = await admin_tools.list_reports(user_jwt=user.raw_token)
@@ -2230,6 +2256,40 @@ class ChatOrchestrationService:
             tool_data = {"status": "ERROR", "message": "Unsupported confirmed action."}
 
         return action.tool_name, tool_data, ui_data, response_style, suggested
+
+    @staticmethod
+    def _parse_admin_moderation_status(lower_msg: str) -> str:
+        return parse_admin_moderation_status(lower_msg)
+
+    @staticmethod
+    async def _resolve_admin_user_id(message: str, user_jwt: Optional[str]):
+        id_m = re.search(r"#(\d+)", message) or re.search(r"\b(?:user|customer)\s*(?:id\s*)?#?\s*(\d+)\b", message, re.IGNORECASE)
+        if id_m:
+            return int(id_m.group(1)), None
+        email_m = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", message)
+        if email_m:
+            email = email_m.group(0).lower()
+            res = await admin_tools.list_users(q=email, user_jwt=user_jwt)
+            matches = [u for u in (res.get("users") or []) if str(u.get("email", "")).lower() == email]
+            if len(matches) == 1:
+                return int(matches[0]["id"]), None
+            return None, f"Could not find a unique user matching `{email}`. Please specify the user `#ID`."
+        return None, "Please specify the user `#ID` or email (for example: `reactivate user #4`)."
+
+    @staticmethod
+    async def _resolve_admin_seller_id(message: str, user_jwt: Optional[str]):
+        id_m = re.search(r"#(\d+)", message) or re.search(r"\b(?:seller|merchant|vendor)\s*(?:id\s*)?#?\s*(\d+)\b", message, re.IGNORECASE)
+        if id_m:
+            return int(id_m.group(1)), None
+        email_m = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", message)
+        if email_m:
+            email = email_m.group(0).lower()
+            res = await admin_tools.list_sellers(q=email, user_jwt=user_jwt)
+            matches = [s for s in (res.get("sellers") or []) if str(s.get("businessEmail", "")).lower() == email]
+            if len(matches) == 1:
+                return int(matches[0]["id"]), None
+            return None, f"Could not find a unique seller matching `{email}`. Please specify the seller `#ID`."
+        return None, "Please specify the seller `#ID` or business email (for example: `reactivate seller #2`)."
 
     @staticmethod
     def _default_suggestions(role: str) -> List[str]:

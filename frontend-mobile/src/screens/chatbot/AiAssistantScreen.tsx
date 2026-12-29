@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -19,6 +18,7 @@ import { History, Plus, Send, ShoppingCart, Sparkles, Trash2, X } from 'lucide-r
 import { useTheme } from '../../theme/ThemeContext';
 import { MarkdownText } from '../../components/MarkdownText';
 import { EdziaMascot } from '../../components/EdziaMascot';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
 import { aiService } from '../../services/aiService';
@@ -40,6 +40,7 @@ interface ChatMsg {
 
 export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showToast } = useAppDialog();
   const { isAuthenticated, user } = useAuthStore();
   const { setCart, setWishlist, setAppliedCoupon } = useStore();
   const insets = useSafeAreaInsets();
@@ -179,9 +180,9 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
     try {
       const updated = await cartService.addItem(product.id, 1);
       setCart(updated);
-      Alert.alert('Added', `${product.name} added to cart.`);
+      showToast(`${product.name} added to cart.`, 'success');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not add item.');
+      showToast(err?.message || 'Could not add item.', 'danger');
     }
   };
 
@@ -246,7 +247,7 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       setShowHistory(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 120);
     } catch (err: any) {
-      Alert.alert('History Error', err?.message || 'Unable to load that conversation.');
+      showToast(err?.message || 'Unable to load that conversation.', 'danger');
     }
   };
 
@@ -257,8 +258,9 @@ export const AiAssistantScreen: React.FC<{ navigation: any }> = ({ navigation })
       if (conversationId === id) {
         handleNewChat();
       }
+      showToast('Conversation deleted.', 'info');
     } catch (err: any) {
-      Alert.alert('Delete Failed', err?.message || 'Could not delete conversation.');
+      showToast(err?.message || 'Could not delete conversation.', 'danger');
     }
   };
 

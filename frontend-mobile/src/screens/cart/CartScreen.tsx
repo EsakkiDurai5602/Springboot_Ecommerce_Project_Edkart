@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { CheckSquare, Minus, Plus, Square, Tag, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -9,10 +9,12 @@ import { cartService } from '../../services/cartService';
 import { orderService } from '../../services/orderService';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 export const CartScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showToast } = useAppDialog();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { cart, setCart, appliedCoupon, setAppliedCoupon } = useStore();
   const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
@@ -65,7 +67,7 @@ export const CartScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       const updated = await cartService.selectAll(!allSelected);
       setCart(updated);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not update selection.');
+      showToast(err?.message || 'Could not update selection.', 'danger');
     }
   };
 
@@ -74,7 +76,7 @@ export const CartScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       const updated = await cartService.toggleSelection(id, !selected);
       setCart(updated);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not update selection.');
+      showToast(err?.message || 'Could not update selection.', 'danger');
     }
   };
 
@@ -84,7 +86,7 @@ export const CartScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         nextQty <= 0 ? await cartService.removeItem(id) : await cartService.updateItem(id, nextQty);
       setCart(updated);
     } catch (err: any) {
-      Alert.alert('Stock Limit', err?.message || 'Could not update quantity.');
+      showToast(err?.message || 'Could not update quantity.', 'warning');
     }
   };
 

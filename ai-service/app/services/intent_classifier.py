@@ -25,6 +25,25 @@ PRODUCT_DOMAIN_TERMS = [
 ]
 
 
+def parse_admin_moderation_status(lower_msg: str) -> str:
+    text = (lower_msg or "").lower()
+    reactivate_pat = (
+        r"\b(?:reactivat(?:e|ed|ing)?|re-activat(?:e|ed|ing)?|reactive|"
+        r"activat(?:e|ed|ing)?|unblock(?:ed|ing)?|unban(?:ned|ning)?|"
+        r"unsuspend(?:ed|ing)?|restor(?:e|ed|ing)?|re-?enabl(?:e|ed|ing)?|"
+        r"enabl(?:e|ed|ing)?|lift\s+(?:the\s+)?(?:ban|suspension)|"
+        r"remove\s+(?:the\s+)?(?:ban|suspension)|back\s+to\s+active)\b|"
+        r"\b(?:set|make|mark)\b.*\bactive\b"
+    )
+    if re.search(reactivate_pat, text):
+        return "ACTIVE"
+    if re.search(r"\b(?:remove|delete|permanently\s+deactivate)\b", text):
+        return "REMOVED"
+    if re.search(r"\b(?:block|ban)\b", text):
+        return "BLOCKED"
+    return "SUSPENDED"
+
+
 class IntentClassifier:
     _CHECKOUT_WORD = r"(?:check[\s-]*out|vheck[\s-]*out|chck[\s-]*out)"
     _WISHLIST_WORD = r"(?:wish[\s-]*list|whis[\s-]*list|wis[\s-]*list|saved\s+items?|favo(?:u)?rites?)"
@@ -69,15 +88,30 @@ class IntentClassifier:
 
         # Admin-specific intents
         if role == "ADMIN":
-            if re.search(r"\b(?:remove|delete|suspend|block)\s+all\s+(?:sellers?|users?|customers?)\b", text):
+            reactivate_verbs = (
+                r"reactivat(?:e|ed|ing)?|re-activat(?:e|ed|ing)?|reactive|"
+                r"activat(?:e|ed|ing)?|unblock(?:ed|ing)?|unban(?:ned|ning)?|"
+                r"unsuspend(?:ed|ing)?|restor(?:e|ed|ing)?|re-?enabl(?:e|ed|ing)?|"
+                r"enabl(?:e|ed|ing)?|lift\s+(?:the\s+)?(?:ban|suspension)|"
+                r"remove\s+(?:the\s+)?(?:ban|suspension)"
+            )
+            mod_verbs = rf"suspend|block|remove|ban|delete|{reactivate_verbs}"
+            if re.search(rf"\b(?:{mod_verbs})\s+all\s+(?:sellers?|users?|customers?)\b", text):
                 return "ADMIN_BULK_MODERATE"
             if re.search(r"\b(?:resolve|mark|reject|dismiss|escalate|approve)\b.*\breport\b", text):
                 return "ADMIN_RESOLVE_REPORT"
             if re.search(r"\breports?|complaints?|disputes?\b", text):
                 return "ADMIN_REPORTS"
-            if re.search(r"\b(?:suspend|block|remove|ban|reactivate|unblock)\b.*\bseller\b", text):
+            if (
+                re.search(rf"\b(?:{mod_verbs})\b.*\bseller\b", text)
+                or re.search(r"\bseller\b.*\b(?:active|reactivat(?:e|ed)?|reactive|unblock(?:ed)?|unban(?:ned)?|unsuspend(?:ed)?|restor(?:e|ed)?)\b", text)
+            ):
                 return "ADMIN_MODERATE_SELLER"
-            if re.search(r"\b(?:suspend|block|remove|ban|reactivate|unblock)\b.*\b(?:user|customer)\b", text):
+            if (
+                re.search(rf"\b(?:{mod_verbs})\b.*\b(?:user|customer)\d*\b", text)
+                or re.search(r"\b(?:user|customer)\d*\b.*\b(?:active|reactivat(?:e|ed)?|reactive|unblock(?:ed)?|unban(?:ned)?|unsuspend(?:ed)?|restor(?:e|ed)?)\b", text)
+                or (re.search(rf"\b(?:{mod_verbs})\b", text) and re.search(r"\S+@\S+", text))
+            ):
                 return "ADMIN_MODERATE_USER"
             if re.search(r"\bsellers?|merchants?|vendors?\b", text):
                 return "ADMIN_SELLERS"

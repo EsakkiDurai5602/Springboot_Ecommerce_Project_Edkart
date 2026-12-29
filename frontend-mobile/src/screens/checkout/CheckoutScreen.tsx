@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Tag, X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -7,6 +7,7 @@ import { useStore } from '../../store/useCartStore';
 import { addressService, orderService } from '../../services/orderService';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import {
   RazorpayCheckoutModal,
   RazorpayCheckoutSession,
@@ -18,6 +19,7 @@ import { formatCurrency } from '../../utils/formatters';
 
 export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showAlert, showToast } = useAppDialog();
   const user = useAuthStore((s) => s.user);
   const { cart, appliedCoupon, setAppliedCoupon, refreshCart } = useStore();
 
@@ -109,7 +111,7 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
 
   const placeOrder = async () => {
     if (!selectedAddress) {
-      Alert.alert('Delivery Address Required', 'Please add or select a shipping address.');
+      showToast('Please add or select a shipping address.', 'warning');
       navigation.navigate('Addresses');
       return;
     }
@@ -156,11 +158,19 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       const created = await orderService.createOrder(payload);
       setAppliedCoupon(null);
       await refreshCart();
-      Alert.alert('Order Confirmed', `Order #${created.orderNo} placed successfully!`, [
-        { text: 'View Orders', onPress: () => navigation.replace('Orders') },
-      ]);
+      showAlert({
+        title: 'Order Confirmed',
+        message: `Order #${created.orderNo} has been placed successfully!`,
+        tone: 'success',
+        buttonText: 'View Orders',
+        onPress: () => navigation.replace('Orders'),
+      });
     } catch (err: any) {
-      Alert.alert('Checkout Failed', err?.message || 'Unable to place order.');
+      showAlert({
+        title: 'Checkout Failed',
+        message: err?.message || 'Unable to place order right now.',
+        tone: 'danger',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -179,14 +189,19 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       });
       setAppliedCoupon(null);
       await refreshCart();
-      Alert.alert('Payment Verified & Order Confirmed', `Order #${created.orderNo} placed successfully!`, [
-        { text: 'View Orders', onPress: () => navigation.replace('Orders') },
-      ]);
+      showAlert({
+        title: 'Payment Verified & Order Confirmed',
+        message: `Order #${created.orderNo} placed successfully!`,
+        tone: 'success',
+        buttonText: 'View Orders',
+        onPress: () => navigation.replace('Orders'),
+      });
     } catch (err: any) {
-      Alert.alert(
-        'Verification Pending',
-        err?.message || 'Payment succeeded on gateway, but server verification failed. Please check Orders before retrying.'
-      );
+      showAlert({
+        title: 'Verification Pending',
+        message: err?.message || 'Payment succeeded on gateway, but server verification failed. Please check Orders before retrying.',
+        tone: 'warning',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -205,7 +220,11 @@ export const CheckoutScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
         })
         .catch(() => {});
     }
-    Alert.alert('Payment Failed', errPayload.description || 'Your payment was not completed. Your cart items are still saved.');
+    showAlert({
+      title: 'Payment Failed',
+      message: errPayload.description || 'Your payment was not completed. Your cart items are still saved.',
+      tone: 'danger',
+    });
   };
 
   return (

@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTheme } from '../../theme/ThemeContext';
 import { authService } from '../../services/authService';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
+import { useAppDialog } from '../../components/AppDialogProvider';
 
 export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
+  const { showAlert, showToast } = useAppDialog();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [email, setEmail] = useState('');
@@ -37,9 +39,9 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
     try {
       await authService.sendForgotPasswordOtp(email.trim());
       setStep(2);
-      Alert.alert('OTP Sent', 'Check your email for the 6-digit OTP.');
+      showToast('Check your email for the 6-digit OTP.', 'success');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to send OTP.');
+      showAlert({ title: 'OTP Error', message: err?.message || 'Failed to send OTP.', tone: 'danger' });
     } finally {
       setLoading(false);
     }
@@ -51,8 +53,9 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
     try {
       await authService.verifyForgotPasswordOtp(email.trim(), otp.trim());
       setStep(3);
+      showToast('OTP verified. Set your new password.', 'success');
     } catch (err: any) {
-      Alert.alert('Invalid OTP', err?.message || 'Verification failed.');
+      showAlert({ title: 'Invalid OTP', message: err?.message || 'Verification failed.', tone: 'danger' });
     } finally {
       setLoading(false);
     }
@@ -63,10 +66,15 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
     setLoading(true);
     try {
       await authService.resetPassword(email.trim(), otp.trim(), newPassword);
-      Alert.alert('Success', 'Password updated. Please sign in.');
-      navigation.goBack();
+      showAlert({
+        title: 'Password Updated',
+        message: 'Your password has been reset. Please sign in with your new password.',
+        tone: 'success',
+        buttonText: 'Sign In',
+        onPress: () => navigation.goBack(),
+      });
     } catch (err: any) {
-      Alert.alert('Reset Failed', err?.message || 'Could not reset password.');
+      showAlert({ title: 'Reset Failed', message: err?.message || 'Could not reset password.', tone: 'danger' });
     } finally {
       setLoading(false);
     }

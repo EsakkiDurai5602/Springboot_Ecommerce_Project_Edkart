@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Copy, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -9,10 +9,12 @@ import { wishlistService } from '../../services/wishlistService';
 import { cartService } from '../../services/cartService';
 import { EmptyState } from '../../components/EmptyState';
 import { Button } from '../../components/Button';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showConfirm, showToast } = useAppDialog();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { wishlist, setWishlist, setCart, refreshWishlist } = useStore();
 
@@ -50,9 +52,9 @@ export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       const res = await wishlistService.moveToCart(productId, 1);
       setWishlist(res.wishlist);
       setCart(res.cart);
-      Alert.alert('Moved to Cart', 'Product moved from wishlist to cart.');
+      showToast('Moved from wishlist to cart.', 'success');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to move item.');
+      showToast(err?.message || 'Unable to move item.', 'danger');
     }
   };
 
@@ -61,9 +63,9 @@ export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       const res = await wishlistService.copyToCart(productId, 1);
       setWishlist(res.wishlist);
       setCart(res.cart);
-      Alert.alert('Copied to Cart', 'Item copied to cart and kept in your wishlist.');
+      showToast('Copied to cart and kept in wishlist.', 'success');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to copy item.');
+      showToast(err?.message || 'Unable to copy item.', 'danger');
     }
   };
 
@@ -79,7 +81,7 @@ export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       }
       navigation.navigate('Checkout');
     } catch (err: any) {
-      Alert.alert('Checkout Error', err?.message || 'Unable to proceed to checkout.');
+      showToast(err?.message || 'Unable to proceed to checkout.', 'danger');
     }
   };
 
@@ -87,27 +89,28 @@ export const WishlistScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
     try {
       const res = await wishlistService.removeItem(productId);
       setWishlist(res);
+      showToast('Removed from wishlist.', 'info');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to remove item.');
+      showToast(err?.message || 'Unable to remove item.', 'danger');
     }
   };
 
   const handleClearAll = () => {
-    Alert.alert('Clear Wishlist', 'Remove all saved items from your wishlist?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear All',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const res = await wishlistService.clearWishlist();
-            setWishlist(res);
-          } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Unable to clear wishlist.');
-          }
-        },
+    showConfirm({
+      title: 'Clear Wishlist',
+      message: `Remove all ${items.length} saved item${items.length === 1 ? '' : 's'} from your wishlist?`,
+      tone: 'danger',
+      confirmText: 'Clear All',
+      onConfirm: async () => {
+        try {
+          const res = await wishlistService.clearWishlist();
+          setWishlist(res);
+          showToast('Wishlist cleared.', 'success');
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to clear wishlist.', 'danger');
+        }
       },
-    ]);
+    });
   };
 
   return (

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   RefreshControl,
   ScrollView,
@@ -20,12 +19,14 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { sellerService, reportService } from '../../services/aiService';
 import { Button } from '../../components/Button';
 import { AccountStatusBanner } from '../../components/AccountStatusBanner';
+import { useAppDialog } from '../../components/AppDialogProvider';
 import { formatCurrency, resolveImageUrl } from '../../utils/formatters';
 
 type SellerTab = 'overview' | 'products' | 'orders' | 'discounts' | 'returns';
 
 export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, currency } = useTheme();
+  const { showConfirm, showToast } = useAppDialog();
   const insets = useSafeAreaInsets();
   const logout = useAuthStore((s) => s.logout);
   const qc = useQueryClient();
@@ -78,31 +79,31 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
       await sellerService.updateStock(product.id, nextStock);
       refreshAll();
     } catch (err: any) {
-      Alert.alert('Stock Error', err?.message || 'Unable to update stock.');
+      showToast(err?.message || 'Unable to update stock.', 'danger');
     } finally {
       setBusyId(null);
     }
   };
 
   const confirmDeleteProduct = (product: any) => {
-    Alert.alert('Delete Product', `Remove "${product.name}" from your store?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          setBusyId(`del-${product.id}`);
-          try {
-            await sellerService.deleteProduct(product.id);
-            refreshAll();
-          } catch (err: any) {
-            Alert.alert('Delete Failed', err?.message || 'Could not delete product.');
-          } finally {
-            setBusyId(null);
-          }
-        },
+    showConfirm({
+      title: 'Delete Product',
+      message: `Remove "${product.name}" from your store?`,
+      tone: 'danger',
+      confirmText: 'Delete',
+      onConfirm: async () => {
+        setBusyId(`del-${product.id}`);
+        try {
+          await sellerService.deleteProduct(product.id);
+          refreshAll();
+          showToast('Product removed from your store.', 'success');
+        } catch (err: any) {
+          showToast(err?.message || 'Could not delete product.', 'danger');
+        } finally {
+          setBusyId(null);
+        }
       },
-    ]);
+    });
   };
 
   const openEditProduct = (p: any) => {
@@ -121,11 +122,11 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
 
   const handleCreateProduct = async () => {
     if (!pName.trim() || !pCategory.trim() || !pDesc.trim() || !pPrice || !pStock) {
-      Alert.alert('Missing Details', 'Enter name, category, description, price, and stock.');
+      showToast('Enter name, category, description, price, and stock.', 'warning');
       return;
     }
     if (!editingProductId && (!pImg1.trim() || !pImg2.trim())) {
-      Alert.alert('Missing Images', 'Enter 2 image URLs for new products.');
+      showToast('Enter 2 image URLs for new products.', 'warning');
       return;
     }
     setBusyId('create-prod');
@@ -149,9 +150,9 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
       setEditingProductId(null);
       setPName(''); setPBrand(''); setPDesc(''); setPPrice(''); setPStock(''); setPImg1(''); setPImg2('');
       refreshAll();
-      Alert.alert(editingProductId ? 'Updated' : 'Created', editingProductId ? 'Product updated successfully.' : 'Product added to your store.');
+      showToast(editingProductId ? 'Product updated successfully.' : 'Product added to your store.', 'success');
     } catch (err: any) {
-      Alert.alert(editingProductId ? 'Update Failed' : 'Create Failed', err?.message || 'Unable to save product.');
+      showToast(err?.message || 'Unable to save product.', 'danger');
     } finally {
       setBusyId(null);
     }
@@ -162,9 +163,9 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
     try {
       await sellerService.updateOrderStatus(orderNo, nextStatus);
       refreshAll();
-      Alert.alert('Updated', `Order #${orderNo} marked as ${nextStatus}.`);
+      showToast(`Order #${orderNo} marked as ${nextStatus}.`, 'success');
     } catch (err: any) {
-      Alert.alert('Update Failed', err?.message || 'Unable to update order status.');
+      showToast(err?.message || 'Unable to update order status.', 'danger');
     } finally {
       setBusyId(null);
     }
@@ -174,7 +175,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
     const val = Number(dValue);
     const days = Math.max(1, Math.min(365, Number(dDays) || 30));
     if (!dName.trim() || !val || products.length === 0) {
-      Alert.alert('Missing Details', 'Enter a promotion name and valid discount value (with at least 1 product).');
+      showToast('Enter a promotion name and valid discount value.', 'warning');
       return;
     }
     const start = new Date();
@@ -193,9 +194,9 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
       setShowAddDiscount(false);
       setDName('');
       refreshAll();
-      Alert.alert('Applied', 'Discount created across your store products.');
+      showToast('Discount applied across your store products.', 'success');
     } catch (err: any) {
-      Alert.alert('Discount Error', err?.message || 'Unable to create discount.');
+      showToast(err?.message || 'Unable to create discount.', 'danger');
     } finally {
       setBusyId(null);
     }
@@ -203,105 +204,111 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
 
   const handleAfterSalesDecision = (caseId: number, decision: 'APPROVE' | 'REJECT') => {
     const approved = decision === 'APPROVE';
-    Alert.alert(`${decision} Request`, `Confirm ${decision.toLowerCase()}ing case #${caseId}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: decision,
-        style: decision === 'REJECT' ? 'destructive' : 'default',
-        onPress: async () => {
-          setBusyId(`case-${caseId}`);
-          try {
-            await sellerService.decideAfterSales(caseId, approved, `Seller ${decision.toLowerCase()}d via mobile app`);
-            refreshAll();
-            Alert.alert('Updated', `Case #${caseId} ${approved ? 'approved' : 'rejected'}. Stock updated automatically for approved cancellations.`);
-          } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Unable to update case.');
-          } finally {
-            setBusyId(null);
-          }
-        },
+    showConfirm({
+      title: `${approved ? 'Approve' : 'Reject'} Request`,
+      message: `Confirm ${decision.toLowerCase()}ing after-sales case #${caseId}?`,
+      tone: approved ? 'success' : 'danger',
+      confirmText: approved ? 'Approve' : 'Reject',
+      onConfirm: async () => {
+        setBusyId(`case-${caseId}`);
+        try {
+          await sellerService.decideAfterSales(caseId, approved, `Seller ${decision.toLowerCase()}d via mobile app`);
+          refreshAll();
+          showToast(
+            `Case #${caseId} ${approved ? 'approved' : 'rejected'}.${approved ? ' Stock updated automatically.' : ''}`,
+            'success'
+          );
+        } catch (err: any) {
+          showToast(err?.message || 'Unable to update case.', 'danger');
+        } finally {
+          setBusyId(null);
+        }
       },
-    ]);
+    });
   };
 
   const handleReceiveReturn = (caseId: number) => {
-    Alert.alert(
-      'Mark Return Received',
-      'Is the returned product in good condition to restock into inventory?',
-      [
-        { text: 'Cancel', style: 'cancel' },
+    showConfirm({
+      title: 'Mark Return Received',
+      message: 'Is the returned product in good condition to restock into inventory?',
+      tone: 'primary',
+      actions: [
         {
-          text: 'Damaged (No Restock)',
-          style: 'destructive',
-          onPress: async () => {
-            setBusyId(`recv-${caseId}`);
-            try {
-              await sellerService.receiveReturn(caseId, false, 'Marked damaged — not restocked');
-              refreshAll();
-              Alert.alert('Recorded', 'Return marked received as damaged (stock unchanged).');
-            } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Unable to mark return received.');
-            } finally {
-              setBusyId(null);
-            }
-          },
-        },
-        {
-          text: 'Good (Restock)',
+          text: 'Good Condition (Restock)',
+          tone: 'success',
           onPress: async () => {
             setBusyId(`recv-${caseId}`);
             try {
               await sellerService.receiveReturn(caseId, true, 'Returned in good condition — restocked');
               refreshAll();
-              Alert.alert('Restocked', 'Return received and stock increased automatically.');
+              showToast('Return received and stock increased.', 'success');
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Unable to mark return received.');
+              showToast(err?.message || 'Unable to mark return received.', 'danger');
             } finally {
               setBusyId(null);
             }
           },
         },
-      ]
-    );
+        {
+          text: 'Damaged (No Restock)',
+          tone: 'danger',
+          onPress: async () => {
+            setBusyId(`recv-${caseId}`);
+            try {
+              await sellerService.receiveReturn(caseId, false, 'Marked damaged — not restocked');
+              refreshAll();
+              showToast('Return marked damaged (stock unchanged).', 'warning');
+            } catch (err: any) {
+              showToast(err?.message || 'Unable to mark return received.', 'danger');
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ],
+    });
   };
 
   const handleReportCustomer = (ord: any) => {
     const customerId = ord.userId ?? ord.user?.id ?? ord.customerId;
     if (!customerId) {
-      Alert.alert('Unavailable', 'Customer ID is not available for this order.');
+      showToast('Customer ID is not available for this order.', 'warning');
       return;
     }
-    Alert.alert(
-      'Report Customer',
-      `Report customer for order #${ord.orderNo}? Select reason:`,
-      [
-        { text: 'Cancel', style: 'cancel' },
+    showConfirm({
+      title: 'Report Customer',
+      message: `Choose a reason to report the customer for order #${ord.orderNo}:`,
+      tone: 'danger',
+      actions: [
         {
           text: 'Damaged Return',
+          tone: 'warning',
           onPress: () =>
             reportService
               .reportUser(Number(customerId), 'DAMAGED_RETURN', `Order #${ord.orderNo}: Customer returned damaged product.`, 'HIGH')
-              .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
-              .catch((e: any) => Alert.alert('Error', e?.message || 'Failed to submit report.')),
+              .then(() => showToast('Report submitted to Admin for review.', 'success'))
+              .catch((e: any) => showToast(e?.message || 'Failed to submit report.', 'danger')),
         },
         {
           text: 'Threatening / Abuse',
+          tone: 'danger',
           onPress: () =>
             reportService
               .reportUser(Number(customerId), 'THREATENING_BEHAVIOR', `Order #${ord.orderNo}: Abusive or threatening behavior.`, 'CRITICAL')
-              .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
-              .catch((e: any) => Alert.alert('Error', e?.message || 'Failed to submit report.')),
+              .then(() => showToast('Report submitted to Admin for review.', 'success'))
+              .catch((e: any) => showToast(e?.message || 'Failed to submit report.', 'danger')),
         },
         {
           text: 'Incorrect Payment',
+          tone: 'primary',
           onPress: () =>
             reportService
               .reportUser(Number(customerId), 'INCORRECT_PAYMENT', `Order #${ord.orderNo}: Payment discrepancy or fraud suspicion.`, 'HIGH')
-              .then(() => Alert.alert('Reported', 'Report submitted to Admin for review.'))
-              .catch((e: any) => Alert.alert('Error', e?.message || 'Failed to submit report.')),
+              .then(() => showToast('Report submitted to Admin for review.', 'success'))
+              .catch((e: any) => showToast(e?.message || 'Failed to submit report.', 'danger')),
         },
-      ]
-    );
+      ],
+    });
   };
 
   const tabs: { key: SellerTab; label: string }[] = [
@@ -346,10 +353,13 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() =>
-              Alert.alert('Sign Out', 'Sign out of your seller account?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
-              ])
+              showConfirm({
+                title: 'Sign Out',
+                message: 'Sign out of your seller account?',
+                tone: 'danger',
+                confirmText: 'Sign Out',
+                onConfirm: () => logout(),
+              })
             }
             style={{ padding: 6 }}
             accessibilityLabel="Sign out"
