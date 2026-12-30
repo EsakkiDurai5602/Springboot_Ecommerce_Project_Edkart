@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Users, Search, ShieldAlert, Eye, X, RefreshCw, Ban, ShieldBan, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { Users, Search, ShieldAlert, Eye, RefreshCw, Ban, ShieldBan, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Modal } from '../../components/ui/Modal';
 import { PromptDialog } from '../../components/ui/PromptDialog';
 import { useToast } from '../../components/ui/Toast';
 import apiClient from '../../services/apiClient';
@@ -12,71 +12,69 @@ const USER_MODERATION_PRESETS = {
   SUSPENDED: ['Under investigation', 'Repeated return misuse', 'Temporary cooldown', 'Pending dispute review'],
   BLOCKED: ['Fraud or payment abuse', 'Abusive / threatening behavior', 'Repeated policy violations', 'Fake or spam orders'],
   ACTIVE: ['Issue resolved', 'Appeal approved', 'Verified legitimate', 'Cooldown completed'],
-  REMOVED: ['Permanent policy violation', 'Confirmed fraudulent account', 'User deletion request'],
 };
 
 export const AdminUsersPage = () => {
   const { addToast } = useToast();
-  const [users, setUsers] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [selected, setSelected] = useState(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [sortBy, setSortBy] = useState('createdAt');
+  const [sortDir, setSortDir] = useState('desc');
+  const [page, setPage] = useState(0);
+  const [meta, setMeta] = useState({ totalElements: 0, totalPages: 1, size: 15 });
   const [actionBusy, setActionBusy] = useState(false);
   const [promptState, setPromptState] = useState(null);
-  const [message, setMessage] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async (targetPage = page) => {
     setLoading(true);
     try {
-      const res = await apiClient.get('/admin/users', { params: { q: query || undefined, status: statusFilter } });
-      setUsers(Array.isArray(res.data) ? res.data : []);
+      const res = await apiClient.get('/admin/customers', {
+        params: {
+          q: query || undefined,
+          status: statusFilter,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+          sortBy,
+          sortDir,
+          page: targetPage,
+          size: 15,
+        },
+      });
+      setCustomers(Array.isArray(res.data?.content) ? res.data.content : []);
+      setMeta({
+        totalElements: res.data?.totalElements ?? 0,
+        totalPages: Math.max(1, res.data?.totalPages ?? 1),
+        size: res.data?.size ?? 15,
+      });
     } catch {
-      setUsers([]);
+      setCustomers([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [query, statusFilter, fromDate, toDate, sortBy, sortDir, page]);
 
-  useEffect(() => { load(); }, [statusFilter]);
-  useEffect(() => subscribeLiveSync([SYNC_TOPICS.DASHBOARD, SYNC_TOPICS.REPORTS], load), [statusFilter, query]);
+  useEffect(() => { load(page); }, [statusFilter, sortBy, sortDir, page]);
+  useEffect(() => subscribeLiveSync([SYNC_TOPICS.DASHBOARD, SYNC_TOPICS.REPORTS], () => load(page)), [load, page]);
 
-  const openDetails = async (userId) => {
-    setDetailLoading(true);
-    try {
-      const res = await apiClient.get(`/admin/users/${userId}`);
-      setSelected(res.data);
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  const updateStatus = (userObj, status) => {
-    setPromptState({
-      userId: userObj.id,
-      userName: userObj.fullName || `User #${userObj.id}`,
-      status,
-    });
+  const handleSearch = () => {
+    if (page === 0) load(0);
+    else setPage(0);
   };
 
   const handleConfirmStatus = async (reason) => {
     if (!promptState) return;
-    const { userId, userName, status } = promptState;
     setActionBusy(true);
-    setMessage('');
     try {
-      await apiClient.put(`/admin/users/${userId}/status`, { status, reason });
-      const msg = `${userName} (#${userId}) updated to ${status}.`;
-      setMessage(msg);
-      addToast(msg, status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'warning' : 'info');
+      await apiClient.put(`/admin/customers/${promptState.userId}/status`, { status: promptState.status, reason });
+      addToast(`${promptState.userName} (#${promptState.userId}) updated to ${promptState.status}.`, promptState.status === 'ACTIVE' ? 'success' : 'warning');
       setPromptState(null);
-      await load();
-      if (selected?.id === userId) await openDetails(userId);
+      await load(page);
     } catch (err) {
-      const errMsg = err.message || 'Failed to update status.';
-      setMessage(errMsg);
-      addToast(errMsg, 'error');
+      addToast(err.message || 'Failed to update customer status.', 'error');
     } finally {
       setActionBusy(false);
     }
@@ -87,86 +85,102 @@ export const AdminUsersPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Users className="w-6 h-6 text-amber-500" /> User Management
+            <Users className="w-6 h-6 text-brand-600 dark:text-cyan-400" /> Customers ({meta.totalElements})
           </h1>
-          <p className="text-xs text-slate-500">View all customers, orders, returns, refunds, cancellations, reports & account status.</p>
+          <p className="text-xs text-slate-500">
+            Dedicated customer directory (admin and seller accounts excluded). Click any customer to open their full profile.
+          </p>
         </div>
-        <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
+        <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => load(page)}>
           Refresh
         </Button>
       </div>
 
-      {message && <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-2.5 text-xs font-semibold">{message}</div>}
-
-      <div className="flex flex-wrap gap-3 items-center">
+      {/* Filters & Sorting */}
+      <div className="flex flex-wrap gap-2.5 items-center">
         <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
-            placeholder="Search by name, email, phone, or ID..."
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            placeholder="Search customer name, email, phone, or ID..."
             className="bg-transparent text-xs outline-none flex-1"
           />
         </div>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold">
+        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold">
           {['ALL', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'REMOVED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Button variant="primary" size="sm" leftIcon={<Search className="w-3.5 h-3.5" />} onClick={load}>
-          Search
+        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Registered from date" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs" />
+        <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Registered to date" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs" />
+        <select value={`${sortBy}:${sortDir}`} onChange={(e) => { const [b, d] = e.target.value.split(':'); setSortBy(b); setSortDir(d); setPage(0); }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold">
+          <option value="createdAt:desc">Newest first</option>
+          <option value="createdAt:asc">Oldest first</option>
+          <option value="fullName:asc">Name A–Z</option>
+          <option value="accountStatus:asc">Status</option>
+        </select>
+        <Button variant="primary" size="sm" leftIcon={<Search className="w-3.5 h-3.5" />} onClick={handleSearch}>
+          Apply
         </Button>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto w-full max-w-full">
-        <table className="w-full min-w-[760px] text-xs text-left">
+      {/* Table */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-coastal-line dark:border-slate-800 overflow-x-auto w-full max-w-full shadow-sm">
+        <table className="w-full min-w-[820px] text-xs text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px]">
             <tr>
-              <th className="p-3 whitespace-nowrap">User</th>
-              <th className="p-3 whitespace-nowrap">Role</th>
+              <th className="p-3 whitespace-nowrap">Customer</th>
               <th className="p-3 whitespace-nowrap">Status</th>
               <th className="p-3 whitespace-nowrap">Orders</th>
-              <th className="p-3 whitespace-nowrap">Returns/Cancels</th>
+              <th className="p-3 whitespace-nowrap">Total Spent</th>
+              <th className="p-3 whitespace-nowrap">Returns</th>
               <th className="p-3 whitespace-nowrap">Reports</th>
+              <th className="p-3 whitespace-nowrap">Joined</th>
               <th className="p-3 whitespace-nowrap text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
-              <tr><td colSpan={7} className="p-6 text-center text-slate-400">Loading users...</td></tr>
-            ) : users.length === 0 ? (
-              <tr><td colSpan={7} className="p-6 text-center text-slate-400">No users found.</td></tr>
-            ) : users.map((u) => (
+              <tr><td colSpan={8} className="p-8 text-center text-slate-400">Loading customers...</td></tr>
+            ) : customers.length === 0 ? (
+              <tr><td colSpan={8} className="p-8 text-center text-slate-400">No customers match your filters.</td></tr>
+            ) : customers.map((u) => (
               <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td className="p-3">
-                  <p className="font-bold text-slate-900 dark:text-white">{u.fullName} <span className="text-slate-400 font-mono">#{u.id}</span></p>
-                  <p className="text-[11px] text-slate-500 break-all">{u.email}</p>
+                  <Link to={`/admin/customers/${u.id}`} className="group block">
+                    <p className="font-bold text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">
+                      {u.fullName} <span className="text-slate-400 font-mono">#{u.id}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 break-all">{u.email}</p>
+                  </Link>
                 </td>
-                <td className="p-3 font-semibold">{u.role}</td>
                 <td className="p-3">
-                  <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold ${u.accountStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                  <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold ${u.accountStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : u.accountStatus === 'SUSPENDED' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}`}>
                     {u.accountStatus}
                   </span>
                 </td>
-                <td className="p-3">{u.ordersCount}</td>
+                <td className="p-3 font-semibold">{u.ordersCount}</td>
+                <td className="p-3 font-semibold whitespace-nowrap">{formatCurrency(u.totalSpent || 0)}</td>
                 <td className="p-3">{u.afterSalesCount}</td>
-                <td className="p-3">{u.reportsAgainstCount > 0 ? <span className="text-rose-600 font-bold flex items-center gap-1"><ShieldAlert className="w-3 h-3" />{u.reportsAgainstCount}</span> : 0}</td>
+                <td className="p-3">{u.reportsAgainstCount > 0 ? <span className="text-rose-600 font-bold inline-flex items-center gap-1"><ShieldAlert className="w-3 h-3" />{u.reportsAgainstCount}</span> : 0}</td>
+                <td className="p-3 whitespace-nowrap text-[11px] text-slate-500">{formatDateTime(u.createdAt)}</td>
                 <td className="p-3 text-right">
                   <div className="inline-flex items-center justify-end gap-1.5">
-                    <Button size="xs" variant="secondary" leftIcon={<Eye className="w-3 h-3" />} onClick={() => openDetails(u.id)}>
-                      Details
-                    </Button>
-                    {u.role !== 'ADMIN' && u.accountStatus !== 'SUSPENDED' && (
-                      <Button size="xs" variant="warning" disabled={actionBusy} leftIcon={<Ban className="w-3 h-3" />} onClick={() => updateStatus(u, 'SUSPENDED')}>
+                    <Link to={`/admin/customers/${u.id}`}>
+                      <Button size="xs" variant="secondary" leftIcon={<Eye className="w-3 h-3" />}>Profile</Button>
+                    </Link>
+                    {u.accountStatus !== 'SUSPENDED' && (
+                      <Button size="xs" variant="warning" disabled={actionBusy} leftIcon={<Ban className="w-3 h-3" />} onClick={() => setPromptState({ userId: u.id, userName: u.fullName, status: 'SUSPENDED' })}>
                         Suspend
                       </Button>
                     )}
-                    {u.role !== 'ADMIN' && u.accountStatus !== 'BLOCKED' && (
-                      <Button size="xs" variant="destructiveSoft" disabled={actionBusy} leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => updateStatus(u, 'BLOCKED')}>
+                    {u.accountStatus !== 'BLOCKED' && (
+                      <Button size="xs" variant="destructiveSoft" disabled={actionBusy} leftIcon={<ShieldBan className="w-3 h-3" />} onClick={() => setPromptState({ userId: u.id, userName: u.fullName, status: 'BLOCKED' })}>
                         Block
                       </Button>
                     )}
-                    {u.role !== 'ADMIN' && u.accountStatus !== 'ACTIVE' && (
-                      <Button size="xs" variant="successSoft" disabled={actionBusy} leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => updateStatus(u, 'ACTIVE')}>
+                    {u.accountStatus !== 'ACTIVE' && (
+                      <Button size="xs" variant="successSoft" disabled={actionBusy} leftIcon={<CheckCircle2 className="w-3 h-3" />} onClick={() => setPromptState({ userId: u.id, userName: u.fullName, status: 'ACTIVE' })}>
                         Reactivate
                       </Button>
                     )}
@@ -178,58 +192,14 @@ export const AdminUsersPage = () => {
         </table>
       </div>
 
-      <Modal
-        isOpen={!!selected}
-        onClose={() => setSelected(null)}
-        title={selected ? `${selected.fullName} (#${selected.id})` : ''}
-        subtitle={selected ? `${selected.email} • ${selected.phone || 'No phone'} • Status: ${selected.accountStatus}` : ''}
-        maxWidth="max-w-3xl"
-      >
-        {selected && (
-          <div className="space-y-5 max-h-[65vh] overflow-y-auto pr-1">
-            {detailLoading ? <p className="text-xs text-slate-400">Loading details...</p> : (
-              <>
-                <div className="space-y-2">
-                  <h3 className="font-bold text-sm">Orders ({selected.orders?.length || 0})</h3>
-                  {(selected.orders || []).length === 0 ? (
-                    <p className="text-xs text-slate-400 py-3">No orders placed by this user yet.</p>
-                  ) : (selected.orders || []).slice(0, 10).map((o) => (
-                    <div key={o.orderNo || o.orderNumber} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between gap-3">
-                      <div>
-                        <p className="font-mono font-bold">#{o.orderNumber || o.orderNo} ({(o.items || o.orderItem || []).length} products)</p>
-                        <p className="text-slate-500">{formatDateTime(o.orderDate || o.createdAt)} • {o.orderStatus || o.status}</p>
-                      </div>
-                      <span className="font-bold whitespace-nowrap">{formatCurrency(o.totalAmount)}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-2">
-                  <h3 className="font-bold text-sm">Returns, Cancellations & Refunds ({selected.afterSalesCases?.length || 0})</h3>
-                  {(selected.afterSalesCases || []).length === 0 ? (
-                    <p className="text-xs text-slate-400 py-2">No return or cancellation requests.</p>
-                  ) : (selected.afterSalesCases || []).map((c) => (
-                    <div key={c.id} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between gap-3">
-                      <span>Case #{c.id} • {c.caseType} • Order #{c.orderNo}</span>
-                      <span className="font-bold whitespace-nowrap">{c.status}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-2">
-                  <h3 className="font-bold text-sm">Reports Against User ({selected.reportsAgainst?.length || 0})</h3>
-                  {(selected.reportsAgainst || []).length === 0 ? (
-                    <p className="text-xs text-slate-400 py-2">No reports recorded against this user.</p>
-                  ) : (selected.reportsAgainst || []).map((r) => (
-                    <div key={r.id} className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 text-xs">
-                      <p className="font-bold">Report #{r.id} • {r.reasonCode} • {r.status}</p>
-                      <p className="text-slate-500">{r.description}</p>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-      </Modal>
+      {/* Pagination */}
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <span>Page {page + 1} of {meta.totalPages} • {meta.totalElements} customers</span>
+        <div className="flex items-center gap-2">
+          <Button size="xs" variant="outline" disabled={page <= 0} leftIcon={<ChevronLeft className="w-3.5 h-3.5" />} onClick={() => setPage((p) => Math.max(0, p - 1))}>Prev</Button>
+          <Button size="xs" variant="outline" disabled={page + 1 >= meta.totalPages} rightIcon={<ChevronRight className="w-3.5 h-3.5" />} onClick={() => setPage((p) => p + 1)}>Next</Button>
+        </div>
+      </div>
 
       <PromptDialog
         isOpen={!!promptState}
@@ -237,29 +207,13 @@ export const AdminUsersPage = () => {
         onSubmit={handleConfirmStatus}
         isLoading={actionBusy}
         tone={promptState?.status === 'ACTIVE' ? 'success' : promptState?.status === 'SUSPENDED' ? 'warning' : 'danger'}
-        title={
-          promptState?.status === 'ACTIVE'
-            ? 'Reactivate User Account'
-            : promptState?.status === 'SUSPENDED'
-              ? 'Suspend User Account'
-              : 'Block User Account'
-        }
+        title={promptState?.status === 'ACTIVE' ? 'Reactivate Customer Account' : promptState?.status === 'SUSPENDED' ? 'Suspend Customer Account' : 'Block Customer Account'}
         targetLabel={promptState ? `${promptState.userName} • #${promptState.userId}` : ''}
-        subtitle={
-          promptState?.status === 'ACTIVE'
-            ? 'This immediately restores login and shopping access for this customer.'
-            : `This sets the account status to ${promptState?.status} and records an audit log entry.`
-        }
+        subtitle={promptState?.status === 'ACTIVE' ? 'Restores login and shopping access immediately.' : `Sets account status to ${promptState?.status} and records an audit entry.`}
         label="Moderation Reason"
         defaultValue={promptState ? `Admin moderation: ${promptState.status}` : ''}
         presets={promptState ? (USER_MODERATION_PRESETS[promptState.status] || []) : []}
-        confirmText={
-          promptState?.status === 'ACTIVE'
-            ? 'Reactivate User'
-            : promptState?.status === 'SUSPENDED'
-              ? 'Suspend User'
-              : 'Block User'
-        }
+        confirmText={promptState?.status === 'ACTIVE' ? 'Reactivate' : promptState?.status === 'SUSPENDED' ? 'Suspend' : 'Block'}
       />
     </div>
   );

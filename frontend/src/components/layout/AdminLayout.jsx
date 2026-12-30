@@ -31,7 +31,7 @@ export const AdminLayout = () => {
   const navItems = [
     { name: 'Store overview', path: '/admin/dashboard', icon: LayoutDashboard },
     { name: 'EDZIA Admin', path: '/admin/ai-assistant', icon: Sparkles },
-    { name: 'Users', path: '/admin/users', icon: Users },
+    { name: 'Customers', path: '/admin/customers', icon: Users },
     { name: 'Sellers', path: '/admin/sellers', icon: Store },
     { name: 'Reports & Disputes', path: '/admin/reports', icon: Flag },
     { name: 'Catalog & inventory', path: '/admin/products', icon: Package },

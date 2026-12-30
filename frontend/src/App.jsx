@@ -37,7 +37,9 @@ import { AdminProductsPage } from './features/admin/AdminProductsPage';
 import { AdminProductLogsPage } from './features/admin/AdminProductLogsPage';
 import { AdminCouponsPage } from './features/admin/AdminCouponsPage';
 import { AdminUsersPage } from './features/admin/AdminUsersPage';
+import { AdminCustomerProfilePage } from './features/admin/AdminCustomerProfilePage';
 import { AdminSellersPage } from './features/admin/AdminSellersPage';
+import { AdminSellerProfilePage } from './features/admin/AdminSellerProfilePage';
 import { AdminReportsPage } from './features/admin/AdminReportsPage';
 
 // Seller Pages
@@ -108,8 +110,11 @@ export const App = () => {
                     <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
                     <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
                     <Route path="/admin/ai-assistant" element={<AdminAiAssistantPage />} />
-                    <Route path="/admin/users" element={<AdminUsersPage />} />
+                    <Route path="/admin/customers" element={<AdminUsersPage />} />
+                    <Route path="/admin/customers/:id" element={<AdminCustomerProfilePage />} />
+                    <Route path="/admin/users" element={<Navigate to="/admin/customers" replace />} />
                     <Route path="/admin/sellers" element={<AdminSellersPage />} />
+                    <Route path="/admin/sellers/:id" element={<AdminSellerProfilePage />} />
                     <Route path="/admin/reports" element={<AdminReportsPage />} />
                     <Route path="/admin/products" element={<AdminProductsPage />} />
                     <Route path="/admin/product-logs" element={<AdminProductLogsPage />} />

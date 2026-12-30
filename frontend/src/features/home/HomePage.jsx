@@ -256,6 +256,68 @@ export const HomePage = () => {
         </div>
       </section>
 
+      {/* Today's Deals & Best Sellers Discovery Carousels (real backend catalog) */}
+      {products.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Flame className="w-5 h-5 text-rose-500" />
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  Today&apos;s Deals &amp; Top Rated
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">Live discounts and customer favorites across verified sellers</p>
+            </div>
+            <Link to="/shop?sortBy=highest_discount" className="text-xs font-bold text-brand-600 dark:text-cyan-400 hover:underline whitespace-nowrap">
+              See all deals
+            </Link>
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-2 snap-x">
+            {products
+              .slice()
+              .sort((a, b) => Number(b.discountPercent || 0) - Number(a.discountPercent || 0) || Number(b.rating || 0) - Number(a.rating || 0))
+              .slice(0, 8)
+              .map((p) => (
+                <div
+                  key={`deal-${p.id}`}
+                  className="snap-start flex-shrink-0 w-56 rounded-2xl bg-white/95 dark:bg-slate-900 border border-coastal-line dark:border-slate-800 hover:shadow-lg transition-all overflow-hidden flex flex-col"
+                >
+                  <Link to={`/product/${p.id}`} className="relative block h-40 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <img
+                      src={getProductImageUrl(p)}
+                      alt={p.name}
+                      onError={(e) => {
+                        e.target.src = CATEGORY_FALLBACK_IMAGES[p.category] || CATEGORY_FALLBACK_IMAGES.default;
+                      }}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                    {Number(p.discountPercent || 0) > 0 && (
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white whitespace-nowrap">
+                        {Math.round(p.discountPercent)}% OFF
+                      </span>
+                    )}
+                  </Link>
+                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-brand-600 dark:text-cyan-400 truncate">{p.category}</p>
+                      <Link to={`/product/${p.id}`} className="font-bold text-xs text-slate-900 dark:text-white line-clamp-2 hover:text-brand-600">
+                        {p.name}
+                      </Link>
+                    </div>
+                    <div className="pt-1 flex items-baseline justify-between gap-2">
+                      <span className="font-black text-sm text-slate-900 dark:text-white">{formatCurrency(p.price)}</span>
+                      {p.originalPrice && p.originalPrice > p.price && (
+                        <span className="text-[10px] text-slate-400 line-through">{formatCurrency(p.originalPrice)}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
       {/* Special Offer Promotional Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl bg-gradient-to-r from-[#050B18] via-brand-700 to-cyan-600 text-white p-8 sm:p-12 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8">

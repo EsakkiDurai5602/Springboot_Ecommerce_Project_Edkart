@@ -189,14 +189,16 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
 
   const tabs: { key: AdminTab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
-    { key: 'users', label: `Users (${users.length})` },
+    { key: 'users', label: `Customers (${users.filter((u) => String(u.role || 'USER').toUpperCase() === 'USER').length})` },
     { key: 'sellers', label: `Sellers (${sellers.length})` },
     { key: 'products', label: `Products (${adminProducts.length})` },
     { key: 'reports', label: `Reports (${reports.length})` },
     { key: 'coupons', label: `Coupons (${coupons.length})` },
   ];
 
-  const filteredUsers = users.filter((u) => {
+  const filteredUsers = users
+    .filter((u) => String(u.role || 'USER').toUpperCase() === 'USER')
+    .filter((u) => {
     const q = userSearch.trim().toLowerCase();
     if (!q) return true;
     return (

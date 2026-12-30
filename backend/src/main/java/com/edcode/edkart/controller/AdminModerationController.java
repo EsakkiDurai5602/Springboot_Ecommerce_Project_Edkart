@@ -30,12 +30,35 @@ public class AdminModerationController {
         return ResponseEntity.ok(adminModerationService.listAllUsers(q, status));
     }
 
-    @GetMapping("/users/{userId}")
+    @GetMapping("/customers")
+    public ResponseEntity<Map<String, Object>> listCustomers(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(adminModerationService.listCustomersPaged(
+                q, status, fromDate, toDate, sortBy, sortDir, page, size));
+    }
+
+    @GetMapping({"/users/{userId}", "/customers/{userId}"})
     public ResponseEntity<Map<String, Object>> getUserDetails(@PathVariable Long userId) {
         return ResponseEntity.ok(adminModerationService.getUserDetails(userId));
     }
 
-    @PutMapping("/users/{userId}/status")
+    @PutMapping("/customers/{userId}")
+    public ResponseEntity<Map<String, Object>> updateCustomerProfile(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(adminModerationService.updateCustomerProfile(
+                principal.getUser(), userId, body));
+    }
+
+    @PutMapping({"/users/{userId}/status", "/customers/{userId}/status"})
     public ResponseEntity<Map<String, Object>> updateUserStatus(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Long userId,
@@ -52,9 +75,42 @@ public class AdminModerationController {
         return ResponseEntity.ok(adminModerationService.listAllSellers(q, status));
     }
 
+    @GetMapping("/sellers/directory")
+    public ResponseEntity<Map<String, Object>> listSellersDirectory(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String verificationStatus,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(adminModerationService.listSellersPaged(
+                q, status, verificationStatus, fromDate, toDate, sortBy, sortDir, page, size));
+    }
+
     @GetMapping("/sellers/{sellerId}")
     public ResponseEntity<Map<String, Object>> getSellerDetails(@PathVariable Long sellerId) {
         return ResponseEntity.ok(adminModerationService.getSellerDetails(sellerId));
+    }
+
+    @PutMapping("/sellers/{sellerId}")
+    public ResponseEntity<Map<String, Object>> updateSellerProfile(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long sellerId,
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(adminModerationService.updateSellerProfile(
+                principal.getUser(), sellerId, body));
+    }
+
+    @PutMapping("/sellers/{sellerId}/verification")
+    public ResponseEntity<Map<String, Object>> updateSellerVerification(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Long sellerId,
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(adminModerationService.updateSellerVerification(
+                principal.getUser(), sellerId, body.get("verificationStatus"), body.get("kycNotes")));
     }
 
     @PutMapping("/sellers/{sellerId}/status")

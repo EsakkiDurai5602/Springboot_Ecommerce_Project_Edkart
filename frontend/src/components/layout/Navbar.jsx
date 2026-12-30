@@ -557,6 +557,41 @@ export const Navbar = () => {
           </div>
         )}
       </div>
+
+      {/* Amazon-inspired Secondary Category & Deals Navigation Bar */}
+      <nav
+        aria-label="Category shortcuts"
+        className="border-t border-coastal-line/70 dark:border-slate-800/80 bg-[#EFF7FA]/90 dark:bg-slate-950/90"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1.5 h-10 overflow-x-auto no-scrollbar text-xs font-semibold">
+          <Link
+            to="/shop"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900 border border-coastal-line dark:border-slate-800 text-[#0E2438] dark:text-white hover:border-brand-400 whitespace-nowrap flex-shrink-0"
+          >
+            <Menu className="w-3.5 h-3.5 text-brand-600 dark:text-cyan-400" />
+            <span>All Categories</span>
+          </Link>
+          {[
+            { label: "Today's Deals", to: '/shop?sortBy=highest_discount' },
+            { label: 'Smartphones', to: '/shop?category=Smartphones' },
+            { label: 'Laptops', to: '/shop?category=Laptops' },
+            { label: 'Audio', to: '/shop?category=Audio' },
+            { label: 'Headphones', to: '/shop?category=Headphones' },
+            { label: 'Fashion', to: '/shop?category=Fashion' },
+            { label: 'Home & Kitchen', to: '/shop?category=Home+%26+Kitchen' },
+            { label: 'Best Sellers', to: '/shop?sortBy=rating' },
+            { label: 'New Arrivals', to: '/shop?sortBy=newest' },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              className="px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800 hover:text-brand-700 dark:hover:text-cyan-300 whitespace-nowrap flex-shrink-0 transition-colors"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
     </header>
   );
 };

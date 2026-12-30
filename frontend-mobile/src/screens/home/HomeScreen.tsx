@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Heart, Search, Sparkles } from 'lucide-react-native';
+import { Bell, Grid3X3, Search, Sparkles, User } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useStore } from '../../store/useCartStore';
@@ -128,19 +128,16 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         <View style={styles.headerActions}>
           <ThemeToggle />
           <TouchableOpacity
-            onPress={() => navigation.navigate('Wishlist')}
+            onPress={() => navigation.navigate('Categories')}
             style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+            accessibilityLabel="Browse all categories"
           >
-            <Heart size={18} color={colors.text} />
-            {wishlist.totalItems > 0 ? (
-              <View style={[styles.badge, { backgroundColor: colors.danger }]}>
-                <Text style={styles.badgeText}>{wishlist.totalItems}</Text>
-              </View>
-            ) : null}
+            <Grid3X3 size={18} color={colors.text} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => navigation.navigate('Notifications')}
             style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+            accessibilityLabel="Notifications"
           >
             <Bell size={18} color={colors.text} />
             {unreadNotifs > 0 ? (
@@ -148,6 +145,13 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 <Text style={styles.badgeText}>{unreadNotifs}</Text>
               </View>
             ) : null}
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Profile')}
+            style={[styles.iconBtn, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
+            accessibilityLabel="My account and settings"
+          >
+            <User size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -159,17 +163,36 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         }
         contentContainerStyle={styles.content}
       >
-        {/* Search Trigger */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => navigation.navigate('Search')}
-          style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <Search size={18} color={colors.textSubtle} />
-          <Text style={{ color: colors.textSubtle, fontSize: 13 }}>
-            Search smartphones, laptops, fashion, books...
-          </Text>
-        </TouchableOpacity>
+        {/* Amazon-Inspired Search + AI Trigger */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('Search')}
+            style={[styles.searchBar, { flex: 1, marginBottom: 0, backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Search size={18} color={colors.textSubtle} />
+            <Text style={{ color: colors.textSubtle, fontSize: 13 }} numberOfLines={1}>
+              Search smartphones, laptops, deals...
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('EDZIA')}
+            accessibilityLabel="Ask EDZIA AI"
+            style={{
+              height: 44,
+              paddingHorizontal: 12,
+              borderRadius: 14,
+              backgroundColor: colors.primary,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Sparkles size={16} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>AI</Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Hero Banner */}
         <View

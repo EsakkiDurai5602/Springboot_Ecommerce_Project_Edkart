@@ -155,9 +155,9 @@ export const AdminDashboardPage = () => {
                 Add product
               </Button>
             </Link>
-            <Link to="/admin/users">
+            <Link to="/admin/customers">
               <Button variant="secondary">
-                Manage users
+                Manage customers
               </Button>
             </Link>
           </div>
@@ -216,8 +216,8 @@ export const AdminDashboardPage = () => {
               title="Recent orders"
               subtitle="The latest orders placed by your customers"
               action={
-                <Link to="/admin/users" className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-amber-400 dark:hover:text-amber-300">
-                  View in Users
+                <Link to="/admin/customers" className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-amber-400 dark:hover:text-amber-300">
+                  View in Customers
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               }

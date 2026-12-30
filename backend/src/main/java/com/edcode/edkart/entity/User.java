@@ -39,6 +39,9 @@ public class User {
 
     private Boolean emailVerified = true;
 
+    @Column(name = "phone_verified", nullable = false)
+    private Boolean phoneVerified = false;
+
     private String phone;
     private String street;
     private String city;
@@ -54,6 +57,21 @@ public class User {
     private Cart cart;
 
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt = LocalDateTime.now();
+
+    @PrePersist
+    public void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        if (this.createdAt == null) this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    public void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 
     public User() {
     }
@@ -220,5 +238,21 @@ public class User {
 
     public void setWarningCount(Integer warningCount) {
         this.warningCount = warningCount == null ? 0 : warningCount;
+    }
+
+    public Boolean getPhoneVerified() {
+        return Boolean.TRUE.equals(phoneVerified);
+    }
+
+    public void setPhoneVerified(Boolean phoneVerified) {
+        this.phoneVerified = Boolean.TRUE.equals(phoneVerified);
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

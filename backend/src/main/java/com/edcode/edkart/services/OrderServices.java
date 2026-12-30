@@ -169,11 +169,12 @@ public class OrderServices {
         allocateRefundableLineTotals(order, pricing.subtotal());
 
         if (couponRepository != null && pricing.normalizedCouponCode() != null) {
-            couponRepository.findByCodeIgnoreCase(pricing.normalizedCouponCode()).ifPresent(coupon -> {
-                coupon.setUsageCount((coupon.getUsageCount() == null ? 0 : coupon.getUsageCount()) + 1);
-                coupon.setUpdatedAt(LocalDateTime.now());
-                couponRepository.save(coupon);
-            });
+            int incremented = couponRepository.incrementUsageAtomically(
+                    pricing.normalizedCouponCode(), LocalDateTime.now());
+            if (incremented == 0) {
+                throw new RuntimeException("Coupon '" + pricing.normalizedCouponCode()
+                        + "' is no longer available or has reached its usage limit.");
+            }
         }
 
         String orderNo = "EDK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
