@@ -232,6 +232,52 @@ export const ProductDetailScreen: React.FC<{ route: any; navigation: any }> = ({
                     }}
                   />
                 ) : null}
+                <Button
+                  title="Report Product"
+                  size="xs"
+                  variant="outline"
+                  leftIcon={<Flag size={13} color={colors.danger} />}
+                  onPress={() => {
+                    if (!isAuthenticated) {
+                      navigation.navigate('Login');
+                      return;
+                    }
+                    showConfirm({
+                      title: 'Report Product',
+                      message: `Report "${product.name}"? Choose a reason:`,
+                      tone: 'danger',
+                      actions: [
+                        {
+                          text: 'Counterfeit / Fake Product',
+                          tone: 'danger',
+                          onPress: () =>
+                            reportService
+                              .reportProduct(Number(product.id), 'FAKE_PRODUCT', `Product #${product.id}: Counterfeit or fake listing (${product.name}).`, 'HIGH')
+                              .then(() => showToast('Product report submitted for review.', 'success'))
+                              .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                        },
+                        {
+                          text: 'Misleading Description / Photos',
+                          tone: 'warning',
+                          onPress: () =>
+                            reportService
+                              .reportProduct(Number(product.id), 'MISLEADING_DESCRIPTION', `Product #${product.id}: Misleading details or photos (${product.name}).`, 'MEDIUM')
+                              .then(() => showToast('Product report submitted for review.', 'success'))
+                              .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                        },
+                        {
+                          text: 'Wrong Price / Unsafe Item',
+                          tone: 'primary',
+                          onPress: () =>
+                            reportService
+                              .reportProduct(Number(product.id), 'DAMAGED_OR_UNSAFE', `Product #${product.id}: Pricing or safety concern (${product.name}).`, 'HIGH')
+                              .then(() => showToast('Product report submitted for review.', 'success'))
+                              .catch((e: any) => showToast(e?.message || 'Could not submit report.', 'danger')),
+                        },
+                      ],
+                    });
+                  }}
+                />
               </View>
             </View>
           ) : null}

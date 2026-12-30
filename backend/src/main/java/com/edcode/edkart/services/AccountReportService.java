@@ -2,10 +2,12 @@ package com.edcode.edkart.services;
 
 import com.edcode.edkart.entity.AccountReport;
 import com.edcode.edkart.entity.AdminAuditLog;
+import com.edcode.edkart.entity.Product;
 import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.entity.User;
 import com.edcode.edkart.repository.AccountReportRepository;
 import com.edcode.edkart.repository.AdminAuditLogRepository;
+import com.edcode.edkart.repository.ProductRepository;
 import com.edcode.edkart.repository.SellerProfileRepository;
 import com.edcode.edkart.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,8 +42,38 @@ public class AccountReportService {
     @Autowired
     private SellerProfileRepository sellerProfileRepository;
 
+    @Autowired
+    private ProductRepository productRepository;
+
     @Autowired(required = false)
     private RealtimeSyncService realtimeSyncService;
+
+    @Transactional
+    public Map<String, Object> reportProduct(User reporter, Long productId, String reasonCode, String severity, String description, String evidenceUrl) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new RuntimeException("Product not found with ID: " + productId));
+
+        AccountReport report = new AccountReport();
+        report.setReporter(reporter);
+        report.setReportedProduct(product);
+        if (product.getSellerProfile() != null) {
+            report.setReportedSeller(product.getSellerProfile());
+            report.setReportedUser(product.getSellerProfile().getUser());
+        }
+        report.setReporterRole(reporter.getRole() != null ? reporter.getRole().toUpperCase() : "USER");
+        report.setTargetType("PRODUCT");
+        report.setReasonCode(normalizeReason(reasonCode));
+        report.setSeverity(normalizeSeverity(severity));
+        report.setDescription(trimMax(description, 1000));
+        report.setEvidenceUrl(trimMax(evidenceUrl, 500));
+        report.setStatus("SUBMITTED");
+        report.setCreatedAt(LocalDateTime.now());
+        report.setUpdatedAt(LocalDateTime.now());
+
+        AccountReport saved = reportRepository.save(report);
+        publishReportSync("REPORT_SUBMITTED");
+        return toDto(saved);
+    }
 
     @Transactional
     public Map<String, Object> reportSeller(User reporter, Long sellerId, String reasonCode, String severity, String description, String evidenceUrl) {
@@ -143,7 +175,35 @@ public class AccountReportService {
                     ? LocalDateTime.now().plusDays(Math.min(365, durationDays))
                     : null;
 
-            if ("SELLER".equalsIgnoreCase(report.getTargetType()) && report.getReportedSeller() != null) {
+            if ("PRODUCT".equalsIgnoreCase(report.getTargetType()) && report.getReportedProduct() != null) {
+                Product prod = report.getReportedProduct();
+                String prevProdStatus = prod.getStatus();
+                if ("BLOCKED".equals(action) || "REMOVED".equals(action)) {
+                    prod.setStatus("INACTIVE");
+                    prod.setUpdatedAt(LocalDateTime.now());
+                    productRepository.save(prod);
+                    auditLogRepository.save(new AdminAuditLog(admin, "PRODUCT", prod.getId(), "REPORT_ACTION_" + action, prevProdStatus, "INACTIVE", trimMax(adminNote, 500)));
+                    if (realtimeSyncService != null) {
+                        realtimeSyncService.publishBroadcast("PRODUCTS", "PRODUCT_STATUS_INACTIVE");
+                    }
+                } else if ("SUSPENDED".equals(action) && report.getReportedSeller() != null) {
+                    SellerProfile sp = report.getReportedSeller();
+                    String prev = sp.getModerationStatus();
+                    sp.setModerationStatus("SUSPENDED");
+                    sp.setModerationReason(trimMax(adminNote, 400));
+                    sp.setSuspendedUntil(until);
+                    sp.setVerificationStatus("SUSPENDED");
+                    sellerProfileRepository.save(sp);
+                    auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sp.getId(), "REPORT_ACTION_SUSPENDED", prev, "SUSPENDED", trimMax(adminNote, 500)));
+                } else if ("WARN".equals(action) && report.getReportedSeller() != null) {
+                    SellerProfile sp = report.getReportedSeller();
+                    String prev = sp.getModerationStatus();
+                    sp.setWarningCount(sp.getWarningCount() + 1);
+                    sp.setModerationReason(trimMax(adminNote, 400));
+                    sellerProfileRepository.save(sp);
+                    auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sp.getId(), "REPORT_ACTION_WARN", prev, prev, trimMax(adminNote, 500)));
+                }
+            } else if ("SELLER".equalsIgnoreCase(report.getTargetType()) && report.getReportedSeller() != null) {
                 SellerProfile sp = report.getReportedSeller();
                 String prev = sp.getModerationStatus();
                 if ("WARN".equals(action)) {
@@ -229,6 +289,8 @@ public class AccountReportService {
         map.put("reportedUserEmail", r.getReportedUser() != null ? r.getReportedUser().getEmail() : null);
         map.put("reportedSellerId", r.getReportedSeller() != null ? r.getReportedSeller().getId() : null);
         map.put("reportedSellerName", r.getReportedSeller() != null ? r.getReportedSeller().getBusinessName() : null);
+        map.put("reportedProductId", r.getReportedProduct() != null ? r.getReportedProduct().getId() : null);
+        map.put("reportedProductName", r.getReportedProduct() != null ? r.getReportedProduct().getName() : null);
         map.put("reasonCode", r.getReasonCode());
         map.put("severity", r.getSeverity());
         map.put("description", r.getDescription());

@@ -23,11 +23,15 @@ public class AccountReport {
     @JoinColumn(name = "reported_seller_id")
     private SellerProfile reportedSeller;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_product_id")
+    private Product reportedProduct;
+
     @Column(name = "reporter_role", nullable = false, length = 20)
     private String reporterRole;
 
     @Column(name = "target_type", nullable = false, length = 20)
-    private String targetType; // SELLER or USER
+    private String targetType; // SELLER, USER, or PRODUCT
 
     @Column(name = "reason_code", nullable = false, length = 60)
     private String reasonCode;
@@ -69,6 +73,8 @@ public class AccountReport {
     public void setReportedUser(User reportedUser) { this.reportedUser = reportedUser; }
     public SellerProfile getReportedSeller() { return reportedSeller; }
     public void setReportedSeller(SellerProfile reportedSeller) { this.reportedSeller = reportedSeller; }
+    public Product getReportedProduct() { return reportedProduct; }
+    public void setReportedProduct(Product reportedProduct) { this.reportedProduct = reportedProduct; }
     public String getReporterRole() { return reporterRole; }
     public void setReporterRole(String reporterRole) { this.reporterRole = reporterRole; }
     public String getTargetType() { return targetType; }

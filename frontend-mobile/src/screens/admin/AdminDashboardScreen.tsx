@@ -474,16 +474,20 @@ export const AdminDashboardScreen: React.FC<{ navigation?: any }> = ({ navigatio
             <View key={r.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.between}>
                 <Text style={{ color: colors.text, fontWeight: '900', fontSize: 13, flex: 1 }}>
-                  Report #{r.id} • {r.targetType === 'SELLER' ? r.reportedSellerName : r.reportedUserName}
+                  Report #{r.id} • {r.targetType === 'PRODUCT'
+                    ? `Product: ${r.reportedProductName || `#${r.reportedProductId}`}`
+                    : r.targetType === 'SELLER'
+                      ? r.reportedSellerName
+                      : r.reportedUserName}
                 </Text>
                 <Text style={[styles.badge, { color: colors.primary, backgroundColor: colors.primarySoft }]}>{r.status}</Text>
               </View>
               <Text style={{ color: colors.textSubtle, fontSize: 11 }}>By {r.reporterName} ({r.reporterRole}) • {r.reasonCode}</Text>
               {r.description ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>{r.description}</Text> : null}
               <View style={styles.actionRow}>
-                <Button title="Warn" size="xs" variant="warning" leftIcon={<AlertTriangle size={12} color={colors.warning} />} onPress={() => resolveReport(r, 'LEGITIMATE', 'WARN')} />
+                <Button title={r.targetType === 'PRODUCT' ? 'Warn Seller' : 'Warn'} size="xs" variant="warning" leftIcon={<AlertTriangle size={12} color={colors.warning} />} onPress={() => resolveReport(r, 'LEGITIMATE', 'WARN')} />
                 <Button title="Suspend 7d" size="xs" variant="warning" leftIcon={<Ban size={12} color={colors.warning} />} onPress={() => resolveReport(r, 'RESOLVED', 'SUSPENDED', 7)} />
-                <Button title="Block" size="xs" variant="destructiveSoft" leftIcon={<ShieldBan size={12} color={colors.danger} />} onPress={() => resolveReport(r, 'RESOLVED', 'BLOCKED')} />
+                <Button title={r.targetType === 'PRODUCT' ? 'Deactivate' : 'Block'} size="xs" variant="destructiveSoft" leftIcon={<ShieldBan size={12} color={colors.danger} />} onPress={() => resolveReport(r, 'RESOLVED', 'BLOCKED')} />
                 <Button title="Dismiss" size="xs" variant="outline" leftIcon={<XCircle size={12} color={colors.textMuted} />} onPress={() => resolveReport(r, 'REJECTED', 'NONE')} />
               </View>
             </View>

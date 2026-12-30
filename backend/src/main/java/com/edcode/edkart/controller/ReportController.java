@@ -20,6 +20,25 @@ public class ReportController {
     @Autowired
     private AccountReportService accountReportService;
 
+    @PostMapping("/product")
+    public ResponseEntity<Map<String, Object>> reportProduct(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @RequestBody Map<String, Object> body) {
+        Long productId = body.get("productId") instanceof Number n ? n.longValue() : null;
+        if (productId == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "productId is required."));
+        }
+        Map<String, Object> created = accountReportService.reportProduct(
+                principal.getUser(),
+                productId,
+                str(body.get("reasonCode")),
+                str(body.get("severity")),
+                str(body.get("description")),
+                str(body.get("evidenceUrl"))
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
     @PostMapping("/seller")
     public ResponseEntity<Map<String, Object>> reportSeller(
             @AuthenticationPrincipal CustomUserPrincipal principal,

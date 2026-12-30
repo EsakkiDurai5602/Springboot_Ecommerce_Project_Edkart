@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { productLogService, productService } from '../../services/ecommerceServices';
-import { INITIAL_PRODUCTS, INITIAL_PRODUCT_LOGS } from '../../services/ecommerceData';
 import { formatCurrency, formatDateTime, getProductImageUrl, CATEGORY_FALLBACK_IMAGES } from '../../utils/formatters';
 import { CATEGORIES } from '../../utils/constants';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card';
@@ -29,7 +28,6 @@ import {
   ExternalLink,
   Plus,
   Minus,
-  RotateCcw,
 } from 'lucide-react';
 
 export const AdminProductLogsPage = () => {
@@ -52,18 +50,6 @@ export const AdminProductLogsPage = () => {
     const data = await productLogService.getProductLogs();
     setLogs(data || []);
     setLoading(false);
-  };
-
-  const handleResyncAll = async () => {
-    localStorage.removeItem('edkart_ec_catalog_version');
-    localStorage.removeItem('edkart_ec_products');
-    localStorage.removeItem('edkart_ec_product_logs');
-    localStorage.setItem('edkart_ec_catalog_version', 'v3_525_real_photos');
-    localStorage.setItem('edkart_ec_products', JSON.stringify(INITIAL_PRODUCTS));
-    localStorage.setItem('edkart_ec_product_logs', JSON.stringify(INITIAL_PRODUCT_LOGS));
-    await loadLogs();
-    setUpdateMsg('Successfully refreshed and synchronized all 105 real photorealistic products & 109 admin logs!');
-    setTimeout(() => setUpdateMsg(null), 3500);
   };
 
   useEffect(() => {
@@ -104,7 +90,7 @@ export const AdminProductLogsPage = () => {
       l.category || '',
       l.price || 0,
       l.stock || 0,
-      l.adminEmail || 'admin@edkart.com',
+      l.adminEmail || 'System',
       `"${(l.details || '').replace(/"/g, '""')}"`,
       l.timestamp,
     ]);
@@ -191,24 +177,20 @@ export const AdminProductLogsPage = () => {
           </div>
           <div className="min-w-0">
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-              Product Insertion & Audit Log
+              Catalog Activity &amp; Audit Log
             </h2>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <Badge variant="brand" size="sm">
                 {logs.length} Total Records
               </Badge>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Managed by <strong className="text-slate-800 dark:text-slate-200">admin@edkart.com</strong>
+                Marketplace Operations Audit Trail
               </span>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap flex-shrink-0">
-          <Button onClick={handleResyncAll} variant="secondary" size="sm" className="border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20" leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
-            Re-Sync SKUs
-          </Button>
-
           <Button onClick={handleExportCsv} variant="secondary" size="sm" leftIcon={<Download className="w-3.5 h-3.5 text-emerald-500" />}>
             Export CSV
           </Button>
@@ -216,12 +198,6 @@ export const AdminProductLogsPage = () => {
           <Button onClick={loadLogs} variant="secondary" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
             Refresh
           </Button>
-
-          <Link to="/admin/products">
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-              Insert Product
-            </Button>
-          </Link>
         </div>
       </div>
 
@@ -232,7 +208,7 @@ export const AdminProductLogsPage = () => {
             <PlusCircle className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Admin-Inserted SKUs</span>
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Added SKUs</span>
             <p className="text-2xl font-black text-slate-900 dark:text-white font-mono">{totalInserted}</p>
           </div>
         </Card>
@@ -341,9 +317,6 @@ export const AdminProductLogsPage = () => {
                     <Badge variant="brand" size="sm">
                       {log.category}
                     </Badge>
-                    <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-500 font-mono whitespace-nowrap">
-                      5 Angles
-                    </span>
                   </div>
                 </div>
               </TableCell>
@@ -367,7 +340,7 @@ export const AdminProductLogsPage = () => {
               <TableCell>
                 <div className="min-w-[140px]">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">{log.adminName || 'Store Admin'}</span>
-                  <span className="text-[10px] text-slate-400 font-mono block break-all">{log.adminEmail || 'admin@edkart.com'}</span>
+                  <span className="text-[10px] text-slate-400 font-mono block break-all">{log.adminEmail || 'System'}</span>
                   <span className="text-[10px] text-slate-500 font-mono block mt-0.5 whitespace-nowrap">{formatDateTime(log.timestamp)}</span>
                 </div>
               </TableCell>
@@ -475,9 +448,9 @@ export const AdminProductLogsPage = () => {
               <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase text-slate-400">
-                    5 Distinct Multi-Angle Studio Assets (Verified Non-Duplicate)
+                    Product Images
                   </span>
-                  <Badge variant="brand" size="sm">5 Perspectives</Badge>
+                  <Badge variant="brand" size="sm">{inspectProduct.images.length} Images</Badge>
                 </div>
 
                 <div className="grid grid-cols-5 gap-2">

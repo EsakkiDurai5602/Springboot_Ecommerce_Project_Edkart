@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { productService, productLogService } from '../../services/ecommerceServices';
-import { INITIAL_PRODUCTS, INITIAL_PRODUCT_LOGS } from '../../services/ecommerceData';
 import { formatCurrency, getProductImageUrl, CATEGORY_FALLBACK_IMAGES, getCategorySvgFallback } from '../../utils/formatters';
 import { emitLiveSync, subscribeLiveSync, SYNC_TOPICS } from '../../utils/liveSync';
 import { CATEGORIES } from '../../utils/constants';
@@ -33,7 +32,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  RotateCcw,
 } from 'lucide-react';
 
 export const AdminProductsPage = () => {
@@ -69,19 +67,6 @@ export const AdminProductsPage = () => {
     }
   }, []);
 
-  const handleResyncAll = async () => {
-    localStorage.removeItem('edkart_ec_catalog_version');
-    localStorage.removeItem('edkart_ec_products');
-    localStorage.removeItem('edkart_ec_product_logs');
-    localStorage.setItem('edkart_ec_catalog_version', 'v3_525_real_photos');
-    localStorage.setItem('edkart_ec_products', JSON.stringify(INITIAL_PRODUCTS));
-    localStorage.setItem('edkart_ec_product_logs', JSON.stringify(INITIAL_PRODUCT_LOGS));
-    await loadProducts();
-    emitLiveSync([SYNC_TOPICS.PRODUCTS]);
-    setSuccessMsg('Successfully synchronized all 105 real photorealistic products & 109 admin logs!');
-    setTimeout(() => setSuccessMsg(null), 3500);
-  };
-
   const [formData, setFormData] = useState({
     name: '',
     price: '',
@@ -107,29 +92,6 @@ export const AdminProductsPage = () => {
       intervalMs: 12000,
     });
   }, [loadProducts]);
-
-  const handleOpenAdd = () => {
-    setEditingProduct(null);
-    setFormData({
-      name: '',
-      price: '',
-      originalPrice: '',
-      category: 'Smartphones',
-      seller: 'EdKart Authorized Store',
-      stock: 25,
-      description: 'Premium flagship device with pro performance, distinct metallic finish, and multi-angle camera system.',
-      images: [
-        '/assets/products/iphone16_pro.jpg',
-        '/assets/products/samsung_s24_ultra.jpg',
-        '/assets/products/pixel_9_pro.jpg',
-        '/assets/products/oneplus_12.jpg',
-        '/assets/products/watch_ultra.jpg',
-      ],
-      badge: 'New Launch',
-    });
-    setError(null);
-    setIsModalOpen(true);
-  };
 
   const handleOpenEdit = (prod) => {
     setEditingProduct(prod);
@@ -225,13 +187,12 @@ export const AdminProductsPage = () => {
     };
 
     try {
-      if (editingProduct) {
-        await productService.updateProduct(editingProduct.id, payload);
-        setSuccessMsg(`Updated "${formData.name}" and recorded admin audit log.`);
-      } else {
-        await productService.createProduct(payload);
-        setSuccessMsg(`Inserted "${formData.name}" to inventory with 5-angle gallery & logged action.`);
+      if (!editingProduct) {
+        setError('Only sellers can create new product listings.');
+        return;
       }
+      await productService.updateProduct(editingProduct.id, payload);
+      setSuccessMsg(`Updated "${formData.name}" and recorded admin audit log.`);
       setIsModalOpen(false);
       await loadProducts();
       emitLiveSync([SYNC_TOPICS.PRODUCTS]);
@@ -288,24 +249,16 @@ export const AdminProductsPage = () => {
             </Badge>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Admin console for managing catalog items, inline stock adjustments, and out-of-stock monitoring.
+            Admin console for moderating seller-listed catalog items, reviewing stock levels, and handling out-of-stock alerts.
           </p>
         </div>
 
         <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 flex-shrink-0">
-          <Button onClick={handleResyncAll} variant="secondary" size="sm" className="border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20" leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
-            Re-Sync SKUs
-          </Button>
-
           <Link to="/admin/product-logs">
             <Button variant="secondary" size="sm" leftIcon={<History className="w-3.5 h-3.5 text-amber-500" />}>
               Audit Logs
             </Button>
           </Link>
-
-          <Button onClick={handleOpenAdd} variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-            Insert Product
-          </Button>
         </div>
       </div>
 
@@ -435,7 +388,7 @@ export const AdminProductsPage = () => {
 
       {/* Products Table */}
       <Card variant="default">
-        <Table headers={['Product (5 Unique Studio Assets)', 'Category', 'Selling Price', 'Admin Stock Manager', 'Status', 'Actions']}>
+        <Table headers={['Product', 'Category', 'Selling Price', 'Stock Level', 'Status', 'Actions']}>
           {paginatedProducts.map((p) => {
             const imgCount = p.images?.length || 1;
             const isZeroStock = p.stock <= 0;
@@ -585,8 +538,8 @@ export const AdminProductsPage = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingProduct ? `Edit ${editingProduct.name}` : 'Insert New E-Commerce Product SKU'}
-        subtitle="Manage product specifications, pricing, warehouse stock units, and 5 multi-angle studio photos"
+        title={editingProduct ? `Edit ${editingProduct.name}` : 'Edit Product'}
+        subtitle="Update listing details, pricing, stock units, and product images"
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -725,7 +678,7 @@ export const AdminProductsPage = () => {
           </div>
 
           <Button type="submit" variant="primary" fullWidth size="lg">
-            {editingProduct ? 'Save Product Changes' : 'Insert Product with 5 Multi-Angle Images'}
+            Save Product Changes
           </Button>
         </form>
       </Modal>

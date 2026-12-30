@@ -16,7 +16,6 @@ import {
   ShoppingBag,
   TrendingUp,
   AlertTriangle,
-  Plus,
   ArrowRight,
   Sparkles,
   RefreshCw,
@@ -151,8 +150,8 @@ export const AdminDashboardPage = () => {
               </Button>
             </Link>
             <Link to="/admin/products">
-              <Button variant="cyan" leftIcon={<Plus className="h-4 w-4" />}>
-                Add product
+              <Button variant="cyan" leftIcon={<Package className="h-4 w-4" />}>
+                Moderate catalog
               </Button>
             </Link>
             <Link to="/admin/customers">

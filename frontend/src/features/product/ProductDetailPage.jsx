@@ -39,7 +39,7 @@ import {
 
 export const ProductDetailPage = () => {
   const { id } = useParams();
-  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
   const [reportNotice, setReportNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
@@ -399,11 +399,11 @@ export const ProductDetailPage = () => {
         {/* Right Product Details */}
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="brand" size="sm">
                 {product.category.toUpperCase()}
               </Badge>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleToggleWishlist}
@@ -421,11 +421,22 @@ export const ProductDetailPage = () => {
                   type="button"
                   onClick={handleShareProduct}
                   aria-label="Share product"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-brand-300"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-brand-300 whitespace-nowrap"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   {copiedShare ? 'Copied' : 'Share'}
                 </button>
+                {isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => setReportTarget('PRODUCT')}
+                    aria-label="Report product"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:border-rose-300 dark:hover:text-rose-400 dark:hover:border-rose-800 whitespace-nowrap transition-colors"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    Report
+                  </button>
+                )}
               </div>
             </div>
 
@@ -458,7 +469,7 @@ export const ProductDetailPage = () => {
                   size="xs"
                   variant="destructiveSoft"
                   leftIcon={<Flag className="w-3.5 h-3.5" />}
-                  onClick={() => setShowReportModal(true)}
+                  onClick={() => setReportTarget('SELLER')}
                 >
                   Report Seller
                 </Button>
@@ -468,12 +479,16 @@ export const ProductDetailPage = () => {
               <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1">{reportNotice}</p>
             )}
             <ReportModal
-              open={showReportModal}
-              targetType="SELLER"
-              targetId={product.sellerId}
-              targetLabel={`Seller: ${product.seller} (${product.name})`}
-              contextNote={`Product: ${product.name}`}
-              onClose={() => setShowReportModal(false)}
+              open={!!reportTarget}
+              targetType={reportTarget || 'PRODUCT'}
+              targetId={reportTarget === 'SELLER' ? product.sellerId : product.id}
+              targetLabel={
+                reportTarget === 'SELLER'
+                  ? `Seller: ${product.seller} (${product.name})`
+                  : `Product: ${product.name}`
+              }
+              contextNote={reportTarget === 'SELLER' ? `Product: ${product.name}` : `Product #${product.id}: ${product.name}`}
+              onClose={() => setReportTarget(null)}
               onSuccess={(msg) => setReportNotice(msg)}
             />
           </div>

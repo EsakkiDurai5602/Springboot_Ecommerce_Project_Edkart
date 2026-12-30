@@ -194,6 +194,10 @@ export const adminService = {
 };
 
 export const reportService = {
+  async reportProduct(productId: number, reasonCode: string, description: string, severity = 'MEDIUM') {
+    const res = await apiClient.post('/reports/product', { productId, reasonCode, severity, description });
+    return res.data;
+  },
   async reportSeller(sellerId: number, reasonCode: string, description: string, severity = 'MEDIUM') {
     const res = await apiClient.post('/reports/seller', { sellerId, reasonCode, severity, description });
     return res.data;
