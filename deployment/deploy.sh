@@ -81,7 +81,7 @@ cleanup_old_images() {
         continue
       fi
       if (( kept < 2 )); then
-        ((kept++))
+        kept=$((kept + 1))
         continue
       fi
       # Never remove an image used by any container (running or stopped)
