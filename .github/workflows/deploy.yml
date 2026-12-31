@@ -89,7 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Deploy EdKart 3-Part Platform to EC2 via SSH
+      - name: Deploy EdKart via Blue-Green pipeline on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -97,8 +97,5 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           script: |
-            cd /home/${{ secrets.EC2_SSH_USER }}/edkart
-            git pull origin main
-            docker compose up -d --build mysql backend mcp-server ai-service ollama frontend caddy
-            docker image prune -f
-            docker compose ps
+            cd /home/${{ secrets.EC2_SSH_USER }}/Springboot_Ecommerce_Project_Edkart
+            ./deployment/deploy.sh

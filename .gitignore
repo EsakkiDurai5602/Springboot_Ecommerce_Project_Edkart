@@ -40,7 +40,11 @@ Desktop.ini
 logs/
 *.tmp
 *.bak
-docs/
+docs/*
+!docs/blue-green-architecture.md
+!docs/deployment-guide.md
+!docs/rollback-guide.md
+!docs/troubleshooting.md
 
 # Environments & Secrets
 .env

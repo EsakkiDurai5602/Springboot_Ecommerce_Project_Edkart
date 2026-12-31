@@ -1,0 +1,202 @@
+# EdKart GREEN environment (independent Compose project: edkart-green).
+# All internal service DNS aliases (`backend`, `mcp-server`, `ai-service`, `frontend`)
+# resolve STRICTLY inside `edkart-green-net`. No host ports are exposed publicly.
+# Production database (AWS RDS) and persistent volumes are shared externally.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: edkart-backend:${IMAGE_TAG:-green}
+    container_name: edkart-green-backend
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 8085
+      SPRING_PROFILES_ACTIVE: prod
+      DEPLOYMENT_COLOR: green
+      EDKART_RELEASE_SHA: ${IMAGE_TAG:-green}
+      EDKART_SEED_DEMO_ENABLED: ${EDKART_SEED_DEMO_ENABLED:-false}
+      DB_HOST: ${DB_HOST:?Set DB_HOST in .env}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-edkart_db}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_USE_SSL: ${DB_USE_SSL:-false}
+      DB_REQUIRE_SSL: ${DB_REQUIRE_SSL:-false}
+      DB_ALLOW_PUBLIC_KEY: ${DB_ALLOW_PUBLIC_KEY:-true}
+      DB_MAX_POOL_SIZE: ${DB_MAX_POOL_SIZE:-12}
+      DB_MIN_IDLE: ${DB_MIN_IDLE:-2}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_VALIDATE_ON_MIGRATE: "true"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://edkart-shop.duckdns.org}
+      EDKART_SECURITY_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://edkart-shop.duckdns.org}
+      EDKART_INTERNAL_SECRET: ${EDKART_INTERNAL_SECRET:?Set EDKART_INTERNAL_SECRET in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      AWS_SES_ENABLED: ${AWS_SES_ENABLED:-false}
+      AWS_SES_REGION: ${AWS_SES_REGION:-ap-south-1}
+      AWS_SES_FROM_EMAIL: ${AWS_SES_FROM_EMAIL:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-true}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_MAX_AMOUNT_INR: ${RAZORPAY_MAX_AMOUNT_INR:-500000}
+    volumes:
+      - backend_uploads:/app/uploads
+    networks:
+      edkart-green-net:
+        aliases:
+          - backend
+    mem_limit: 1024m
+    cpus: 1.0
+    stop_grace_period: 30s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8085/actuator/health/readiness"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 45s
+
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    image: edkart-mcp-server:${IMAGE_TAG:-green}
+    container_name: edkart-green-mcp-server
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      DEPLOYMENT_COLOR: green
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 3100
+      BACKEND_BASE_URL: http://backend:8085
+      EDKART_INTERNAL_SECRET: ${EDKART_INTERNAL_SECRET:?Set EDKART_INTERNAL_SECRET in .env}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      BACKEND_TIMEOUT_MS: 8000
+      MCP_RATE_LIMIT_MAX: 120
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      edkart-green-net:
+        aliases:
+          - mcp-server
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 15s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    image: edkart-ai-service:${IMAGE_TAG:-green}
+    container_name: edkart-green-ai-service
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      DEPLOYMENT_COLOR: green
+      BACKEND_BASE_URL: http://backend:8085
+      AI_SERVICE_SECRET: ${EDKART_INTERNAL_SECRET:?Set EDKART_INTERNAL_SECRET in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://edkart-shop.duckdns.org}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      MCP_SERVER_URL: http://mcp-server:3100
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env}
+      MCP_TIMEOUT_SECONDS: 15
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:1b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      CHROMA_PERSIST_DIRECTORY: /app/data/chroma_db
+      CONVERSATION_DB_PATH: /app/data/conversations/conversations.db
+    volumes:
+      - ai_data:/app/data
+    depends_on:
+      backend:
+        condition: service_healthy
+      mcp-server:
+        condition: service_healthy
+    networks:
+      edkart-green-net:
+        aliases:
+          - ai-service
+      edkart-shared-net: {}
+    mem_limit: 384m
+    cpus: 0.75
+    stop_grace_period: 20s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: edkart-frontend:${IMAGE_TAG:-green}
+    container_name: edkart-green-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    networks:
+      edkart-green-net:
+        aliases:
+          - frontend
+    mem_limit: 128m
+    cpus: 0.5
+    stop_grace_period: 10s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  backend_uploads:
+    external: true
+    name: ${UPLOADS_VOLUME:-springboot_ecommerce_project_edkart_backend_uploads}
+  ai_data:
+    external: true
+    name: ${AI_DATA_VOLUME:-springboot_ecommerce_project_edkart_ai_data}
+
+networks:
+  edkart-green-net:
+    external: true
+    name: edkart-green-net
+  edkart-shared-net:
+    external: true
+    name: edkart-shared-net
