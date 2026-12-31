@@ -195,20 +195,24 @@ check_public_endpoint() {
   log_info "=== Public Production Smoke Tests (${EDKART_PUBLIC_URL}, expected=${expected_env:-any}) ==="
   local curl_opts=(-sS -m 10 --resolve "${EDKART_DOMAIN}:443:127.0.0.1")
 
-  # /healthz header confirms active Nginx release
-  local headers body
-  headers="$(curl "${curl_opts[@]}" -D - -o /tmp/edkart_hz.$$ "${EDKART_PUBLIC_URL}/healthz")"
-  body="$(cat /tmp/edkart_hz.$$)"
-  rm -f /tmp/edkart_hz.$$
-  if [[ -n "$expected_env" ]]; then
-    if ! echo "$headers" | grep -iq "x-edkart-release: *${expected_env}"; then
-      log_error "Public /healthz X-EdKart-Release did not match '${expected_env}'. Headers: ${headers}"
-      return 1
+  # /healthz header confirms active Nginx release (bounded retry for graceful async worker reload)
+  local headers="" body="" hz_ok="false" hz_attempt=1
+  while (( hz_attempt <= 10 )); do
+    headers="$(curl "${curl_opts[@]}" -D - -o /tmp/edkart_hz.$$ "${EDKART_PUBLIC_URL}/healthz" 2>/dev/null || true)"
+    body="$(cat /tmp/edkart_hz.$$ 2>/dev/null || true)"
+    rm -f /tmp/edkart_hz.$$
+    if [[ -z "$expected_env" ]]; then
+      if [[ -n "$body" ]]; then hz_ok="true"; break; fi
+    elif echo "$headers" | grep -iq "x-edkart-release: *${expected_env}" && echo "$body" | grep -q "${expected_env}-ok"; then
+      hz_ok="true"
+      break
     fi
-    if ! echo "$body" | grep -q "${expected_env}-ok"; then
-      log_error "Public /healthz body did not contain '${expected_env}-ok' (got: ${body})."
-      return 1
-    fi
+    sleep 0.5
+    ((hz_attempt++))
+  done
+  if [[ "$hz_ok" != "true" ]]; then
+    log_error "Public /healthz did not converge to '${expected_env:-any}'. Last body='${body}', headers: ${headers}"
+    return 1
   fi
   log_info "Public /healthz OK (${body})."
 

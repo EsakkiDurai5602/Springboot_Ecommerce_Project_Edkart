@@ -139,6 +139,16 @@ atomic_switch_nginx() {
       fi
       return 1
     fi
+    # nginx -s reload is asynchronous; wait briefly until new workers serve the target release
+    sleep 1
+    local attempt=1
+    while (( attempt <= 10 )); do
+      if curl -sS -m 3 --resolve "${EDKART_DOMAIN}:443:127.0.0.1" "${EDKART_PUBLIC_URL}/healthz" 2>/dev/null | grep -qx "${target_env}-ok"; then
+        break
+      fi
+      sleep 0.5
+      ((attempt++))
+    done
   else
     log_warn "Container '${EDKART_NGINX_CONTAINER}' is not running; symlink updated to ${target_env}.conf only."
   fi
