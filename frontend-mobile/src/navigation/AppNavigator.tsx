@@ -3,7 +3,8 @@ import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Heart, Home, Package, ShoppingCart, Sparkles } from 'lucide-react-native';
+import { Heart, Home, Package, ShoppingCart } from 'lucide-react-native';
+import { EdziaMascot } from '../components/EdziaMascot';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuthStore } from '../store/useAuthStore';
 import { useStore } from '../store/useCartStore';
@@ -102,7 +103,9 @@ const MainTabs = () => {
         component={AiAssistantScreen}
         options={{
           title: 'EDZIA',
-          tabBarIcon: ({ color, size }) => <Sparkles color={color} size={size} />,
+          tabBarIcon: ({ focused }) => (
+            <EdziaMascot state={focused ? 'happy' : 'idle'} size={focused ? 26 : 24} />
+          ),
         }}
       />
     </Tab.Navigator>

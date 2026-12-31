@@ -21,7 +21,6 @@ import { getCachedCategories, getCachedProducts } from '../../database/offlineDb
 import { ProductCard } from '../../components/ProductCard';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { OfflineBanner } from '../../components/OfflineBanner';
-import { EdziaMascot } from '../../components/EdziaMascot';
 import { useAppDialog } from '../../components/AppDialogProvider';
 import { CoastalBackdrop } from '../../components/CoastalBackdrop';
 import { Product } from '../../types';
@@ -307,16 +306,6 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           </View>
         </View>
       </ScrollView>
-
-      {/* Floating EDZIA Trigger */}
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={() => navigation.navigate('AiAssistant')}
-        style={[styles.fab, { backgroundColor: '#050B18', borderWidth: 1, borderColor: 'rgba(56,189,248,0.45)' }]}
-        accessibilityLabel="Open EDZIA"
-      >
-        <EdziaMascot state="idle" size={40} />
-      </TouchableOpacity>
     </View>
   );
 };
@@ -422,19 +411,4 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
   chipText: { fontSize: 12, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  fab: {
-    position: 'absolute',
-    right: 18,
-    bottom: 18,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-  },
 });

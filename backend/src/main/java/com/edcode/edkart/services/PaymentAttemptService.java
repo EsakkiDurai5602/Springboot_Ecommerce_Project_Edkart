@@ -1,6 +1,5 @@
 package com.edcode.edkart.services;
 
-import com.edcode.edkart.dto.OrderItemDto;
 import com.edcode.edkart.dto.OrderRequestDto;
 import com.edcode.edkart.dto.PaymentAttemptDto;
 import com.edcode.edkart.dto.PaymentAttemptItemDto;

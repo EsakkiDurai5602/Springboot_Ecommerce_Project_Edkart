@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -101,14 +100,16 @@ public class ProductServices {
             Double minDiscount,
             Boolean discountedOnly,
             String sortBy) {
-        Specification<Product> spec = Specification.where(ProductSpecification.hasCategory(category))
-                .and(ProductSpecification.hasSubcategory(subcategory))
-                .and(ProductSpecification.hasBrand(brand))
-                .and(ProductSpecification.hasSeller(seller))
-                .and(ProductSpecification.hasSellerId(sellerId))
-                .and(ProductSpecification.hasKeyword(keyword))
-                .and(ProductSpecification.hasRatings(ratings))
-                .and(ProductSpecification.isInStock(inStock));
+        Specification<Product> spec = Specification.allOf(
+                ProductSpecification.hasCategory(category),
+                ProductSpecification.hasSubcategory(subcategory),
+                ProductSpecification.hasBrand(brand),
+                ProductSpecification.hasSeller(seller),
+                ProductSpecification.hasSellerId(sellerId),
+                ProductSpecification.hasKeyword(keyword),
+                ProductSpecification.hasRatings(ratings),
+                ProductSpecification.isInStock(inStock)
+        );
 
         // Fetch matching base spec, compute authoritative discounted prices, then apply price/discount filter & sort
         List<Product> candidates = productRepository.findAll(spec);

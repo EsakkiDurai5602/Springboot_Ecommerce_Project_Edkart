@@ -1,7 +1,5 @@
 package com.edcode.edkart.dto;
 
-import org.springframework.lang.Contract;
-
 public class ProductImageDto {
     private String url;
 
