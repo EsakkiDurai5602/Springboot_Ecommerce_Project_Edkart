@@ -12,10 +12,10 @@ EdKart is a cross-platform, multi-vendor e-commerce application for **Web, Andro
 
 ## Key Features
 
-- **Buyer Storefront**: Multi-category catalog, search & filters, product ratings/reviews, public seller storefronts, persistent wishlist (**Move/Copy to Cart** & direct checkout), selective cart checkout, promo coupons, Razorpay online payments & COD, order tracking, cancellations, and 7-day returns.
-- **Seller Portal**: Dashboard analytics, revenue/profit tracking, multi-image product publishing, inline stock/cost management, seller discounts, order fulfillment, return inspection (good/damaged restock handling), and customer reporting.
-- **Admin Operations**: Centralized overview, **Users** & **Sellers** management (including full order/return/report history and Suspend/Block/Reactivate moderation with reason presets and audit logging), **Reports & Disputes** moderation (confidential reporter identities), **Catalog & Inventory**, **Catalog Activity Logs**, and **Coupons & Promos**.
-- **EDZIA AI Companion**: Expressive, role-aware assistant for Buyer, Seller, and Admin with shared chat history, confirmation prompts for high-impact actions, and full support for blocking, suspending, and reactivating accounts.
+- **Buyer Storefront**: Multi-category catalog, search & filters, product ratings/reviews, public seller storefronts, persistent wishlist (**Move/Copy to Cart** & direct checkout), selective cart checkout, promo coupons, Razorpay online payments & COD, order tracking, cancellations, 7-day returns, and confidential **Report Product** / **Report Seller** actions on both Web and Mobile.
+- **Seller Portal**: Dashboard analytics, revenue/profit tracking, multi-image product publishing (sellers own product creation), inline stock/cost management, seller discounts, order fulfillment, return inspection (good/damaged restock handling), and customer reporting.
+- **Admin Operations**: Centralized overview, dedicated **Customers** & **Sellers** directory and profile views (with full order/return/report history, verification, and Suspend/Block/Reactivate moderation with reason presets and audit logging), **Reports & Disputes** moderation (product, seller, and customer reports with confidential reporter identities and listing deactivation), **Catalog & Inventory** moderation (edit/stock/delete), **Catalog Activity Logs**, and **Coupons & Promos**.
+- **EDZIA AI Companion**: Expressive, role-aware assistant for Buyer, Seller, and Admin with shared chat history, confirmation prompts for high-impact actions, full support for blocking, suspending, and reactivating accounts, and a dedicated **EDZIA** face tab in the mobile bottom navigation bar.
 - **Unified Themes & Popups**: Coastal-inspired Light Mode (ivory, pale ocean, seafoam aqua, warm sand, electric blue) and midnight-navy Dark Mode across Web and Mobile, with custom styled dialogs and floating toasts replacing all native browser/OS popups.
 - **Cross-Platform Real-Time Sync**: Cart, wishlist, orders, catalog updates, discounts, coupons, and moderation statuses synchronize live across Web, Android, and iOS.
 
@@ -23,24 +23,48 @@ EdKart is a cross-platform, multi-vendor e-commerce application for **Web, Andro
 
 ```text
 .
-├── frontend/          # React + Vite web application (Buyer, Seller, Admin)
-├── frontend-mobile/   # React Native (Expo) Android & iOS application
-├── backend/           # Spring Boot core API & Flyway DB migrations
-├── ai-service/        # FastAPI EDZIA conversational AI service
-├── mcp-server/        # Node.js MCP tool server
-├── docker-compose.yml # Multi-service production container setup
-├── Caddyfile          # HTTPS reverse proxy configuration
-└── .env.example       # Environment variable template (placeholders only)
+├── frontend/                   # React + Vite web application (Buyer, Seller, Admin)
+├── frontend-mobile/            # React Native (Expo) Android & iOS application
+├── backend/                    # Spring Boot core API & Flyway DB migrations (V1–V11)
+├── ai-service/                 # FastAPI EDZIA conversational AI service
+├── mcp-server/                 # Node.js MCP tool server
+├── nginx/                      # Edge Nginx reverse proxy & Blue/Green routing configs
+├── deployment/                 # Blue-Green deploy, rollback, health, status & log scripts
+├── docker-compose.shared.yml   # Shared edge Nginx + optional Ollama profile
+├── docker-compose.blue.yml     # Isolated BLUE release stack (edkart-blue-net)
+├── docker-compose.green.yml    # Isolated GREEN release stack (edkart-green-net)
+├── docker-compose.yml          # Legacy single-stack Compose reference
+└── .env.example                # Environment variable template (placeholders only)
 ```
 
-## Quick Start
+## Production Deployment (Blue-Green with Docker Compose & Nginx)
 
-### Web, Backend & Supporting Services
-1. Copy `.env.example` to `.env` and set your own secrets and database values locally (never commit `.env`).
-2. Start the stack:
+Production runs two isolated container stacks (**BLUE** and **GREEN**) behind a single edge **Nginx** container (`edkart-nginx`, TLS on ports `80`/`443`). Only the active environment serves live traffic; updates build and validate in the inactive environment and switch **atomically** (frontend, backend API, uploads, `/ws/sync` WebSockets, and AI service together) with zero dropped requests. Both environments share external persistent volumes (`backend_uploads`, `ai_data`, `ollama_data`) and enforce `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` against AWS RDS MySQL with backward-compatible Flyway migrations.
+
+> **Important:** Use `./deployment/deploy.sh` for production releases instead of plain `docker compose up -d --build` (which reads the legacy single-stack file and skips Blue-Green isolation).
+
+### One-Time Server Setup (EC2)
+1. Copy `.env.example` to `.env` and fill in your own secrets and database values locally (`chmod 600 .env`; never commit `.env`).
+2. Run bootstrap and initial cutover:
 
 ```bash
-docker compose up -d --build
+chmod +x deployment/*.sh
+./deployment/setup.sh
+./deployment/deploy.sh --force-env blue --skip-git --no-switch
+./deployment/setup.sh --cutover-from-caddy
+```
+
+### Day-to-Day Commands (EC2)
+
+```bash
+./deployment/deploy.sh                                 # Pull main, build inactive env, verify, switch atomically
+./deployment/deploy.sh --no-switch                     # Build & validate inactive env without switching traffic
+./deployment/rollback.sh --reason "issue description"  # Switch immediately back to the retained previous env
+./deployment/rollback.sh --to blue --reason "manual"   # Switch to a specific healthy environment (blue|green)
+./deployment/active-environment.sh active              # Print currently active env (blue or green)
+./deployment/status.sh                                 # Active env, container health, RAM, disk, certs, history
+./deployment/logs.sh green backend 150                 # Logs: <blue|green|nginx|ollama|deploy|history>
+./deployment/health-check.sh green                     # Run internal readiness, DB, AI/MCP & DNS isolation checks
 ```
 
 ### Mobile App (Android / iOS)
@@ -64,5 +88,7 @@ Android APKs can also be built via **GitHub Actions → Build EdKart Android APK
 ## Security Notes
 
 - All secrets, database hosts, API keys, and signing keys are injected solely via environment variables and excluded by `.gitignore`.
+- Backend, AI, and MCP containers bind no public host ports; only edge Nginx exposes ports `80`/`443`.
 - No `.env` files, private keys, database dumps, or personal credentials are committed to the repository.
+- Application rollback switches traffic only and does **not** revert applied Flyway database migrations — always keep migrations backward-compatible and take an RDS snapshot before schema changes.
 - Never place AI provider keys or internal service tokens inside `frontend/` or `frontend-mobile/`.
