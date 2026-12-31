@@ -1,7 +1,7 @@
 # EdKart Blue-Green Troubleshooting
 
 ## 1. Deployment Lock Held
-Error: `Another deployment or rollback is currently running (lock: /var/lock/edkart-deploy.lock).`
+Error: `Another deployment or rollback is currently running (lock: /var/lib/edkart/deploy.lock).`
 - Check active deploy process: `ps aux | grep -E 'deploy\.sh|rollback\.sh'`
 - Only if no deploy is running, inspect/wait for completion; `flock` releases automatically once the owning process exits.
 

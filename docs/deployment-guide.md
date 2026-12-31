@@ -7,7 +7,7 @@
 - `nginx/nginx.conf`, `nginx/blue.conf`, `nginx/green.conf` — Edge routing & atomic switch targets
 - `deployment/` — `setup.sh`, `deploy.sh`, `rollback.sh`, `health-check.sh`, `status.sh`, `logs.sh`, `active-environment.sh`
 - Persistent state: `/var/lib/edkart/deploy-state.json` and `/var/lib/edkart/history.jsonl`
-- Lock file: `/var/lock/edkart-deploy.lock`
+- Lock file: `/var/lib/edkart/deploy.lock`
 
 ## 1. One-Time Bootstrap on EC2
 ```bash
