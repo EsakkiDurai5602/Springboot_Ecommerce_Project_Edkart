@@ -22,7 +22,7 @@ fi
 
 echo ""
 echo "--- Shared Edge & Infrastructure ---"
-docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' | grep -E 'NAME|edkart-nginx|edkart-ollama|edkart-caddy|edkart-mysql' || true
+docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' | grep -E 'NAME|edkart-nginx|edkart-redis|edkart-caddy|edkart-mysql' || true
 
 echo ""
 echo "--- BLUE Environment Containers ---"

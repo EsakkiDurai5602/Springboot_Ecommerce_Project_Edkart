@@ -168,16 +168,6 @@ PY
   retry_cmd "${c_front} -> ai-service /api/ai/health" bash -c \
     "docker exec '${c_front}' wget -qO- -T 8 http://127.0.0.1/api/ai/health | grep -q '\"UP\"'"
 
-  # 7. Optional Ollama check (mandatory only if LLM_PROVIDER=ollama)
-  if docker exec "$c_ai" curl -sf -m 4 http://ollama:11434/api/tags >/dev/null 2>&1; then
-    log_info "[${env_name}] Optional shared Ollama embeddings reachable (http://ollama:11434)."
-  elif [[ "$llm_provider" == "ollama" ]]; then
-    log_error "Ollama is required (LLM_PROVIDER=ollama) but unreachable from ${c_ai}."
-    return 1
-  else
-    log_warn "[${env_name}] Optional Ollama unreachable (non-fatal because LLM_PROVIDER=${llm_provider})."
-  fi
-
   if [[ "$WITH_LLM_SMOKE" == "true" ]]; then
     log_info "[${env_name}] Running optional LLM health/config probe..."
     echo "$ai_health"

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# View separated logs for BLUE, GREEN, Nginx, Ollama, or deployment history.
+# View separated logs for BLUE, GREEN, Nginx, or deployment history.
 # Usage:
 #   ./deployment/logs.sh blue [backend|frontend|ai-service|mcp-server] [tail_lines]
 #   ./deployment/logs.sh green [backend|frontend|ai-service|mcp-server] [tail_lines]
 #   ./deployment/logs.sh nginx [blue|green|all] [tail_lines]
-#   ./deployment/logs.sh ollama [tail_lines]
 #   ./deployment/logs.sh deploy [tail_lines]
 #   ./deployment/logs.sh history [tail_lines]
 
@@ -45,9 +44,6 @@ case "$TARGET" in
       *) echo "Usage: $0 nginx [blue|green|all] [tail_lines]" >&2; exit 1 ;;
     esac
     ;;
-  ollama)
-    docker logs --tail "${ARG2:-100}" edkart-ollama
-    ;;
   deploy)
     tail -n "${ARG2:-100}" "$EDKART_DEPLOY_LOG" 2>/dev/null || echo "No deploy log yet."
     ;;
@@ -55,7 +51,7 @@ case "$TARGET" in
     tail -n "${ARG2:-30}" "$EDKART_HISTORY_FILE" 2>/dev/null || echo "No deploy history yet."
     ;;
   *)
-    echo "Usage: $0 <blue|green|nginx|ollama|deploy|history> [service|scope] [tail_lines]" >&2
+    echo "Usage: $0 <blue|green|nginx|deploy|history> [service|scope] [tail_lines]" >&2
     exit 1
     ;;
 esac

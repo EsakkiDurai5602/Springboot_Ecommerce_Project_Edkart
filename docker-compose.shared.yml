@@ -82,46 +82,6 @@ services:
       retries: 5
       start_period: 10s
 
-  # DEPRECATED: Legacy Ollama embeddings server (`gemma:2b` / `nomic-embed-text`).
-  # Kept intentionally behind profile `ollama` so any live BLUE stack stays unaffected during rollout.
-  # Cutover order (do NOT delete until all steps pass):
-  #   1. Deploy GREEN with Flyway V12 (`embedding_v2`), GEMINI_API_KEY, EMBEDDING_MODEL, EMBEDDING_DIMENSIONS=768.
-  #   2. Backfill active products via POST /api/admin/embeddings/reindex (ROLE_ADMIN, batchSize 50-100).
-  #   3. Verify GET /api/admin/embeddings/status and /api/products/semantic-search on GREEN.
-  #   4. Switch traffic to GREEN and confirm no container depends on `ollama`.
-  #   5. Only then remove this service block and stop/delete any legacy `edkart-ollama` container & volume.
-  ollama:
-    profiles: ["ollama"]
-    image: ollama/ollama:latest
-    container_name: edkart-ollama
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    networks:
-      edkart-shared-net:
-        aliases:
-          - ollama
-    mem_limit: 768m
-    cpus: 1.0
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 20s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
-volumes:
-  ollama_data:
-    external: true
-    name: ${OLLAMA_VOLUME:-springboot_ecommerce_project_edkart_ollama_data}
-
 networks:
   edkart-shared-net:
     external: true

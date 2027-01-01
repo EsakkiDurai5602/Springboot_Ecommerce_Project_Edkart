@@ -85,19 +85,7 @@ for net in edkart-shared-net edkart-redis-net edkart-blue-net edkart-green-net; 
   fi
 done
 
-# 5. Attach existing shared edkart-ollama container cleanly (zero downtime!)
-if docker ps --format '{{.Names}}' | grep -qx "edkart-ollama"; then
-  if ! docker inspect -f '{{json .NetworkSettings.Networks}}' edkart-ollama | grep -q '"edkart-shared-net"'; then
-    docker network connect --alias ollama edkart-shared-net edkart-ollama
-    log_info "Attached existing edkart-ollama to edkart-shared-net (alias: ollama)."
-  else
-    log_info "edkart-ollama already attached to edkart-shared-net."
-  fi
-else
-  log_warn "edkart-ollama not running. Start via: docker compose -p edkart-shared -f docker-compose.shared.yml --profile ollama up -d ollama"
-fi
-
-# 6. Copy live Let's Encrypt TLS certificate & private key from Caddy volume (non-destructive!)
+# 5. Copy live Let's Encrypt TLS certificate & private key from Caddy volume (non-destructive!)
 if [[ ! -s "${EDKART_CERTS_DIR}/fullchain.pem" || ! -s "${EDKART_CERTS_DIR}/privkey.pem" ]]; then
   if docker ps --format '{{.Names}}' | grep -qx "edkart-caddy"; then
     CADDY_CERT_DIR="/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${EDKART_DOMAIN}"
