@@ -196,8 +196,15 @@ class IntentClassifier:
         ):
             return "CLEAR_WISHLIST_AND_CART"
 
-        # Wishlist management, move/copy to cart, and direct checkout from wishlist (supports "whislist" typo)
+        # Wishlist management, composite Cart <-> Wishlist, move/copy to cart, and direct checkout from wishlist
         if role == "USER" and re.search(rf"\b{self._WISHLIST_WORD}\b", text):
+            if re.search(r"\b(?:cart|bag|basket)\b", text):
+                if re.search(r"\b(?:move|transfer|shift)\b", text):
+                    wl_pos = re.search(rf"\b{self._WISHLIST_WORD}\b", text).start()
+                    cart_pos = re.search(r"\b(?:cart|bag|basket)\b", text).start()
+                    return "WISHLIST_MOVE_TO_CART" if wl_pos < cart_pos else "CART_MOVE_TO_WISHLIST"
+                if re.search(r"\b(?:copy|duplicate|add)\b", text) and re.search(r"\b(?:in|from)\s+(?:my\s+)?(?:cart|bag|basket)\b", text):
+                    return "CART_COPY_TO_WISHLIST"
             if re.search(rf"\b(?:{self._CHECKOUT_WORD}|buy|purchase|pay\s+for|order)\b", text) and not re.search(
                 r"\b(?:what|how|why|which|when|policy|policies|does)\b", text
             ):
@@ -211,6 +218,9 @@ class IntentClassifier:
             if re.search(r"\b(?:add|save|put|bookmark)\b", text):
                 return "WISHLIST_ADD"
             return "WISHLIST_VIEW"
+
+        if role == "USER" and re.search(r"\breorder\b", text):
+            return "REORDER_ORDER"
 
         # Apply coupon action (including common spelling like "coupen", standalone code with "use"/"apply")
         if re.search(

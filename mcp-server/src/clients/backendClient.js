@@ -167,6 +167,28 @@ export class BackendClient {
     });
   }
 
+  copyCartToWishlist(userId, productId = null, all = false) {
+    return this.request('POST', `/api/internal/users/${userId}/cart/copy-to-wishlist`, {
+      body: { productId, all },
+    });
+  }
+
+  moveCartToWishlist(userId, productId = null, all = false) {
+    return this.request('POST', `/api/internal/users/${userId}/cart/move-to-wishlist`, {
+      body: { productId, all },
+    });
+  }
+
+  moveWishlistItemsToCart(userId, productId = null, all = false, quantity = 1) {
+    return this.request('POST', `/api/internal/users/${userId}/wishlist/move-to-cart-composite`, {
+      body: { productId, all, quantity },
+    });
+  }
+
+  reorderFromPastOrder(userId, orderNo) {
+    return this.request('POST', `/api/internal/users/${userId}/orders/${encodeURIComponent(orderNo)}/reorder`);
+  }
+
   validateCoupon(code, subtotal = 0) {
     return this.request('POST', '/api/coupons/validate', {
       internal: false,

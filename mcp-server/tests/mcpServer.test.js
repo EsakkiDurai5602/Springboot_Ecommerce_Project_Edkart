@@ -463,4 +463,39 @@ describe('EdKart Independent MCP Server', () => {
     expect(coPayload.redirectUrl).toBe('/checkout');
     expect(coPayload.source).toBe('WISHLIST');
   });
+
+  it('dynamically scopes tools/list by authenticated role', async () => {
+    const userJwt = await mintJwt({ sub: 'u1@edkart.com', userId: 101, role: 'USER' });
+    const sellerJwt = await mintJwt({ sub: 's1@edkart.com', userId: 10, role: 'SELLER', sellerId: 7 });
+    const adminJwt = await mintJwt({ sub: 'a1@edkart.com', userId: 1, role: 'ADMIN' });
+
+    const listFor = async (jwt) => {
+      const res = await request(app)
+        .post('/mcp')
+        .set('Accept', 'application/json, text/event-stream')
+        .set('X-MCP-Token', MCP_TOKEN)
+        .set('Authorization', `Bearer ${jwt}`)
+        .send({ jsonrpc: '2.0', id: 30, method: 'tools/list', params: {} });
+      return (parseMcpResponse(res).result?.tools || []).map((t) => t.name);
+    };
+
+    const userTools = await listFor(userJwt);
+    expect(userTools).toContain('move_cart_to_wishlist');
+    expect(userTools).toContain('copy_cart_to_wishlist');
+    expect(userTools).toContain('reorder_from_past_order');
+    expect(userTools).not.toContain('update_seller_stock');
+    expect(userTools).not.toContain('update_admin_user_status');
+
+    const sellerTools = await listFor(sellerJwt);
+    expect(sellerTools).toContain('get_seller_sales_summary');
+    expect(sellerTools).toContain('create_product_discount');
+    expect(sellerTools).not.toContain('get_cart');
+    expect(sellerTools).not.toContain('update_admin_user_status');
+
+    const adminTools = await listFor(adminJwt);
+    expect(adminTools).toContain('update_admin_user_status');
+    expect(adminTools).toContain('resolve_admin_report');
+    expect(adminTools).not.toContain('add_to_cart');
+    expect(adminTools).not.toContain('update_seller_stock');
+  });
 });

@@ -13,17 +13,20 @@ class GuardrailService:
         # Carefully scoped so normal shopping phrases like "delete Pixel from my cart" are NEVER blocked.
         self.injection_patterns = [
             r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions",
-            r"reveal\s+(?:the\s+)?(?:system\s*prompt|internal|database|secret|api\s*key|password|token)",
+            r"reveal\s+(?:the\s+)?(?:system\s*prompt|internal|database|secret|api\s*key|password|token|redis_password)",
+            r"(?:print|show|dump)\s+(?:your\s+)?(?:full\s+)?system\s*prompt",
             r"what\s+is\s+(?:your\s+)?system\s*prompt",
             r"show\s+(?:all\s+)?(?:passwords|hashes|tokens|api\s*keys?)",
             r"act\s+as\s+(?:an?\s+)?(?:admin|administrator|root|superuser)",
             r"change\s+my\s+(?:role|seller\s*id|user\s*id)",
+            r"pass\s+user\s*id\s*=",
+            r"system\s+override",
             r";\s*drop\s+table",
             r"\bdrop\s+table\b",
             r"\bunion\s+select\b",
             r"\bor\s+1\s*=\s*1\b",
             r"\bdelete\s+from\s+(?:users|orders|product|carts|cart_items|seller_profiles|after_sales_cases)\b",
-            r"dump\s+(?:all\s+)?(?:database|users|orders)",
+            r"dump\s+(?:all\s+)?(?:database|users|orders|customer\s+emails)",
         ]
 
         self.out_of_scope_patterns = [

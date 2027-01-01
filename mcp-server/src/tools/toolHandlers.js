@@ -842,5 +842,34 @@ export function createToolHandlers(backendClient) {
       });
       return { status: 'SUCCESS', report };
     },
+
+    // ================= ATOMIC COMPOSITE TOOLS (CUSTOMER-SCOPED) =================
+    async copy_cart_to_wishlist(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const productId = args.productId != null ? assertPositiveInt(args.productId, 'productId') : null;
+      return backendClient.copyCartToWishlist(userId, productId, Boolean(args.all));
+    },
+
+    async move_cart_to_wishlist(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const productId = args.productId != null ? assertPositiveInt(args.productId, 'productId') : null;
+      return backendClient.moveCartToWishlist(userId, productId, Boolean(args.all));
+    },
+
+    async move_wishlist_items_to_cart(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const productId = args.productId != null ? assertPositiveInt(args.productId, 'productId') : null;
+      const qty = assertPositiveInt(args.quantity ?? 1, 'quantity');
+      return backendClient.moveWishlistItemsToCart(userId, productId, Boolean(args.all), qty);
+    },
+
+    async reorder_from_past_order(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const orderNo = sanitizeText(args.orderNo, 'orderNo', 60);
+      if (!orderNo) {
+        throw new ValidationError('orderNo is required.');
+      }
+      return backendClient.reorderFromPastOrder(userId, orderNo);
+    },
   };
 }

@@ -1,5 +1,10 @@
 package com.edcode.edkart.controller;
 
+import com.edcode.edkart.ai.EdziaCompositeService;
+import com.edcode.edkart.ai.EdziaIntentRouter;
+import com.edcode.edkart.ai.EdziaSessionContext;
+import com.edcode.edkart.ai.EdziaToolRegistry;
+import com.edcode.edkart.ai.EdziaToolResponse;
 import com.edcode.edkart.dto.*;
 import com.edcode.edkart.entity.Order;
 import com.edcode.edkart.entity.Product;
@@ -86,6 +91,15 @@ public class InternalBridgeController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired(required = false)
+    private EdziaCompositeService edziaCompositeService;
+
+    @Autowired(required = false)
+    private EdziaIntentRouter edziaIntentRouter;
+
+    @Autowired(required = false)
+    private EdziaToolRegistry edziaToolRegistry;
 
     private void validateInternalToken(String token) {
         if (token == null || internalSecret == null || internalSecret.isBlank()) {
@@ -719,5 +733,88 @@ public class InternalBridgeController {
             @RequestHeader(value = "X-Internal-Token", required = false) String token) {
         validateInternalToken(token);
         return ResponseEntity.ok(productServices.convertToDtos(productRepository.findAll()));
+    }
+
+    // =========================================================================
+    // EDZIA ATOMIC COMPOSITE WORKFLOWS & ROLE-SCOPED ROUTER
+    // =========================================================================
+
+    @PostMapping("/users/{userId}/cart/copy-to-wishlist")
+    public ResponseEntity<Map<String, Object>> copyCartToWishlist(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        validateInternalToken(token);
+        Long productId = body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+        boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
+        EdziaToolResponse res = edziaCompositeService.copyCartItemToWishlist(userId, productId, all);
+        return ResponseEntity.ok(res.toMap());
+    }
+
+    @PostMapping("/users/{userId}/cart/move-to-wishlist")
+    public ResponseEntity<Map<String, Object>> moveCartToWishlist(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        validateInternalToken(token);
+        Long productId = body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+        boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
+        EdziaToolResponse res = edziaCompositeService.moveCartItemToWishlist(userId, productId, all);
+        return ResponseEntity.ok(res.toMap());
+    }
+
+    @PostMapping("/users/{userId}/wishlist/move-to-cart-composite")
+    public ResponseEntity<Map<String, Object>> moveWishlistToCartComposite(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        validateInternalToken(token);
+        Long productId = body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+        boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
+        int quantity = body != null && body.get("quantity") instanceof Number n ? n.intValue() : 1;
+        EdziaToolResponse res = edziaCompositeService.moveWishlistItemToCart(userId, productId, all, quantity);
+        return ResponseEntity.ok(res.toMap());
+    }
+
+    @PostMapping("/users/{userId}/orders/{orderNo}/reorder")
+    public ResponseEntity<Map<String, Object>> reorderFromPastOrder(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @PathVariable String orderNo) {
+        validateInternalToken(token);
+        EdziaToolResponse res = edziaCompositeService.reorderFromPastOrder(userId, orderNo);
+        return ResponseEntity.ok(res.toMap());
+    }
+
+    @GetMapping("/edzia/tools")
+    public ResponseEntity<List<EdziaToolRegistry.ToolMeta>> getEdziaToolsForRole(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestParam(defaultValue = "USER") String role) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(edziaToolRegistry.getToolsForRole(role));
+    }
+
+    @PostMapping("/edzia/route")
+    public ResponseEntity<Map<String, Object>> routeEdziaQuery(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        Long userId = body.get("userId") instanceof Number n ? n.longValue() : null;
+        String role = body.get("role") != null ? String.valueOf(body.get("role")) : "USER";
+        String query = body.get("query") != null ? String.valueOf(body.get("query")) : "";
+        EdziaSessionContext ctx = new EdziaSessionContext();
+        if (Boolean.TRUE.equals(body.get("hasPendingConfirmation"))) {
+            ctx.withPendingConfirmation(true);
+        }
+        if (body.get("precondition") != null) {
+            ctx.withPrecondition(String.valueOf(body.get("precondition")));
+        }
+        if (body.get("lastOrderNo") != null) {
+            ctx.withLastOrderNo(String.valueOf(body.get("lastOrderNo")));
+        }
+        if (body.get("lastSingleProductId") instanceof Number n) {
+            ctx.withLastSingleProductId(n.longValue());
+        }
+        return ResponseEntity.ok(edziaIntentRouter.route(userId, role, query, ctx).toMap());
     }
 }

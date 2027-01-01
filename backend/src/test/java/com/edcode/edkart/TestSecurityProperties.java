@@ -5,7 +5,7 @@ import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-abstract class TestSecurityProperties {
+public abstract class TestSecurityProperties {
 
     private static final String JWT_SECRET = randomSecret();
     private static final String INTERNAL_SECRET = randomSecret();

@@ -78,6 +78,7 @@ export function createMcpHttpApp(config, customBackendClient = null) {
     const { server } = createEdKartMcpServer({
       backendClient,
       getAuthContext: () => requestAuthContext,
+      hideDisallowedTools: req.body?.method !== 'tools/call',
     });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
