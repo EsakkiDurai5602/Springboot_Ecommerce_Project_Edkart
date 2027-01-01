@@ -1,6 +1,8 @@
 package com.edcode.edkart.controller;
 
 import com.edcode.edkart.dto.ProductDto;
+import com.edcode.edkart.embedding.ProductEmbeddingService;
+import com.edcode.edkart.embedding.QueryTextSanitizer;
 import com.edcode.edkart.entity.Product;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.services.ProductServices;
@@ -24,6 +26,9 @@ public class ProductController {
 
     @Autowired(required = false)
     private RealtimeSyncService realtimeSyncService;
+
+    @Autowired(required = false)
+    private ProductEmbeddingService productEmbeddingService;
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllProducts(
@@ -94,6 +99,34 @@ public class ProductController {
     @GetMapping("/discounted")
     public ResponseEntity<List<ProductDto>> getDiscountedProducts() {
         return ResponseEntity.ok(productServices.getDiscountedProducts());
+    }
+
+    @GetMapping("/semantic-search")
+    public ResponseEntity<Map<String, Object>> semanticSearch(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "24") int size) {
+        String sanitized = QueryTextSanitizer.sanitize(keyword, 500);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        if (productEmbeddingService != null && !sanitized.isEmpty()) {
+            var semanticHits = productEmbeddingService.semanticSearchActiveProducts(sanitized, safeSize);
+            if (semanticHits.isPresent()) {
+                List<ProductDto> dtos = productServices.convertToDtos(semanticHits.get());
+                return ResponseEntity.ok(Map.of(
+                        "mode", "SEMANTIC",
+                        "products", dtos,
+                        "totalElements", dtos.size()
+                ));
+            }
+        }
+        // Fail-open fallback to RDS SQL/keyword search (never leaks upstream embedding errors)
+        List<ProductDto> fallback = productServices.filterProducts(
+                null, null, null, null, null, null, null, sanitized, null, null, null, false, "featured");
+        List<ProductDto> limited = fallback.subList(0, Math.min(safeSize, fallback.size()));
+        return ResponseEntity.ok(Map.of(
+                "mode", "KEYWORD_FALLBACK",
+                "products", limited,
+                "totalElements", limited.size()
+        ));
     }
 
     @PostMapping

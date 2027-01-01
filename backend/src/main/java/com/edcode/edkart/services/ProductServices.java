@@ -45,6 +45,9 @@ public class ProductServices {
     @Autowired(required = false)
     private CatalogCacheService catalogCacheService;
 
+    @Autowired(required = false)
+    private com.edcode.edkart.embedding.ProductEmbeddingService productEmbeddingService;
+
     @Cacheable(
             cacheNames = CatalogCacheService.CACHE_PRODUCT_LIST,
             key = "T(java.lang.Math).max(0, #page) + ':' + T(java.lang.Math).min(T(java.lang.Math).max(1, #size), 200)"
@@ -317,6 +320,9 @@ public class ProductServices {
         if (catalogCacheService != null) {
             catalogCacheService.evictProductAndCatalog(saved.getId());
         }
+        if (productEmbeddingService != null) {
+            productEmbeddingService.scheduleProductReindex(saved.getId());
+        }
         return convertToDto(saved);
     }
 
@@ -378,6 +384,9 @@ public class ProductServices {
         Product updated = productRepository.save(product);
         if (catalogCacheService != null) {
             catalogCacheService.evictProductAndCatalog(updated.getId());
+        }
+        if (productEmbeddingService != null) {
+            productEmbeddingService.scheduleProductReindex(updated.getId());
         }
         return convertToDto(updated);
     }

@@ -64,6 +64,22 @@ public class Product {
     @Column(nullable = false)
     private String status = "ACTIVE"; // ACTIVE, INACTIVE, OUT_OF_STOCK
 
+    @JsonIgnore
+    @Column(name = "embedding_v2", columnDefinition = "TEXT")
+    private String embeddingV2;
+
+    @JsonIgnore
+    @Column(name = "embedding_v2_model", length = 100)
+    private String embeddingV2Model;
+
+    @JsonIgnore
+    @Column(name = "embedding_v2_dims")
+    private Integer embeddingV2Dims;
+
+    @JsonIgnore
+    @Column(name = "embedding_v2_updated_at")
+    private LocalDateTime embeddingV2UpdatedAt;
+
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt = LocalDateTime.now();
 
@@ -280,5 +296,37 @@ public class Product {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getEmbeddingV2() {
+        return embeddingV2;
+    }
+
+    public void setEmbeddingV2(String embeddingV2) {
+        this.embeddingV2 = embeddingV2;
+    }
+
+    public String getEmbeddingV2Model() {
+        return embeddingV2Model;
+    }
+
+    public void setEmbeddingV2Model(String embeddingV2Model) {
+        this.embeddingV2Model = embeddingV2Model;
+    }
+
+    public Integer getEmbeddingV2Dims() {
+        return embeddingV2Dims;
+    }
+
+    public void setEmbeddingV2Dims(Integer embeddingV2Dims) {
+        this.embeddingV2Dims = embeddingV2Dims;
+    }
+
+    public LocalDateTime getEmbeddingV2UpdatedAt() {
+        return embeddingV2UpdatedAt;
+    }
+
+    public void setEmbeddingV2UpdatedAt(LocalDateTime embeddingV2UpdatedAt) {
+        this.embeddingV2UpdatedAt = embeddingV2UpdatedAt;
     }
 }

@@ -82,9 +82,14 @@ services:
       retries: 5
       start_period: 10s
 
-  # Shared Ollama embeddings server (avoids duplicating 5.14 GB image and 274 MB model).
-  # Note: if legacy edkart-ollama is already running, setup.sh attaches it to edkart-shared-net
-  # with alias `ollama` so this service is only started via profile `ollama` on fresh hosts.
+  # DEPRECATED: Legacy Ollama embeddings server (`gemma:2b` / `nomic-embed-text`).
+  # Kept intentionally behind profile `ollama` so any live BLUE stack stays unaffected during rollout.
+  # Cutover order (do NOT delete until all steps pass):
+  #   1. Deploy GREEN with Flyway V12 (`embedding_v2`), GEMINI_API_KEY, EMBEDDING_MODEL, EMBEDDING_DIMENSIONS=768.
+  #   2. Backfill active products via POST /api/admin/embeddings/reindex (ROLE_ADMIN, batchSize 50-100).
+  #   3. Verify GET /api/admin/embeddings/status and /api/products/semantic-search on GREEN.
+  #   4. Switch traffic to GREEN and confirm no container depends on `ollama`.
+  #   5. Only then remove this service block and stop/delete any legacy `edkart-ollama` container & volume.
   ollama:
     profiles: ["ollama"]
     image: ollama/ollama:latest

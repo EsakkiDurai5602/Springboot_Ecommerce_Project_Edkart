@@ -92,6 +92,25 @@ Required environment variables (set privately in `.env`, never committed):
 - `REDIS_PORT` — Redis TCP port (placeholder: `6379`)
 - `REDIS_PASSWORD` — strong random password used for Redis authentication
 
+## Product Search & RAG Embedding Pipeline (Gemini Embedding API)
+
+Product semantic search is migrating from legacy local Ollama (`ollama` profile in `docker-compose.shared.yml`) to the **Gemini Embedding API** (`768` dimensions, `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY` task types) with zero-downtime Blue-Green compatibility:
+
+- **Additive Versioned Vector Schema (`V12`)**: Stores normalized vectors in new nullable `product.embedding_v2*` columns without modifying existing columns, keeping active `BLUE` releases (`ddl-auto=validate`) untouched during rollout.
+- **Privacy-Safe Redis Query-Vector Cache (Fail-Open)**: Normalized public search queries are sanitized, SHA-256 hashed, and cached under `edkart:v1:emb:<sha256>` with a `24h` TTL (never storing raw queries, emails, order IDs, or PII). Outages or API rate limits fail open to SQL/keyword search in RDS without returning HTTP 500s.
+- **Async Indexing & Admin Backfill**: Product create/update hooks schedule non-blocking after-commit `embedding_v2` regeneration alongside cache eviction. Administrators (`ROLE_ADMIN`) can check progress via `GET /api/admin/embeddings/status` and run idempotent backfills (`batchSize` `50–100`) via `POST /api/admin/embeddings/reindex`.
+- **Safe Ollama Deprecation Cutover Order**:
+  1. Set `GEMINI_API_KEY`, `EMBEDDING_MODEL`, and `EMBEDDING_DIMENSIONS` privately in `.env` and deploy `GREEN` (Flyway `V12` adds `embedding_v2*`).
+  2. Run `POST /api/admin/embeddings/reindex` as `ROLE_ADMIN` to backfill all active products.
+  3. Verify `GET /api/admin/embeddings/status` and `GET /api/products/semantic-search` on `GREEN`, then switch traffic.
+  4. Only after `GREEN` is verified live and nothing references `ollama`, remove the deprecated `ollama` block from `docker-compose.shared.yml`.
+
+Required environment variable **names only** (configure privately in `.env`, never commit values):
+
+- `GEMINI_API_KEY`
+- `EMBEDDING_MODEL`
+- `EMBEDDING_DIMENSIONS`
+
 ## Running Tests
 
 - **Backend**: `cd backend && ./mvnw test` (or `.\mvnw.cmd test` on Windows)

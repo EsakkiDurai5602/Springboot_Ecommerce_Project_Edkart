@@ -1,6 +1,8 @@
 package com.edcode.edkart.repository;
 
 import com.edcode.edkart.entity.Product;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -17,6 +19,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     List<Product> findBySellerProfileIdAndStatus(Long sellerProfileId, String status);
     List<Product> findBySellerProfileIdAndStockLessThanEqual(Long sellerProfileId, Integer threshold);
     List<Product> findByStatus(String status);
+    Page<Product> findByStatusIgnoreCase(String status, Pageable pageable);
+    long countByStatusIgnoreCase(String status);
+    long countByStatusIgnoreCaseAndEmbeddingV2IsNotNullAndEmbeddingV2ModelAndEmbeddingV2Dims(
+            String status, String model, Integer dims);
+    List<Product> findByStatusIgnoreCaseAndEmbeddingV2IsNotNullAndEmbeddingV2ModelAndEmbeddingV2Dims(
+            String status, String model, Integer dims);
     Optional<Product> findByNameIgnoreCase(String name);
 
     @Query("SELECT DISTINCT p.category FROM Product p WHERE p.category IS NOT NULL AND p.category <> '' ORDER BY p.category")

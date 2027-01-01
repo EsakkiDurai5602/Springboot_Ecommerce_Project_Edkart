@@ -43,6 +43,9 @@ public class SellerService {
     @Autowired(required = false)
     private CatalogCacheService catalogCacheService;
 
+    @Autowired(required = false)
+    private com.edcode.edkart.embedding.ProductEmbeddingService productEmbeddingService;
+
     public SellerProfile getProfileByUserId(Long userId) {
         return sellerProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Seller profile not found for user ID: " + userId));
@@ -103,6 +106,9 @@ public class SellerService {
         if (catalogCacheService != null) {
             catalogCacheService.evictProductAndCatalog(saved.getId());
         }
+        if (productEmbeddingService != null) {
+            productEmbeddingService.scheduleProductReindex(saved.getId());
+        }
         return convertSellerProduct(saved);
     }
 
@@ -153,6 +159,9 @@ public class SellerService {
         Product updated = productRepository.save(product);
         if (catalogCacheService != null) {
             catalogCacheService.evictProductAndCatalog(updated.getId());
+        }
+        if (productEmbeddingService != null) {
+            productEmbeddingService.scheduleProductReindex(updated.getId());
         }
         return convertSellerProduct(updated);
     }
