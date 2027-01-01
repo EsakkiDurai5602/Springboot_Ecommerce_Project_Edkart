@@ -205,6 +205,90 @@ class CustomerTools:
         except BackendClientError as e:
             return {"status": "ERROR", "message": e.user_message}
 
+    async def copy_cart_to_wishlist(
+        self,
+        user_id: int,
+        product_ids: Optional[list[int]] = None,
+        copy_all: bool = False,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args: Dict[str, Any] = {"userId": user_id, "all": copy_all or not product_ids}
+                if product_ids:
+                    args["productIds"] = product_ids
+                return await mcp_client.call_tool("copy_cart_to_wishlist", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            return await backend_client.copy_cart_to_wishlist(user_id, product_ids or None, copy_all or not product_ids)
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def move_cart_to_wishlist(
+        self,
+        user_id: int,
+        product_ids: Optional[list[int]] = None,
+        move_all: bool = False,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args: Dict[str, Any] = {"userId": user_id, "all": move_all or not product_ids}
+                if product_ids:
+                    args["productIds"] = product_ids
+                return await mcp_client.call_tool("move_cart_to_wishlist", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            return await backend_client.move_cart_to_wishlist(user_id, product_ids or None, move_all or not product_ids)
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def remove_wishlist_items(
+        self,
+        user_id: int,
+        product_ids: Optional[list[int]] = None,
+        remove_all: bool = False,
+        confirmed: bool = True,
+        user_jwt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                args: Dict[str, Any] = {
+                    "userId": user_id,
+                    "all": remove_all or not product_ids,
+                    "confirmed": confirmed,
+                }
+                if product_ids:
+                    args["productIds"] = product_ids
+                return await mcp_client.call_tool("remove_wishlist_items", args, user_jwt=user_jwt)
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            return await backend_client.remove_wishlist_items(
+                user_id, product_ids or None, remove_all or not product_ids
+            )
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
+    async def reorder_from_past_order(
+        self, user_id: int, order_no: str, user_jwt: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if mcp_client.is_enabled():
+            try:
+                return await mcp_client.call_tool(
+                    "reorder_from_past_order",
+                    {"userId": user_id, "orderNo": order_no},
+                    user_jwt=user_jwt,
+                )
+            except McpClientError as e:
+                return {"status": "ERROR", "message": e.user_message}
+        try:
+            return await backend_client.reorder_from_past_order(user_id, order_no)
+        except BackendClientError as e:
+            return {"status": "ERROR", "message": e.user_message}
+
     async def move_wishlist_to_cart(
         self,
         user_id: int,

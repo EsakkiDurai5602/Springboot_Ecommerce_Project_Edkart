@@ -167,21 +167,27 @@ export class BackendClient {
     });
   }
 
-  copyCartToWishlist(userId, productId = null, all = false) {
+  copyCartToWishlist(userId, productId = null, all = false, productIds = null) {
     return this.request('POST', `/api/internal/users/${userId}/cart/copy-to-wishlist`, {
-      body: { productId, all },
+      body: { productId, all, productIds },
     });
   }
 
-  moveCartToWishlist(userId, productId = null, all = false) {
+  moveCartToWishlist(userId, productId = null, all = false, productIds = null) {
     return this.request('POST', `/api/internal/users/${userId}/cart/move-to-wishlist`, {
-      body: { productId, all },
+      body: { productId, all, productIds },
     });
   }
 
-  moveWishlistItemsToCart(userId, productId = null, all = false, quantity = 1) {
+  moveWishlistItemsToCart(userId, productId = null, all = false, quantity = 1, productIds = null) {
     return this.request('POST', `/api/internal/users/${userId}/wishlist/move-to-cart-composite`, {
-      body: { productId, all, quantity },
+      body: { productId, all, quantity, productIds },
+    });
+  }
+
+  removeWishlistItems(userId, productIds = null, all = false) {
+    return this.request('POST', `/api/internal/users/${userId}/wishlist/remove-composite`, {
+      body: { productIds, all },
     });
   }
 

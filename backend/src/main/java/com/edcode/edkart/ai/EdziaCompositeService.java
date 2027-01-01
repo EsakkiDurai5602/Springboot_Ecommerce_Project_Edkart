@@ -1,6 +1,5 @@
 package com.edcode.edkart.ai;
 
-import com.edcode.edkart.dto.CartItemResponseDto;
 import com.edcode.edkart.dto.CartResponseDto;
 import com.edcode.edkart.entity.Cart;
 import com.edcode.edkart.entity.CartItem;
@@ -24,13 +23,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Atomic @Transactional composite MCP workflows for EDZIA.
- * Reads live source state directly from RDS and returns strict {@link EdziaToolResponse} envelopes.
+ * Atomic @Transactional composite MCP workflows for EDZIA supporting both singular and plural
+ * product lists. Reads live source state directly from RDS and returns strict
+ * {@link EdziaToolResponse} envelopes.
  */
 @Service
 public class EdziaCompositeService {
@@ -65,20 +67,44 @@ public class EdziaCompositeService {
     @Autowired(required = false)
     private EdziaAuditService auditService;
 
+    @Autowired(required = false)
+    private EdziaConversationStateService conversationStateService;
+
     @Transactional
     public EdziaToolResponse copyCartItemToWishlist(Long authenticatedUserId, Long productId, boolean all) {
-        return transferCartToWishlist(authenticatedUserId, productId, all, false, "copyCartItemToWishlist");
+        if (all) {
+            return copyCartToWishlist(authenticatedUserId, List.of());
+        }
+        return transferCartToWishlist(authenticatedUserId, productId != null ? List.of(productId) : null, false, "copyCartItemToWishlist");
+    }
+
+    @Transactional
+    public EdziaToolResponse copyCartToWishlist(Long authenticatedUserId, List<Long> productIdsOrEmptyForAll) {
+        List<Long> normalized = (productIdsOrEmptyForAll == null || productIdsOrEmptyForAll.isEmpty())
+                ? List.of()
+                : productIdsOrEmptyForAll;
+        return transferCartToWishlist(authenticatedUserId, normalized, false, "copyCartItemToWishlist");
     }
 
     @Transactional
     public EdziaToolResponse moveCartItemToWishlist(Long authenticatedUserId, Long productId, boolean all) {
-        return transferCartToWishlist(authenticatedUserId, productId, all, true, "moveCartItemToWishlist");
+        if (all) {
+            return moveCartToWishlist(authenticatedUserId, List.of());
+        }
+        return transferCartToWishlist(authenticatedUserId, productId != null ? List.of(productId) : null, true, "moveCartItemToWishlist");
+    }
+
+    @Transactional
+    public EdziaToolResponse moveCartToWishlist(Long authenticatedUserId, List<Long> productIdsOrEmptyForAll) {
+        List<Long> normalized = (productIdsOrEmptyForAll == null || productIdsOrEmptyForAll.isEmpty())
+                ? List.of()
+                : productIdsOrEmptyForAll;
+        return transferCartToWishlist(authenticatedUserId, normalized, true, "moveCartItemToWishlist");
     }
 
     private EdziaToolResponse transferCartToWishlist(
             Long userId,
-            Long requestedProductId,
-            boolean all,
+            List<Long> productIdsOrEmptyForAll,
             boolean removeFromCart,
             String toolName) {
         Cart cart = cartService.getOrCreateCart(userId);
@@ -92,24 +118,27 @@ public class EdziaCompositeService {
         }
 
         List<CartItem> targets;
-        if (all) {
-            targets = items;
-        } else if (requestedProductId != null) {
-            targets = items.stream()
-                    .filter(i -> i.getProduct() != null && requestedProductId.equals(i.getProduct().getId()))
-                    .toList();
-            if (targets.isEmpty()) {
-                return EdziaToolResponse.notFound(toolName, "That item was not found in your cart.");
+        if (productIdsOrEmptyForAll == null) {
+            if (items.size() == 1) {
+                targets = items;
+            } else {
+                return EdziaToolResponse.confirmationRequired(
+                        toolName,
+                        "You have multiple items in your cart. Please confirm whether to "
+                                + (removeFromCart ? "move" : "copy") + " all items or specify which one.",
+                        Map.of("cartItemCount", items.size())
+                );
             }
-        } else if (items.size() == 1) {
+        } else if (productIdsOrEmptyForAll.isEmpty()) {
             targets = items;
         } else {
-            return EdziaToolResponse.confirmationRequired(
-                    toolName,
-                    "You have multiple items in your cart. Please confirm whether to "
-                            + (removeFromCart ? "move" : "copy") + " all items or specify which one.",
-                    Map.of("cartItemCount", items.size())
-            );
+            Set<Long> wanted = new HashSet<>(productIdsOrEmptyForAll);
+            targets = items.stream()
+                    .filter(i -> i.getProduct() != null && wanted.contains(i.getProduct().getId()))
+                    .toList();
+            if (targets.isEmpty()) {
+                return EdziaToolResponse.notFound(toolName, "None of the requested items were found in your cart.");
+            }
         }
 
         User user = userRepository.findById(userId)
@@ -143,6 +172,8 @@ public class EdziaCompositeService {
 
         CartResponseDto updatedCart = cartService.convertToDto(cart);
         Map<String, Object> updatedWishlist = wishlistService.getWishlist(userId);
+        recordShownFromWishlist(userId, updatedWishlist);
+        clearPendingIfPresent(userId);
         if (auditService != null) {
             auditService.recordSensitiveAction(userId, "USER", toolName, affectedIds.isEmpty() ? 0L : affectedIds.get(0), "SUCCESS");
         }
@@ -159,7 +190,84 @@ public class EdziaCompositeService {
     }
 
     @Transactional
+    public EdziaToolResponse removeFromWishlist(Long authenticatedUserId, List<Long> productIdsOrEmptyForAll) {
+        String toolName = "removeFromWishlist";
+        List<WishlistItem> entries = wishlistItemRepository.findByUserIdOrderByCreatedAtDesc(authenticatedUserId);
+        if (entries.isEmpty()) {
+            clearPendingIfPresent(authenticatedUserId);
+            return EdziaToolResponse.emptySource(
+                    toolName,
+                    "Your wishlist is already empty.",
+                    Map.of("wishlist", wishlistService.getWishlist(authenticatedUserId))
+            );
+        }
+
+        List<WishlistItem> targets;
+        if (productIdsOrEmptyForAll == null || productIdsOrEmptyForAll.isEmpty()) {
+            targets = entries;
+        } else {
+            Set<Long> wanted = new HashSet<>(productIdsOrEmptyForAll);
+            targets = entries.stream()
+                    .filter(e -> e.getProduct() != null && wanted.contains(e.getProduct().getId()))
+                    .toList();
+            if (targets.isEmpty()) {
+                return EdziaToolResponse.notFound(toolName, "None of the requested items were found in your wishlist.");
+            }
+        }
+
+        List<Long> removedIds = new ArrayList<>();
+        List<String> removedNames = new ArrayList<>();
+        for (WishlistItem item : targets) {
+            if (item.getProduct() == null || item.getProduct().getId() == null) {
+                continue;
+            }
+            wishlistItemRepository.deleteByUserIdAndProductId(authenticatedUserId, item.getProduct().getId());
+            removedIds.add(item.getProduct().getId());
+            removedNames.add(item.getProduct().getName());
+        }
+        wishlistItemRepository.flush();
+
+        if (!removedIds.isEmpty()) {
+            publishSync(authenticatedUserId, "WISHLIST", "ITEMS_REMOVED");
+        }
+
+        Map<String, Object> updatedWishlist = wishlistService.getWishlist(authenticatedUserId);
+        recordShownFromWishlist(authenticatedUserId, updatedWishlist);
+        clearPendingIfPresent(authenticatedUserId);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("removedProductIds", removedIds);
+        data.put("removedNames", removedNames);
+        data.put("wishlist", updatedWishlist);
+
+        return EdziaToolResponse.success(
+                toolName,
+                "Removed " + removedIds.size() + " item(s) from your wishlist.",
+                data
+        );
+    }
+
+    @Transactional
     public EdziaToolResponse moveWishlistItemToCart(Long authenticatedUserId, Long requestedProductId, boolean all, int quantity) {
+        if (all) {
+            return moveWishlistToCart(authenticatedUserId, List.of(), quantity);
+        }
+        return moveWishlistToCartInternal(
+                authenticatedUserId,
+                requestedProductId != null ? List.of(requestedProductId) : null,
+                quantity
+        );
+    }
+
+    @Transactional
+    public EdziaToolResponse moveWishlistToCart(Long authenticatedUserId, List<Long> productIdsOrEmptyForAll, int quantity) {
+        List<Long> normalized = (productIdsOrEmptyForAll == null || productIdsOrEmptyForAll.isEmpty())
+                ? List.of()
+                : productIdsOrEmptyForAll;
+        return moveWishlistToCartInternal(authenticatedUserId, normalized, quantity);
+    }
+
+    private EdziaToolResponse moveWishlistToCartInternal(Long authenticatedUserId, List<Long> productIdsOrEmptyForAll, int quantity) {
         String toolName = "moveWishlistItemToCart";
         int safeQty = Math.max(1, Math.min(quantity, 20));
         List<WishlistItem> entries = wishlistItemRepository.findByUserIdOrderByCreatedAtDesc(authenticatedUserId);
@@ -172,23 +280,26 @@ public class EdziaCompositeService {
         }
 
         List<WishlistItem> targets;
-        if (all) {
-            targets = entries;
-        } else if (requestedProductId != null) {
-            targets = entries.stream()
-                    .filter(e -> e.getProduct() != null && requestedProductId.equals(e.getProduct().getId()))
-                    .toList();
-            if (targets.isEmpty()) {
-                return EdziaToolResponse.notFound(toolName, "That item was not found in your wishlist.");
+        if (productIdsOrEmptyForAll == null) {
+            if (entries.size() == 1) {
+                targets = entries;
+            } else {
+                return EdziaToolResponse.confirmationRequired(
+                        toolName,
+                        "You have multiple items in your wishlist. Please specify which item to move or confirm moving all.",
+                        Map.of("wishlistItemCount", entries.size())
+                );
             }
-        } else if (entries.size() == 1) {
+        } else if (productIdsOrEmptyForAll.isEmpty()) {
             targets = entries;
         } else {
-            return EdziaToolResponse.confirmationRequired(
-                    toolName,
-                    "You have multiple items in your wishlist. Please specify which item to move or confirm moving all.",
-                    Map.of("wishlistItemCount", entries.size())
-            );
+            Set<Long> wanted = new HashSet<>(productIdsOrEmptyForAll);
+            targets = entries.stream()
+                    .filter(e -> e.getProduct() != null && wanted.contains(e.getProduct().getId()))
+                    .toList();
+            if (targets.isEmpty()) {
+                return EdziaToolResponse.notFound(toolName, "None of the requested items were found in your wishlist.");
+            }
         }
 
         List<Long> movedIds = new ArrayList<>();
@@ -207,6 +318,8 @@ public class EdziaCompositeService {
 
         CartResponseDto updatedCart = cartService.getCart(authenticatedUserId);
         Map<String, Object> updatedWishlist = wishlistService.getWishlist(authenticatedUserId);
+        recordShownFromWishlist(authenticatedUserId, updatedWishlist);
+        clearPendingIfPresent(authenticatedUserId);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("movedProductIds", movedIds);
         data.put("skippedOutOfStock", skippedOutOfStock);
@@ -286,11 +399,42 @@ public class EdziaCompositeService {
         );
     }
 
-    public CartItemResponseDto findUniqueCartItem(CartResponseDto cart) {
+    public com.edcode.edkart.dto.CartItemResponseDto findUniqueCartItem(CartResponseDto cart) {
         if (cart == null || cart.getItems() == null || cart.getItems().size() != 1) {
             return null;
         }
         return cart.getItems().get(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void recordShownFromWishlist(Long userId, Map<String, Object> wishlist) {
+        if (conversationStateService == null || userId == null || wishlist == null) {
+            return;
+        }
+        Object rawItems = wishlist.get("items");
+        if (!(rawItems instanceof List<?> list)) {
+            conversationStateService.updateLastShown(userId, List.of());
+            return;
+        }
+        List<EdziaConversationActionState.ShownItem> shown = new ArrayList<>();
+        int idx = 1;
+        for (Object obj : list) {
+            if (obj instanceof Map<?, ?> m) {
+                Object pid = m.get("productId") != null ? m.get("productId") : m.get("id");
+                Long idVal = pid instanceof Number n ? n.longValue() : null;
+                String title = m.get("name") != null ? String.valueOf(m.get("name")) : "";
+                if (idVal != null) {
+                    shown.add(new EdziaConversationActionState.ShownItem(idx++, idVal, title, "WISHLIST"));
+                }
+            }
+        }
+        conversationStateService.updateLastShown(userId, shown);
+    }
+
+    private void clearPendingIfPresent(Long userId) {
+        if (conversationStateService != null && userId != null) {
+            conversationStateService.clearPendingAction(userId);
+        }
     }
 
     private Order resolveOwnedOrder(Long userId, String orderNoOrId) {

@@ -17,7 +17,23 @@ DEFAULT_CONFIRM_PHRASES: Set[str] = {
     "yes okay",
     "yes ok",
     "go ahead",
+    "do it",
 }
+
+def resolve_followup_product_ids(message: str, candidate_ids: List[int]) -> Optional[List[int]]:
+    if not candidate_ids:
+        return None
+    norm = _normalize(message)
+    if re.match(
+        r"^(?:(?:yes|yeah|yep|sure|ok|okay|please)\s+)?(?:remove\s+|delete\s+|move\s+|copy\s+)?(?:both|both\s+of\s+them|all\s+of\s+them|all|everything|yes|do\s+it)(?:\s+(?:please|now))?$",
+        norm,
+    ):
+        return list(candidate_ids)
+    if re.match(r"^(?:(?:remove|delete|move|copy)\s+)?(?:the\s+)?(?:first|1st)(?:\s+one)?(?:\s+please)?$", norm):
+        return [candidate_ids[0]]
+    if re.match(r"^(?:(?:remove|delete|move|copy)\s+)?(?:the\s+)?(?:second|2nd)(?:\s+one)?(?:\s+please)?$", norm) and len(candidate_ids) >= 2:
+        return [candidate_ids[1]]
+    return None
 
 CANCEL_PHRASES: Set[str] = {
     "no",

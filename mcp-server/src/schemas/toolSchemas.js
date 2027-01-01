@@ -356,20 +356,30 @@ export const resolveAdminReportSchema = {
 export const copyCartToWishlistSchema = {
   userId: z.number().int().positive().optional(),
   productId: z.number().int().positive().nullable().optional(),
+  productIds: z.array(z.number().int().positive()).optional(),
   all: z.boolean().default(false),
 };
 
 export const moveCartToWishlistSchema = {
   userId: z.number().int().positive().optional(),
   productId: z.number().int().positive().nullable().optional(),
+  productIds: z.array(z.number().int().positive()).optional(),
   all: z.boolean().default(false),
 };
 
 export const moveWishlistItemsToCartSchema = {
   userId: z.number().int().positive().optional(),
   productId: z.number().int().positive().nullable().optional(),
+  productIds: z.array(z.number().int().positive()).optional(),
   all: z.boolean().default(false),
   quantity: z.number().int().min(1).max(20).default(1),
+};
+
+export const removeWishlistItemsSchema = {
+  userId: z.number().int().positive().optional(),
+  productIds: z.array(z.number().int().positive()).optional(),
+  all: z.boolean().default(false),
+  confirmed: z.boolean().default(false),
 };
 
 export const reorderFromPastOrderSchema = {

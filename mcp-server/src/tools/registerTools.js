@@ -98,6 +98,7 @@ export function registerAllTools(server, handlers, getAuthContext = () => null, 
     ['copy_cart_to_wishlist', 'Atomically copy one or all items from cart into wishlist (verifies cart non-empty).', schemas.copyCartToWishlistSchema, ['USER']],
     ['move_cart_to_wishlist', 'Atomically move one or all items from cart into wishlist and remove them from cart.', schemas.moveCartToWishlistSchema, ['USER']],
     ['move_wishlist_items_to_cart', 'Atomically move one or all wishlist items to cart after verifying live stock.', schemas.moveWishlistItemsToCartSchema, ['USER']],
+    ['remove_wishlist_items', 'Atomically remove one, multiple, or all items from the authenticated customer wishlist (requires confirmed=true).', schemas.removeWishlistItemsSchema, ['USER']],
     ['reorder_from_past_order', 'Re-add available items from an owned past order into cart and report stock/price changes.', schemas.reorderFromPastOrderSchema, ['USER']],
     ['checkout_wishlist_items', 'Add/move specified wishlist products into cart, exclusively select them, and return checkout redirect state for /checkout.', schemas.checkoutWishlistItemsSchema, ['USER']],
 

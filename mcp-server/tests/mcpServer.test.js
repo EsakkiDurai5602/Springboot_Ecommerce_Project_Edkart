@@ -482,6 +482,7 @@ describe('EdKart Independent MCP Server', () => {
     const userTools = await listFor(userJwt);
     expect(userTools).toContain('move_cart_to_wishlist');
     expect(userTools).toContain('copy_cart_to_wishlist');
+    expect(userTools).toContain('remove_wishlist_items');
     expect(userTools).toContain('reorder_from_past_order');
     expect(userTools).not.toContain('update_seller_stock');
     expect(userTools).not.toContain('update_admin_user_status');

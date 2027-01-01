@@ -198,6 +198,51 @@ class BackendClient:
             json_body={"quantity": quantity},
         )
 
+    async def copy_cart_to_wishlist(
+        self, user_id: int, product_ids: Optional[List[int]] = None, copy_all: bool = False
+    ) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/cart/copy-to-wishlist",
+            json_body={"productIds": product_ids, "all": copy_all},
+        )
+
+    async def move_cart_to_wishlist(
+        self, user_id: int, product_ids: Optional[List[int]] = None, move_all: bool = False
+    ) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/cart/move-to-wishlist",
+            json_body={"productIds": product_ids, "all": move_all},
+        )
+
+    async def move_wishlist_items_to_cart(
+        self, user_id: int, product_ids: Optional[List[int]] = None, move_all: bool = False, quantity: int = 1
+    ) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/wishlist/move-to-cart-composite",
+            json_body={"productIds": product_ids, "all": move_all, "quantity": quantity},
+        )
+
+    async def remove_wishlist_items(
+        self, user_id: int, product_ids: Optional[List[int]] = None, remove_all: bool = False
+    ) -> Dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/internal/users/{user_id}/wishlist/remove-composite",
+            json_body={"productIds": product_ids, "all": remove_all},
+        )
+
+    async def reorder_from_past_order(self, user_id: int, order_no: str) -> Dict[str, Any]:
+        return await self._request("POST", f"/api/internal/users/{user_id}/orders/{order_no}/reorder")
+
+    async def get_ai_context(self, user_id: int) -> Dict[str, Any]:
+        return await self._request("GET", f"/api/internal/users/{user_id}/ai-context")
+
+    async def save_ai_context(self, user_id: int, state: Dict[str, Any]) -> Dict[str, Any]:
+        return await self._request("PUT", f"/api/internal/users/{user_id}/ai-context", json_body=state)
+
     async def validate_coupon(self, code: str, subtotal: float = 0.0) -> Dict[str, Any]:
         return await self._request(
             "POST",

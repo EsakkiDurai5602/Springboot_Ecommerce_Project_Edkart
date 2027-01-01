@@ -16,11 +16,13 @@ from app.providers.base import (
 from app.providers.factory import get_llm_provider
 from app.schemas.chat import ChatResponse
 from app.services.context_manager import CATEGORY_KEYWORDS, ExtractedContext, context_manager
+from app.services.backend_client import backend_client
 from app.services.confirmation_guard import (
     PendingAction,
     confirmation_guard,
     evaluate_discount_risk,
     evaluate_stock_risk,
+    resolve_followup_product_ids,
 )
 from app.services.conversation_manager import ConversationManager, conversation_manager
 from app.services.guardrails import guardrail_service
@@ -105,8 +107,12 @@ class ChatOrchestrationService:
                 suggested_queries=self._default_suggestions(user.role),
             )
 
-        # 1.5 One-time confirmation gate for sensitive/destructive actions
+        # 1.5 One-time confirmation gate for sensitive/destructive actions (Redis-backed fallback)
         pending = confirmation_guard.get_pending(user.user_id, conv_id)
+        if pending is None:
+            pending = await self._restore_pending_from_redis_safe(user.user_id)
+            if pending is not None:
+                confirmation_guard.set_pending(user.user_id, conv_id, pending)
         if pending is not None:
             if pending.matches_cancellation(message):
                 confirmation_guard.clear_pending(user.user_id, conv_id)
@@ -127,6 +133,7 @@ class ChatOrchestrationService:
                     tool_executed, tool_data, ui_data, response_style, suggested = await self._execute_confirmed_action(
                         user=user,
                         action=consumed,
+                        followup_message=message,
                     )
                     answer = await self._generate_response(
                         user=user,
@@ -823,6 +830,60 @@ class ChatOrchestrationService:
             return "customer_tools.report_seller", res, None, "ORDER_SUPPORT", ["Show my recent orders"]
 
         # ---- CUSTOMER WISHLIST OPERATIONS (MCP / BACKEND PERSISTENT) ----
+        if intent == "CART_COPY_TO_WISHLIST":
+            response_style = "CART_ASSISTANCE"
+            tool_executed = "customer_tools.copy_cart_to_wishlist"
+            tool_data = await customer_tools.copy_cart_to_wishlist(
+                user.user_id, copy_all=True, user_jwt=user.raw_token
+            )
+            if tool_data.get("status") == "ERROR":
+                logger.warning("copy_cart_to_wishlist failed for user_id=%s: %s", user.user_id, tool_data.get("message"))
+            data_obj = tool_data.get("data") if isinstance(tool_data.get("data"), dict) else {}
+            wl = data_obj.get("wishlist") or tool_data.get("wishlist")
+            cart = data_obj.get("cart") or tool_data.get("cart")
+            ui_data = {}
+            if wl is not None:
+                ui_data["wishlist"] = wl
+                await self._sync_ai_context_safe(user.user_id, wl.get("items") or [], "WISHLIST", None)
+            if cart is not None:
+                ui_data["cart"] = cart
+            return tool_executed, tool_data, ui_data or None, response_style, ["Show my wishlist", "View my cart", "Remove items from my wishlist"]
+
+        if intent == "CART_MOVE_TO_WISHLIST":
+            response_style = "CART_ASSISTANCE"
+            tool_executed = "customer_tools.move_cart_to_wishlist"
+            tool_data = await customer_tools.move_cart_to_wishlist(
+                user.user_id, move_all=True, user_jwt=user.raw_token
+            )
+            if tool_data.get("status") == "ERROR":
+                logger.warning("move_cart_to_wishlist failed for user_id=%s: %s", user.user_id, tool_data.get("message"))
+            data_obj = tool_data.get("data") if isinstance(tool_data.get("data"), dict) else {}
+            wl = data_obj.get("wishlist") or tool_data.get("wishlist")
+            cart = data_obj.get("cart") or tool_data.get("cart")
+            ui_data = {}
+            if wl is not None:
+                ui_data["wishlist"] = wl
+                await self._sync_ai_context_safe(user.user_id, wl.get("items") or [], "WISHLIST", None)
+            if cart is not None:
+                ui_data["cart"] = cart
+            return tool_executed, tool_data, ui_data or None, response_style, ["Show my wishlist", "View my cart"]
+
+        if intent == "REORDER_ORDER":
+            response_style = "CART_ASSISTANCE"
+            order_m = re.search(r"#?(ORD-[A-Z0-9-]+|EDK-[A-Z0-9-]+)", message or "", re.IGNORECASE)
+            order_no = order_m.group(1).upper() if order_m else ""
+            if not order_no:
+                orders_res = await customer_tools.get_my_orders(user.user_id, user_jwt=user.raw_token)
+                orders = orders_res.get("orders") or []
+                order_no = str(orders[0].get("orderNo") or "") if orders else ""
+            if not order_no:
+                return "customer_tools.get_my_orders", {"status": "NOT_FOUND", "message": "No past order found to reorder."}, None, response_style, ["Show my orders"]
+            tool_executed = "customer_tools.reorder_from_past_order"
+            tool_data = await customer_tools.reorder_from_past_order(user.user_id, order_no, user_jwt=user.raw_token)
+            data_obj = tool_data.get("data") if isinstance(tool_data.get("data"), dict) else {}
+            cart = data_obj.get("cart") or tool_data.get("cart")
+            return tool_executed, tool_data, ({"cart": cart} if cart else None), response_style, ["View my cart", "Proceed to checkout"]
+
         if intent == "WISHLIST_VIEW":
             response_style = "CART_ASSISTANCE"
             tool_executed = "customer_tools.get_my_wishlist"
@@ -970,6 +1031,45 @@ class ChatOrchestrationService:
                 lower_msg,
             )
             clean_q = " ".join(clean_q.split())
+            if not clean_q:
+                target_ids = [int(it.get("productId") or it.get("id")) for it in wl_items if (it.get("productId") or it.get("id"))]
+                names = [str(it.get("name") or f"Product #{it.get('productId') or it.get('id')}") for it in wl_items]
+                extra = {
+                    "remove both", "both", "both of them", "all of them", "all",
+                    "remove all", "remove all of them", "remove the first one", "the first one",
+                    "first one", "first", "remove the second one", "the second one", "second one", "second",
+                }
+                pending_action = PendingAction(
+                    action_type="WISHLIST_REMOVE",
+                    tool_name="customer_tools.remove_wishlist_items",
+                    summary=f"Remove item(s) from your wishlist: {', '.join(names)}.",
+                    payload={"product_ids": target_ids, "names": names, "source": "WISHLIST"},
+                    required_phrase="remove both" if len(target_ids) == 2 else "remove all",
+                    extra_phrases=extra,
+                    risk_reason="Choose whether to remove one item or all/both from your saved wishlist.",
+                )
+                if conversation_id:
+                    confirmation_guard.set_pending(user.user_id, conversation_id, pending_action)
+                await self._sync_ai_context_safe(
+                    user.user_id,
+                    wl_items,
+                    "WISHLIST",
+                    {"toolName": "removeFromWishlist", "targetProductIds": target_ids, "source": "WISHLIST", "awaitingConfirmation": True},
+                )
+                joined = " and ".join(f"**{n}**" for n in names) if len(names) == 2 else ", ".join(f"**{n}**" for n in names)
+                prompt_text = (
+                    f"You currently have {len(names)} item(s) in your wishlist: {joined}.\n\n"
+                    + ("Would you like to remove one or both of these items? Reply **`remove both`**, **`the first one`**, **`the second one`**, or **`cancel`**."
+                       if len(names) == 2
+                       else "Would you like to remove all of them or a specific item? Reply **`all of them`**, **`the first one`**, or **`cancel`**.")
+                )
+                return (
+                    "customer_tools.get_my_wishlist",
+                    {"status": "CONFIRMATION_REQUIRED", "prompt_markdown": prompt_text, "wishlist": wl},
+                    {"wishlist": wl},
+                    response_style,
+                    ["Remove both", "The first one", "Cancel"] if len(names) == 2 else ["All of them", "Cancel"],
+                )
             matched = self._match_cart_item(wl_items, clean_q, allow_single_fallback=False)
             if not matched:
                 names = ", ".join(str(i.get("name")) for i in wl_items)
@@ -2134,16 +2234,83 @@ class ChatOrchestrationService:
             return best_item
         return items[0] if (allow_single_fallback and len(items) == 1) else None
 
+    async def _restore_pending_from_redis_safe(self, user_id: int) -> Optional[PendingAction]:
+        try:
+            ctx_data = await backend_client.get_ai_context(user_id)
+            pa = ctx_data.get("pendingAction") if isinstance(ctx_data, dict) else None
+            if not isinstance(pa, dict) or not pa.get("awaitingConfirmation"):
+                return None
+            if pa.get("toolName") != "removeFromWishlist":
+                return None
+            target_ids = [int(pid) for pid in (pa.get("targetProductIds") or [])]
+            if not target_ids:
+                return None
+            return PendingAction(
+                action_type="WISHLIST_REMOVE",
+                tool_name="customer_tools.remove_wishlist_items",
+                summary=f"Remove {len(target_ids)} item(s) from your wishlist.",
+                payload={"product_ids": target_ids, "source": pa.get("source") or "WISHLIST"},
+                required_phrase="remove both" if len(target_ids) == 2 else "remove all",
+                extra_phrases={
+                    "remove both", "both", "both of them", "all of them", "all",
+                    "remove all", "remove all of them", "remove the first one", "the first one",
+                    "first one", "first", "remove the second one", "the second one", "second one", "second",
+                },
+            )
+        except Exception as exc:
+            logger.debug("AI context Redis restore skipped for user_id=%s (%s)", user_id, type(exc).__name__)
+            return None
+
+    async def _sync_ai_context_safe(
+        self,
+        user_id: int,
+        items: List[Dict[str, Any]],
+        source: str,
+        pending_action: Optional[Dict[str, Any]],
+    ) -> None:
+        try:
+            shown = [
+                {
+                    "index": idx + 1,
+                    "productId": int(it.get("productId") or it.get("id")),
+                    "title": str(it.get("name") or ""),
+                    "source": source,
+                }
+                for idx, it in enumerate(items[:20])
+                if (it.get("productId") or it.get("id"))
+            ]
+            await backend_client.save_ai_context(
+                user_id,
+                {"lastShownItems": shown, "pendingAction": pending_action},
+            )
+        except Exception as exc:
+            logger.debug("AI context Redis sync skipped for user_id=%s (%s)", user_id, type(exc).__name__)
+
     async def _execute_confirmed_action(
         self,
         *,
         user: AuthenticatedUser,
         action: PendingAction,
+        followup_message: str = "",
     ) -> Tuple[str, Dict[str, Any], Optional[Dict[str, Any]], str, List[str]]:
         p = action.payload
         ui_data: Optional[Dict[str, Any]] = None
         response_style = "SELLER_OPERATIONS" if action.action_type.startswith("SELLER_") else "GENERAL_CHAT"
         suggested = self._default_suggestions(user.role)
+
+        if action.action_type == "WISHLIST_REMOVE":
+            response_style = "CART_ASSISTANCE"
+            candidate_ids = [int(pid) for pid in (p.get("product_ids") or [])]
+            target_ids = resolve_followup_product_ids(followup_message, candidate_ids) or candidate_ids
+            tool_data = await customer_tools.remove_wishlist_items(
+                user.user_id, product_ids=target_ids, remove_all=False, confirmed=True, user_jwt=user.raw_token
+            )
+            data_obj = tool_data.get("data") if isinstance(tool_data.get("data"), dict) else {}
+            wl = data_obj.get("wishlist") or tool_data.get("wishlist") or {"items": [], "totalItems": 0}
+            await self._sync_ai_context_safe(user.user_id, wl.get("items") or [], "WISHLIST", None)
+            ui_data = {"wishlist": wl}
+            suggested = ["Show my wishlist", "View my cart"]
+            return action.tool_name, tool_data, ui_data, response_style, suggested
 
         if action.action_type == "SELLER_CREATE_DISCOUNT":
             tool_data = await seller_tools.create_my_discount(**p, confirmed=True, user_jwt=user.raw_token)

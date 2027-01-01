@@ -17,7 +17,8 @@ public class EdziaToolResponse {
         NOT_FOUND,
         OUT_OF_STOCK,
         FORBIDDEN,
-        CONFIRMATION_REQUIRED
+        CONFIRMATION_REQUIRED,
+        ERROR
     }
 
     private final Status status;
@@ -67,6 +68,10 @@ public class EdziaToolResponse {
 
     public static EdziaToolResponse confirmationRequired(String tool, String message, Map<String, Object> data) {
         return new EdziaToolResponse(Status.CONFIRMATION_REQUIRED, tool, message, data, true, "RDS_DIRECT", false);
+    }
+
+    public static EdziaToolResponse error(String tool, String message) {
+        return new EdziaToolResponse(Status.ERROR, tool, message, Collections.emptyMap(), false, "RDS_DIRECT", false);
     }
 
     public Status getStatus() { return status; }

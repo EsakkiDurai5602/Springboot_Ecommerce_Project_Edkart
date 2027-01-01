@@ -1,6 +1,9 @@
 package com.edcode.edkart.controller;
 
 import com.edcode.edkart.ai.EdziaCompositeService;
+import com.edcode.edkart.ai.EdziaConversationActionState;
+import com.edcode.edkart.ai.EdziaConversationStateService;
+import com.edcode.edkart.ai.EdziaFollowUpOrchestrator;
 import com.edcode.edkart.ai.EdziaIntentRouter;
 import com.edcode.edkart.ai.EdziaSessionContext;
 import com.edcode.edkart.ai.EdziaToolRegistry;
@@ -100,6 +103,12 @@ public class InternalBridgeController {
 
     @Autowired(required = false)
     private EdziaToolRegistry edziaToolRegistry;
+
+    @Autowired(required = false)
+    private EdziaConversationStateService edziaConversationStateService;
+
+    @Autowired(required = false)
+    private EdziaFollowUpOrchestrator edziaFollowUpOrchestrator;
 
     private void validateInternalToken(String token) {
         if (token == null || internalSecret == null || internalSecret.isBlank()) {
@@ -745,9 +754,11 @@ public class InternalBridgeController {
             @PathVariable Long userId,
             @RequestBody(required = false) Map<String, Object> body) {
         validateInternalToken(token);
-        Long productId = body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+        List<Long> productIds = extractProductIdList(body);
         boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
-        EdziaToolResponse res = edziaCompositeService.copyCartItemToWishlist(userId, productId, all);
+        EdziaToolResponse res = (all || productIds != null)
+                ? edziaCompositeService.copyCartToWishlist(userId, all ? List.of() : productIds)
+                : edziaCompositeService.copyCartItemToWishlist(userId, extractProductId(body), false);
         return ResponseEntity.ok(res.toMap());
     }
 
@@ -757,9 +768,11 @@ public class InternalBridgeController {
             @PathVariable Long userId,
             @RequestBody(required = false) Map<String, Object> body) {
         validateInternalToken(token);
-        Long productId = body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+        List<Long> productIds = extractProductIdList(body);
         boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
-        EdziaToolResponse res = edziaCompositeService.moveCartItemToWishlist(userId, productId, all);
+        EdziaToolResponse res = (all || productIds != null)
+                ? edziaCompositeService.moveCartToWishlist(userId, all ? List.of() : productIds)
+                : edziaCompositeService.moveCartItemToWishlist(userId, extractProductId(body), false);
         return ResponseEntity.ok(res.toMap());
     }
 
@@ -769,11 +782,71 @@ public class InternalBridgeController {
             @PathVariable Long userId,
             @RequestBody(required = false) Map<String, Object> body) {
         validateInternalToken(token);
-        Long productId = body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+        List<Long> productIds = extractProductIdList(body);
         boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
         int quantity = body != null && body.get("quantity") instanceof Number n ? n.intValue() : 1;
-        EdziaToolResponse res = edziaCompositeService.moveWishlistItemToCart(userId, productId, all, quantity);
+        EdziaToolResponse res = (all || productIds != null)
+                ? edziaCompositeService.moveWishlistToCart(userId, all ? List.of() : productIds, quantity)
+                : edziaCompositeService.moveWishlistItemToCart(userId, extractProductId(body), false, quantity);
         return ResponseEntity.ok(res.toMap());
+    }
+
+    @PostMapping("/users/{userId}/wishlist/remove-composite")
+    public ResponseEntity<Map<String, Object>> removeWishlistItemsComposite(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        validateInternalToken(token);
+        List<Long> productIds = extractProductIdList(body);
+        boolean all = body != null && Boolean.TRUE.equals(body.get("all"));
+        List<Long> targets = (all || productIds == null)
+                ? (extractProductId(body) != null && !all ? List.of(extractProductId(body)) : List.of())
+                : productIds;
+        EdziaToolResponse res = edziaCompositeService.removeFromWishlist(userId, targets);
+        return ResponseEntity.ok(res.toMap());
+    }
+
+    @GetMapping("/users/{userId}/ai-context")
+    public ResponseEntity<EdziaConversationActionState> getEdziaAiContext(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId) {
+        validateInternalToken(token);
+        return ResponseEntity.ok(edziaConversationStateService.getState(userId));
+    }
+
+    @PutMapping("/users/{userId}/ai-context")
+    public ResponseEntity<EdziaConversationActionState> saveEdziaAiContext(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody EdziaConversationActionState state) {
+        validateInternalToken(token);
+        edziaConversationStateService.saveState(userId, state);
+        return ResponseEntity.ok(edziaConversationStateService.getState(userId));
+    }
+
+    @PostMapping("/users/{userId}/edzia/execute")
+    public ResponseEntity<Map<String, Object>> executeEdziaTurn(
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> body) {
+        validateInternalToken(token);
+        String role = body != null && body.get("role") != null ? String.valueOf(body.get("role")) : "USER";
+        String query = body != null && body.get("query") != null ? String.valueOf(body.get("query")) : "";
+        return ResponseEntity.ok(edziaFollowUpOrchestrator.executeTurn(userId, role, query).toMap());
+    }
+
+    private static Long extractProductId(Map<String, Object> body) {
+        return body != null && body.get("productId") instanceof Number n ? n.longValue() : null;
+    }
+
+    private static List<Long> extractProductIdList(Map<String, Object> body) {
+        if (body == null || !(body.get("productIds") instanceof List<?> rawList)) {
+            return null;
+        }
+        return rawList.stream()
+                .filter(Number.class::isInstance)
+                .map(n -> ((Number) n).longValue())
+                .toList();
     }
 
     @PostMapping("/users/{userId}/orders/{orderNo}/reorder")

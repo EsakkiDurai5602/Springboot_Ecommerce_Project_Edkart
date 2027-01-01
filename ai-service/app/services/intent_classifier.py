@@ -203,7 +203,10 @@ class IntentClassifier:
                     wl_pos = re.search(rf"\b{self._WISHLIST_WORD}\b", text).start()
                     cart_pos = re.search(r"\b(?:cart|bag|basket)\b", text).start()
                     return "WISHLIST_MOVE_TO_CART" if wl_pos < cart_pos else "CART_MOVE_TO_WISHLIST"
-                if re.search(r"\b(?:copy|duplicate|add)\b", text) and re.search(r"\b(?:in|from)\s+(?:my\s+)?(?:cart|bag|basket)\b", text):
+                if re.search(r"\b(?:copy|duplicate|save|add)\b", text) and re.search(
+                    r"\b(?:from\s+(?:my\s+|the\s+)?(?:cart|bag|basket)|in\s+(?:my\s+|the\s+)?(?:cart|bag|basket)|cart\s+items?|cart\s+to\s+(?:my\s+)?(?:wish[\s-]*list|whis[\s-]*list|saved))\b",
+                    text,
+                ):
                     return "CART_COPY_TO_WISHLIST"
             if re.search(rf"\b(?:{self._CHECKOUT_WORD}|buy|purchase|pay\s+for|order)\b", text) and not re.search(
                 r"\b(?:what|how|why|which|when|policy|policies|does)\b", text

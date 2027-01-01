@@ -847,20 +847,44 @@ export function createToolHandlers(backendClient) {
     async copy_cart_to_wishlist(args, authContext) {
       const userId = requireCustomerContext(authContext, args.userId);
       const productId = args.productId != null ? assertPositiveInt(args.productId, 'productId') : null;
-      return backendClient.copyCartToWishlist(userId, productId, Boolean(args.all));
+      const productIds = Array.isArray(args.productIds)
+        ? [...new Set(args.productIds.map((id) => assertPositiveInt(id, 'productId')))]
+        : null;
+      return backendClient.copyCartToWishlist(userId, productId, Boolean(args.all), productIds);
     },
 
     async move_cart_to_wishlist(args, authContext) {
       const userId = requireCustomerContext(authContext, args.userId);
       const productId = args.productId != null ? assertPositiveInt(args.productId, 'productId') : null;
-      return backendClient.moveCartToWishlist(userId, productId, Boolean(args.all));
+      const productIds = Array.isArray(args.productIds)
+        ? [...new Set(args.productIds.map((id) => assertPositiveInt(id, 'productId')))]
+        : null;
+      return backendClient.moveCartToWishlist(userId, productId, Boolean(args.all), productIds);
     },
 
     async move_wishlist_items_to_cart(args, authContext) {
       const userId = requireCustomerContext(authContext, args.userId);
       const productId = args.productId != null ? assertPositiveInt(args.productId, 'productId') : null;
+      const productIds = Array.isArray(args.productIds)
+        ? [...new Set(args.productIds.map((id) => assertPositiveInt(id, 'productId')))]
+        : null;
       const qty = assertPositiveInt(args.quantity ?? 1, 'quantity');
-      return backendClient.moveWishlistItemsToCart(userId, productId, Boolean(args.all), qty);
+      return backendClient.moveWishlistItemsToCart(userId, productId, Boolean(args.all), qty, productIds);
+    },
+
+    async remove_wishlist_items(args, authContext) {
+      const userId = requireCustomerContext(authContext, args.userId);
+      const productIds = Array.isArray(args.productIds)
+        ? [...new Set(args.productIds.map((id) => assertPositiveInt(id, 'productId')))]
+        : null;
+      if (!args.confirmed) {
+        return confirmationRequired(
+          'remove_wishlist_items',
+          { userId, productIds, all: Boolean(args.all) },
+          'Please confirm removing the selected item(s) from your wishlist.'
+        );
+      }
+      return backendClient.removeWishlistItems(userId, productIds, Boolean(args.all));
     },
 
     async reorder_from_past_order(args, authContext) {

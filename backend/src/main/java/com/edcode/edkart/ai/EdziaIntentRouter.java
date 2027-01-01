@@ -174,7 +174,7 @@ public class EdziaIntentRouter {
                 }
                 return "moveCartItemToWishlist";
             }
-            if (containsAny(t, "copy", "add the item in my cart", "from cart to", "in my cart to")) {
+            if (containsAny(t, "copy", "save", "add the item in my cart", "from my cart", "from cart", "in my cart to")) {
                 return "copyCartItemToWishlist";
             }
         }
