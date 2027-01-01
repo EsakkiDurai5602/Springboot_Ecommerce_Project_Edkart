@@ -10,6 +10,8 @@ bin/
 out/
 dist/
 **/dist/
+.next/
+**/.next/
 HELP.md
 
 # Frontend Dependencies & Cache
@@ -40,6 +42,9 @@ Desktop.ini
 logs/
 *.tmp
 *.bak
+*.orig
+*.swp
+hs_err_pid*
 docs/
 
 # Environments & Secrets
@@ -53,9 +58,12 @@ docs/
 *.p12
 *.jks
 *.keystore
+credentials.json
 
 # Database dumps & backups (keep Flyway migrations in db/migration/)
 *.dump
+*.sql.gz
+*.mv.db
 *backup*.sql
 *dump*.sql
 edkart_backup.sql
@@ -85,4 +93,5 @@ __pycache__/
 **/.pytest_cache/
 ai-service/data/
 ai-service/*.db
+*.sqlite
 *.sqlite3
