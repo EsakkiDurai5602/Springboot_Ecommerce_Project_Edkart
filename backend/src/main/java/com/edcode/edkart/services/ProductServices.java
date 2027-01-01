@@ -14,6 +14,7 @@ import com.edcode.edkart.repository.SellerProfileRepository;
 import com.edcode.edkart.security.CustomUserPrincipal;
 import com.edcode.edkart.spec.ProductSpecification;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +42,13 @@ public class ProductServices {
     @Autowired
     private DiscountService discountService;
 
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
+    @Cacheable(
+            cacheNames = CatalogCacheService.CACHE_PRODUCT_LIST,
+            key = "T(java.lang.Math).max(0, #page) + ':' + T(java.lang.Math).min(T(java.lang.Math).max(1, #size), 200)"
+    )
     @Transactional(readOnly = true)
     public Map<String, Object> getProductList(int page, int size) {
         int safePage = Math.max(0, page);
@@ -63,6 +71,7 @@ public class ProductServices {
         return productRepository.findById(id).orElseThrow(() -> new RuntimeException("Product not found"));
     }
 
+    @Cacheable(cacheNames = CatalogCacheService.CACHE_PRODUCT_BY_ID, key = "#id", condition = "#id != null")
     @Transactional(readOnly = true)
     public ProductDto getProductDtoById(Long id) {
         return convertToDto(getProductById(id));
@@ -124,6 +133,10 @@ public class ProductServices {
                 .toList();
     }
 
+    @Cacheable(
+            cacheNames = CatalogCacheService.CACHE_CATALOG_SEARCH,
+            key = "T(com.edcode.edkart.services.CatalogCacheService).buildSearchKey(#category,#subcategory,#brand,#seller,#sellerId,#minPrice,#maxPrice,#keyword,#ratings,#inStock,#minDiscount,#discountedOnly,#sortBy,#page,#size)"
+    )
     @Transactional(readOnly = true)
     public Map<String, Object> searchCatalogPaginated(
             String category,
@@ -165,6 +178,7 @@ public class ProductServices {
         return response;
     }
 
+    @Cacheable(cacheNames = CatalogCacheService.CACHE_CATALOG_FACETS, key = "'all'")
     @Transactional(readOnly = true)
     public Map<String, Object> getCatalogFacets() {
         List<Product> all = productRepository.findAll();
@@ -188,6 +202,7 @@ public class ProductServices {
         );
     }
 
+    @Cacheable(cacheNames = CatalogCacheService.CACHE_DISCOUNTED_PRODUCTS, key = "'all'")
     @Transactional(readOnly = true)
     public List<ProductDto> getDiscountedProducts() {
         return filterProducts(null, null, null, null, null, null, null, null, null, false, 1.0, true, "highest_discount");
@@ -227,6 +242,9 @@ public class ProductServices {
 
         recalculateRatingStats(product);
         productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(product.getId());
+        }
 
         ProductReviewDto dto = new ProductReviewDto();
         dto.setId(saved.getId());
@@ -255,6 +273,9 @@ public class ProductServices {
         productReviewRepository.delete(review);
         recalculateRatingStats(product);
         productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(product.getId());
+        }
     }
 
     private void recalculateRatingStats(Product product) {
@@ -293,6 +314,9 @@ public class ProductServices {
             product.getImages().forEach(img -> img.setProduct(product));
         }
         Product saved = productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(saved.getId());
+        }
         return convertToDto(saved);
     }
 
@@ -352,6 +376,9 @@ public class ProductServices {
         }
         product.setUpdatedAt(LocalDateTime.now());
         Product updated = productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(updated.getId());
+        }
         return convertToDto(updated);
     }
 
@@ -361,6 +388,9 @@ public class ProductServices {
                 .orElseThrow(() -> new RuntimeException("Product not found"));
         enforceOwnership(product, principal);
         productRepository.delete(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(id);
+        }
     }
 
     private void enforceOwnership(Product product, CustomUserPrincipal principal) {

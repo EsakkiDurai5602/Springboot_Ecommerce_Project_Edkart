@@ -76,7 +76,7 @@ EOF
 fi
 
 # 4. Create isolated Docker networks idempotently
-for net in edkart-shared-net edkart-blue-net edkart-green-net; do
+for net in edkart-shared-net edkart-redis-net edkart-blue-net edkart-green-net; do
   if ! docker network inspect "$net" >/dev/null 2>&1; then
     docker network create "$net" >/dev/null
     log_info "Created Docker network: ${net}"

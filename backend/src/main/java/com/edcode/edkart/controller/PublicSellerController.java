@@ -1,6 +1,7 @@
 package com.edcode.edkart.controller;
 
 import com.edcode.edkart.dto.ProductDto;
+import com.edcode.edkart.dto.SellerPublicProfileDto;
 import com.edcode.edkart.entity.SellerProfile;
 import com.edcode.edkart.repository.SellerProfileRepository;
 import com.edcode.edkart.services.SellerService;
@@ -34,7 +35,7 @@ public class PublicSellerController {
 
     @GetMapping("/{sellerId}/public")
     public ResponseEntity<Map<String, Object>> getPublicSellerStore(@PathVariable Long sellerId) {
-        SellerProfile sp = sellerService.getProfileById(sellerId);
+        SellerPublicProfileDto sp = sellerService.getPublicProfileById(sellerId);
         List<ProductDto> products = sellerService.getSellerProducts(sellerId).stream()
                 .filter(p -> !"INACTIVE".equalsIgnoreCase(p.getStatus()))
                 .toList();

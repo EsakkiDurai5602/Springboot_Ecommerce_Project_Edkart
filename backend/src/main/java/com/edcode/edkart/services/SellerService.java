@@ -2,6 +2,7 @@ package com.edcode.edkart.services;
 
 import com.edcode.edkart.dto.ProductDto;
 import com.edcode.edkart.dto.SellerAnalyticsDto;
+import com.edcode.edkart.dto.SellerPublicProfileDto;
 import com.edcode.edkart.entity.Order;
 import com.edcode.edkart.entity.OrderItem;
 import com.edcode.edkart.entity.Product;
@@ -13,6 +14,7 @@ import com.edcode.edkart.repository.SellerProfileRepository;
 import com.edcode.edkart.repository.RefundRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +40,9 @@ public class SellerService {
     @Autowired
     private ProductServices productServices;
 
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
     public SellerProfile getProfileByUserId(Long userId) {
         return sellerProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Seller profile not found for user ID: " + userId));
@@ -46,6 +51,20 @@ public class SellerService {
     public SellerProfile getProfileById(Long sellerId) {
         return sellerProfileRepository.findById(sellerId)
                 .orElseThrow(() -> new RuntimeException("Seller profile not found with ID: " + sellerId));
+    }
+
+    @Cacheable(cacheNames = CatalogCacheService.CACHE_PUBLIC_SELLER_PROFILE, key = "#sellerId", condition = "#sellerId != null")
+    @Transactional(readOnly = true)
+    public SellerPublicProfileDto getPublicProfileById(Long sellerId) {
+        SellerProfile sp = getProfileById(sellerId);
+        return new SellerPublicProfileDto(
+                sp.getId(),
+                sp.getBusinessName(),
+                sp.getBusinessDescription(),
+                sp.getVerificationStatus(),
+                sp.getModerationStatus() == null ? "ACTIVE" : sp.getModerationStatus(),
+                sp.getCreatedAt()
+        );
     }
 
     @Transactional(readOnly = true)
@@ -81,6 +100,9 @@ public class SellerService {
         product.setImages(normalizeSellerImages(product, product.getImages(), true));
 
         Product saved = productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(saved.getId());
+        }
         return convertSellerProduct(saved);
     }
 
@@ -129,6 +151,9 @@ public class SellerService {
         product.setUpdatedAt(LocalDateTime.now());
 
         Product updated = productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(updated.getId());
+        }
         return convertSellerProduct(updated);
     }
 
@@ -184,6 +209,9 @@ public class SellerService {
         product.setUpdatedAt(LocalDateTime.now());
 
         Product updated = productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(updated.getId());
+        }
         return convertSellerProduct(updated);
     }
 
@@ -200,6 +228,9 @@ public class SellerService {
         try {
             productRepository.delete(product);
             productRepository.flush();
+            if (catalogCacheService != null) {
+                catalogCacheService.evictProductAndCatalog(productId);
+            }
             return Map.of("productId", productId, "name", productName, "mode", "DELETED");
         } catch (Exception ex) {
             // Product is referenced by historical orders/cart/wishlist; archive safely instead of breaking records
@@ -207,6 +238,9 @@ public class SellerService {
             product.setStock(0);
             product.setUpdatedAt(LocalDateTime.now());
             productRepository.save(product);
+            if (catalogCacheService != null) {
+                catalogCacheService.evictProductAndCatalog(productId);
+            }
             return Map.of("productId", productId, "name", productName, "mode", "ARCHIVED");
         }
     }

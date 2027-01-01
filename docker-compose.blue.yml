@@ -56,12 +56,17 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_MAX_AMOUNT_INR: ${RAZORPAY_MAX_AMOUNT_INR:-500000}
+      REDIS_ENABLED: ${REDIS_ENABLED:-true}
+      REDIS_HOST: ${REDIS_HOST:-edkart-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
     volumes:
       - backend_uploads:/app/uploads
     networks:
       edkart-blue-net:
         aliases:
           - backend
+      edkart-redis-net: {}
     mem_limit: 1024m
     cpus: 1.0
     stop_grace_period: 30s
@@ -200,3 +205,6 @@ networks:
   edkart-shared-net:
     external: true
     name: edkart-shared-net
+  edkart-redis-net:
+    external: true
+    name: edkart-redis-net

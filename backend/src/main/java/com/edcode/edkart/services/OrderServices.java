@@ -52,6 +52,9 @@ public class OrderServices {
     @Autowired
     public CouponRepository couponRepository;
 
+    @Autowired(required = false)
+    public CatalogCacheService catalogCacheService;
+
     @Transactional
     public OrderCreated processOrder(User user, OrderRequestDto request) {
         return processOrder(user, request, false);
@@ -181,6 +184,9 @@ public class OrderServices {
         order.setOrderNo(orderNo);
 
         orderRepository.save(order);
+        if (catalogCacheService != null && !purchasedProductIds.isEmpty()) {
+            catalogCacheService.evictProductsAndPricing(purchasedProductIds);
+        }
 
         // Remove ONLY the purchased/selected items from user cart; unselected items remain intact
         if (user != null) {

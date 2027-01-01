@@ -48,6 +48,9 @@ public class AccountReportService {
     @Autowired(required = false)
     private RealtimeSyncService realtimeSyncService;
 
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
     @Transactional
     public Map<String, Object> reportProduct(User reporter, Long productId, String reasonCode, String severity, String description, String evidenceUrl) {
         Product product = productRepository.findById(productId)
@@ -182,6 +185,9 @@ public class AccountReportService {
                     prod.setStatus("INACTIVE");
                     prod.setUpdatedAt(LocalDateTime.now());
                     productRepository.save(prod);
+                    if (catalogCacheService != null) {
+                        catalogCacheService.evictProductAndCatalog(prod.getId());
+                    }
                     auditLogRepository.save(new AdminAuditLog(admin, "PRODUCT", prod.getId(), "REPORT_ACTION_" + action, prevProdStatus, "INACTIVE", trimMax(adminNote, 500)));
                     if (realtimeSyncService != null) {
                         realtimeSyncService.publishBroadcast("PRODUCTS", "PRODUCT_STATUS_INACTIVE");
@@ -194,6 +200,9 @@ public class AccountReportService {
                     sp.setSuspendedUntil(until);
                     sp.setVerificationStatus("SUSPENDED");
                     sellerProfileRepository.save(sp);
+                    if (catalogCacheService != null) {
+                        catalogCacheService.evictSellerAndCatalog(sp.getId());
+                    }
                     auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sp.getId(), "REPORT_ACTION_SUSPENDED", prev, "SUSPENDED", trimMax(adminNote, 500)));
                 } else if ("WARN".equals(action) && report.getReportedSeller() != null) {
                     SellerProfile sp = report.getReportedSeller();
@@ -222,6 +231,9 @@ public class AccountReportService {
                     auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sp.getId(), "REPORT_ACTION_" + action, prev, action, trimMax(adminNote, 500)));
                 }
                 sellerProfileRepository.save(sp);
+                if (catalogCacheService != null) {
+                    catalogCacheService.evictSellerAndCatalog(sp.getId());
+                }
             } else if (report.getReportedUser() != null) {
                 User u = report.getReportedUser();
                 String prev = u.getAccountStatus();

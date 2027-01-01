@@ -67,6 +67,9 @@ public class AdminModerationService {
     @Autowired(required = false)
     private RealtimeSyncService realtimeSyncService;
 
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
     private LocalDateTime parseStartDate(String fromDate) {
         if (fromDate == null || fromDate.isBlank()) return null;
         try {
@@ -432,6 +435,9 @@ public class AdminModerationService {
         if (body.containsKey("businessPhone")) sp.setBusinessPhone(body.get("businessPhone") != null ? String.valueOf(body.get("businessPhone")).trim() : null);
         if (body.containsKey("businessAddress")) sp.setBusinessAddress(body.get("businessAddress") != null ? String.valueOf(body.get("businessAddress")).trim() : null);
         sellerProfileRepository.save(sp);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictSellerAndCatalog(sellerId);
+        }
         auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sellerId, "PROFILE_UPDATED", null, sp.getModerationStatus(), "Admin updated seller profile"));
         if (realtimeSyncService != null) {
             realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_UPDATED");
@@ -452,6 +458,9 @@ public class AdminModerationService {
         sp.setVerificationStatus(next);
         if (kycNotes != null) sp.setKycNotes(kycNotes.trim());
         sellerProfileRepository.save(sp);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictSellerProfile(sellerId);
+        }
         auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sellerId, "KYC_" + next, prev, next, kycNotes));
         if (realtimeSyncService != null) {
             realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_KYC_" + next);
@@ -475,6 +484,9 @@ public class AdminModerationService {
             sp.setSuspendedUntil(null);
         }
         sellerProfileRepository.save(sp);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictSellerAndCatalog(sellerId);
+        }
         auditLogRepository.save(new AdminAuditLog(admin, "SELLER", sellerId, "STATUS_" + next, prev, next, reason));
         if (realtimeSyncService != null) {
             realtimeSyncService.publishBroadcast("DASHBOARD", "SELLER_STATUS_" + next);

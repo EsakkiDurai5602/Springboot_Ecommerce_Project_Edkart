@@ -30,6 +30,9 @@ public class DiscountService {
     @Autowired
     private SellerProfileRepository sellerProfileRepository;
 
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
     public record EffectivePricing(
             double originalPrice,
             double effectivePrice,
@@ -133,6 +136,9 @@ public class DiscountService {
         }
 
         List<ProductDiscount> saved = discountRepository.saveAll(toSave);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductsAndPricing(targetProductIds);
+        }
         return saved.stream().map(d -> toDto(d, now)).toList();
     }
 
@@ -155,7 +161,11 @@ public class DiscountService {
             discount.setActive(request.getActive());
         }
         discount.setUpdatedAt(now);
-        return toDto(discountRepository.save(discount), now);
+        ProductDiscount saved = discountRepository.save(discount);
+        if (catalogCacheService != null && product != null) {
+            catalogCacheService.evictProductsAndPricing(List.of(product.getId()));
+        }
+        return toDto(saved, now);
     }
 
     @Transactional
@@ -164,7 +174,11 @@ public class DiscountService {
                 .orElseThrow(() -> new AccessDeniedException("Discount not found or does not belong to your seller account."));
         discount.setActive(false);
         discount.setUpdatedAt(LocalDateTime.now());
-        return toDto(discountRepository.save(discount), LocalDateTime.now());
+        ProductDiscount saved = discountRepository.save(discount);
+        if (catalogCacheService != null && saved.getProduct() != null) {
+            catalogCacheService.evictProductsAndPricing(List.of(saved.getProduct().getId()));
+        }
+        return toDto(saved, LocalDateTime.now());
     }
 
     private List<Long> resolveTargetProductIds(SellerDiscountRequestDto request) {

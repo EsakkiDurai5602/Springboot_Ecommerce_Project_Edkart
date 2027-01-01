@@ -27,6 +27,7 @@ public class AfterSalesService {
     @Autowired private RefundRepository refundRepository;
     @Autowired private RefundWebhookEventRepository webhookEventRepository;
     @Autowired private RazorpayService razorpayService;
+    @Autowired(required = false) private CatalogCacheService catalogCacheService;
 
     @Transactional
     public List<AfterSalesCaseDto> requestCase(Long customerId, AfterSalesRequestDto request) {
@@ -465,6 +466,9 @@ public class AfterSalesService {
         }
         product.setUpdatedAt(LocalDateTime.now());
         productRepository.save(product);
+        if (catalogCacheService != null) {
+            catalogCacheService.evictProductAndCatalog(product.getId());
+        }
     }
 
     private void refreshOrderStatus(Order order) {

@@ -119,7 +119,7 @@ log_info "=== Starting Blue-Green Deployment: active=${CURRENT_ENV^^} -> target=
 check_resources
 
 # Ensure external networks exist
-for net in edkart-shared-net "edkart-${TARGET_ENV}-net"; do
+for net in edkart-shared-net edkart-redis-net "edkart-${TARGET_ENV}-net"; do
   docker network inspect "$net" >/dev/null 2>&1 || docker network create "$net" >/dev/null
 done
 

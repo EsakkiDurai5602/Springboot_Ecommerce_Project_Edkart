@@ -77,6 +77,21 @@ npx expo start --clear
 
 Android APKs can also be built via **GitHub Actions → Build EdKart Android APK**.
 
+## Shared Redis Layer (Caching, Rate Limiting & Live Sync)
+
+The backend uses a single shared **Redis** service (`edkart-redis` in `docker-compose.shared.yml`, internal network only, no public port) across both Blue and Green deployments:
+
+- **Catalog Cache-Aside (DTOs only, JSON, `edkart:v1:` prefix):** Caches public product details, catalog listings, search results (SHA-256 hashed keys), facets, discounted products, and public seller profiles with short TTLs. Stock checks, cart, checkout, orders, returns/refunds, coupons, auth, moderation, and audit data always read directly from the database.
+- **AI / MCP Cache Consistency:** Public catalog reads from AI/MCP reuse cached service methods; real-time reads (stock, cart, orders, returns, coupons, account status) bypass cache; every AI/MCP write path goes through service-layer eviction hooks. LLM responses and user chat history are never cached in Redis.
+- **Distributed State:** Atomic Redis rate limiting (`RateLimitFilter`, hashed client keys with TTL) and Redis Pub/Sub fan-out (`RealtimeSyncService`) keep WebSocket clients synchronized across Blue/Green releases.
+- **Fail-Open Resilience & Local Tests:** Any Redis outage falls back automatically to the database and local bounded counters instead of returning HTTP 500s. Local dev and automated tests run standalone with `spring.cache.type=none`.
+
+Required environment variables (set privately in `.env`, never committed):
+
+- `REDIS_HOST` — internal Redis service hostname (placeholder: `edkart-redis`)
+- `REDIS_PORT` — Redis TCP port (placeholder: `6379`)
+- `REDIS_PASSWORD` — strong random password used for Redis authentication
+
 ## Running Tests
 
 - **Backend**: `cd backend && ./mvnw test` (or `.\mvnw.cmd test` on Windows)
